@@ -1,0 +1,6 @@
+{
+  "name": "Zeiterfassung",
+  "description": "Intelligente Zeiterfassung mit RFID/NFC-Unterstützung, Pausenverwaltung, automatischer Standorterkennung (Home Office / Büro), Urlaubs- und Krankheitserfassung sowie Monats- und Jahresstatistiken.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
