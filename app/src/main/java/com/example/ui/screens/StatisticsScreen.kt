@@ -399,6 +399,82 @@ fun StatisticsScreen(
             }
         }
 
+        // Commute Transport Breakdown (Transportmittel)
+        item {
+            val periodPrefix = if (isYearlyView) {
+                String.format(Locale.getDefault(), "%04d", selectedYear)
+            } else {
+                String.format(Locale.getDefault(), "%04d-%02d", selectedYear, selectedMonth)
+            }
+            val periodSessions = sessions.filter { it.date.startsWith(periodPrefix) && !it.transportation.isNullOrBlank() }
+            val transportCounts = mutableMapOf("Auto" to 0, "Fahrrad" to 0, "Öffentliche Verkehrsmittel" to 0)
+            periodSessions.forEach { s ->
+                s.transportation?.let { t ->
+                    transportCounts[t] = (transportCounts[t] ?: 0) + 1
+                }
+            }
+            val totalCommutes = transportCounts.values.sum().coerceAtLeast(1)
+
+            Card(
+                modifier = Modifier.fillMaxWidth().testTag("transport_distribution_card"),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Gewählte Transportmittel (Anreise)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    if (periodSessions.isEmpty()) {
+                        Text(
+                            text = "Keine Anreisen außerhalb von Home Office im gewählten Zeitraum.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        // Display alphabetically: Auto, Fahrrad, Öffentliche Verkehrsmittel
+                        listOf("Auto", "Fahrrad", "Öffentliche Verkehrsmittel").forEach { mode ->
+                            val count = transportCounts[mode] ?: 0
+                            val fraction = count.toFloat() / totalCommutes.toFloat()
+                            val pct = (fraction * 100).toInt()
+
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${TimeUtils.getTransportEmoji(mode)} $mode",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "$count Fahrten ($pct %)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { fraction },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(4.dp)),
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Export / Share Button
         item {
             FilledTonalButton(

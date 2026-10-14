@@ -139,4 +139,36 @@ object TimeUtils {
         )
         return daysSet.sorted().mapNotNull { names[it] }.joinToString(", ")
     }
+
+    fun isHomeWorkplace(workplace: String): Boolean {
+        val lower = workplace.trim().lowercase(Locale.GERMAN)
+        return lower == "home" || lower == "home office" || lower.contains("zuhause") || lower.contains("homeoffice")
+    }
+
+    fun getTransportEmoji(transport: String?): String {
+        return when (transport) {
+            "Auto" -> "🚗"
+            "Fahrrad" -> "🚲"
+            "Öffentliche Verkehrsmittel" -> "🚆"
+            else -> ""
+        }
+    }
+
+    /**
+     * Calculates distance in kilometers between two GPS coordinates using Android's distanceBetween.
+     */
+    fun calculateDistanceKm(
+        lat1: Double?, lng1: Double?,
+        lat2: Double?, lng2: Double?
+    ): Double? {
+        if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return null
+        val results = FloatArray(1)
+        android.location.Location.distanceBetween(lat1, lng1, lat2, lng2, results)
+        return (results[0] / 1000.0)
+    }
+
+    fun formatDistanceKm(distanceKm: Double?): String {
+        if (distanceKm == null) return "Keine GPS-Distanz"
+        return String.format(Locale.GERMAN, "%.1f km von Home", distanceKm)
+    }
 }

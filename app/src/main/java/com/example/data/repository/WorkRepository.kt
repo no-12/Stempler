@@ -2,9 +2,11 @@ package com.example.data.repository
 
 import com.example.data.local.AbsenceDao
 import com.example.data.local.UserProfileDao
+import com.example.data.local.WorkLocationDao
 import com.example.data.local.WorkSessionDao
 import com.example.data.model.Absence
 import com.example.data.model.UserProfile
+import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import kotlinx.coroutines.flow.Flow
 import java.text.SimpleDateFormat
@@ -14,12 +16,32 @@ import java.util.Locale
 class WorkRepository(
     private val sessionDao: WorkSessionDao,
     private val absenceDao: AbsenceDao,
-    private val profileDao: UserProfileDao
+    private val profileDao: UserProfileDao,
+    private val locationDao: WorkLocationDao
 ) {
     val allSessions: Flow<List<WorkSession>> = sessionDao.getAllSessions()
     val activeSession: Flow<WorkSession?> = sessionDao.observeActiveSession()
     val profile: Flow<UserProfile?> = profileDao.observeProfile()
     val allAbsences: Flow<List<Absence>> = absenceDao.getAllAbsences()
+    val allLocations: Flow<List<WorkLocation>> = locationDao.getAllLocations()
+
+    suspend fun ensureDefaultLocationsAndProfile(): UserProfile {
+        // Ensure default profile
+        val prof = profileDao.getProfile() ?: run {
+            val defaultProfile = UserProfile()
+            profileDao.insertOrUpdateProfile(defaultProfile)
+            defaultProfile
+        }
+
+        // Ensure default locations (Home and Office) as requested
+        val existingLocations = locationDao.getAllLocationsList()
+        if (existingLocations.isEmpty()) {
+            locationDao.insertLocation(WorkLocation(name = "Home"))
+            locationDao.insertLocation(WorkLocation(name = "Office"))
+        }
+
+        return prof
+    }
 
     fun getSessionsForMonth(monthPrefix: String): Flow<List<WorkSession>> =
         sessionDao.getSessionsForMonth(monthPrefix)
@@ -27,13 +49,8 @@ class WorkRepository(
     fun getSessionsForYear(yearPrefix: String): Flow<List<WorkSession>> =
         sessionDao.getSessionsForYear(yearPrefix)
 
-    suspend fun getProfileDirect(): UserProfile {
-        return profileDao.getProfile() ?: run {
-            val defaultProfile = UserProfile()
-            profileDao.insertOrUpdateProfile(defaultProfile)
-            defaultProfile
-        }
-    }
+    suspend fun getProfileDirect(): UserProfile =
+        ensureDefaultLocationsAndProfile()
 
     suspend fun saveProfile(profile: UserProfile) {
         profileDao.insertOrUpdateProfile(profile)
@@ -41,7 +58,30 @@ class WorkRepository(
 
     suspend fun getActiveSessionDirect(): WorkSession? = sessionDao.getActiveSession()
 
-    suspend fun startWork(workplace: String, tagUid: String? = null): WorkSession {
+    suspend fun getAllLocationsDirect(): List<WorkLocation> {
+        val list = locationDao.getAllLocationsList()
+        if (list.isEmpty()) {
+            ensureDefaultLocationsAndProfile()
+            return locationDao.getAllLocationsList()
+        }
+        return list
+    }
+
+    suspend fun insertLocation(name: String, lat: Double? = null, lng: Double? = null): Long {
+        return locationDao.insertLocation(
+            WorkLocation(name = name, latitude = lat, longitude = lng)
+        )
+    }
+
+    suspend fun updateLocation(location: WorkLocation) {
+        locationDao.updateLocation(location)
+    }
+
+    suspend fun deleteLocation(location: WorkLocation) {
+        locationDao.deleteLocation(location)
+    }
+
+    suspend fun startWork(workplace: String, tagUid: String? = null, transportation: String? = null): WorkSession {
         val now = System.currentTimeMillis()
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val dateStr = dateFormat.format(Date(now))
@@ -53,6 +93,7 @@ class WorkRepository(
             pauseDurationMinutes = 0,
             currentPauseStartMillis = null,
             workplace = workplace,
+            transportation = transportation,
             notes = "",
             triggeredByTagUid = tagUid
         )
@@ -61,7 +102,7 @@ class WorkRepository(
     }
 
     suspend fun pauseWork(session: WorkSession) {
-        if (session.currentPauseStartMillis != null) return // Already paused
+        if (session.currentPauseStartMillis != null) return
         val now = System.currentTimeMillis()
         val updated = session.copy(currentPauseStartMillis = now)
         sessionDao.updateSession(updated)

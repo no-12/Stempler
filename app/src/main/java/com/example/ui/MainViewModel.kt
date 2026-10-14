@@ -10,6 +10,7 @@ import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
+import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.data.repository.WorkRepository
 import com.example.location.LocationHelper
@@ -63,7 +64,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = WorkRepository(
         db.workSessionDao(),
         db.absenceDao(),
-        db.userProfileDao()
+        db.userProfileDao(),
+        db.workLocationDao()
     )
     val locationHelper = LocationHelper(application)
 
@@ -76,6 +78,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val allAbsences: StateFlow<List<Absence>> = repository.allAbsences
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val allLocations: StateFlow<List<WorkLocation>> = repository.allLocations
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val profile: StateFlow<UserProfile> = repository.profile
         .combine(MutableStateFlow(UserProfile())) { dbProfile, defaultProfile ->
             dbProfile ?: defaultProfile
@@ -86,8 +91,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _liveDurationSeconds = MutableStateFlow(0L)
     val liveDurationSeconds: StateFlow<Long> = _liveDurationSeconds.asStateFlow()
 
-    // Suggested workplace based on GPS coordinates
-    private val _suggestedWorkplace = MutableStateFlow("Büro")
+    // Suggested workplace based on GPS coordinates and locations
+    private val _suggestedWorkplace = MutableStateFlow("Office")
     val suggestedWorkplace: StateFlow<String> = _suggestedWorkplace.asStateFlow()
 
     // Event notifications for RFID scans / UI toasts
@@ -103,9 +108,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val selectedMonth: StateFlow<Int> = _selectedMonth.asStateFlow()
 
     init {
-        // Initialize default profile if needed
+        // Initialize default profile and default locations (Home, Office)
         viewModelScope.launch {
-            repository.getProfileDirect()
+            repository.ensureDefaultLocationsAndProfile()
             refreshSuggestedWorkplace()
         }
 
@@ -135,17 +140,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshSuggestedWorkplace() {
-        val prof = profile.value
-        val suggestion = locationHelper.suggestWorkplace(prof)
+        val locations = allLocations.value
+        val suggestion = locationHelper.suggestWorkplace(locations)
         _suggestedWorkplace.value = suggestion
     }
 
-    fun startWork(workplace: String, tagUid: String? = null) {
+    fun startWork(workplace: String, tagUid: String? = null, transportation: String? = null) {
         viewModelScope.launch {
             if (activeSession.value == null) {
-                repository.startWork(workplace, tagUid)
+                repository.startWork(workplace, tagUid, transportation)
                 vibrateFeedback()
-                _notificationMessage.emit("Arbeitszeit gestartet an: $workplace")
+                val transportInfo = if (!transportation.isNullOrBlank()) " (${TimeUtils.getTransportEmoji(transportation)} $transportation)" else ""
+                _notificationMessage.emit("Arbeitszeit gestartet an: $workplace$transportInfo")
             }
         }
     }
@@ -179,23 +185,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Handles an incoming RFID / NFC tag scan.
-     * Works even if triggered when app opens from background.
+     * Automatically suggests workplace from coordinates and configured locations.
      */
     fun handleRfidScan(tagUid: String) {
         viewModelScope.launch {
             vibrateFeedback()
             val current = activeSession.value
             if (current == null) {
-                // Punch in with suggested workplace
-                val place = locationHelper.suggestWorkplace(profile.value)
-                repository.startWork(place, tagUid)
-                _notificationMessage.emit("RFID-Tag erkannt: $tagUid\nEingestempelt ($place)")
+                val locations = repository.getAllLocationsDirect()
+                val place = locationHelper.suggestWorkplace(locations)
+                val transport = if (!TimeUtils.isHomeWorkplace(place)) profile.value.defaultTransportation else null
+                repository.startWork(place, tagUid, transport)
+                val transportInfo = if (transport != null) " (${TimeUtils.getTransportEmoji(transport)} $transport)" else ""
+                _notificationMessage.emit("RFID-Tag erkannt: $tagUid\nEingestempelt ($place$transportInfo)")
             } else if (current.currentPauseStartMillis != null) {
-                // Resume from pause
                 repository.resumeWork(current)
                 _notificationMessage.emit("RFID-Tag erkannt: $tagUid\nPause beendet")
             } else {
-                // Currently working -> Stop session
                 repository.stopWork(current)
                 _notificationMessage.emit("RFID-Tag erkannt: $tagUid\nAusgestempelt und Feierabend!")
             }
@@ -222,6 +228,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         endMillis: Long,
         pauseMinutes: Int,
         workplace: String,
+        transportation: String?,
         notes: String
     ) {
         viewModelScope.launch {
@@ -231,6 +238,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 endTimeMillis = endMillis,
                 pauseDurationMinutes = pauseMinutes,
                 workplace = workplace,
+                transportation = transportation,
                 notes = notes
             )
             repository.insertManualSession(session)
@@ -246,26 +254,73 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setLocationCoordinates(type: String) {
+    // --- Dynamic Locations Management ---
+
+    fun addLocation(name: String, assignCurrentCoordinates: Boolean) {
+        viewModelScope.launch {
+            val coords = if (assignCurrentCoordinates) locationHelper.getCurrentCoordinates() else null
+            repository.insertLocation(
+                name = name.trim(),
+                lat = coords?.first,
+                lng = coords?.second
+            )
+            refreshSuggestedWorkplace()
+            _notificationMessage.emit("Location '$name' hinzugefügt")
+        }
+    }
+
+    fun updateLocation(location: WorkLocation) {
+        viewModelScope.launch {
+            repository.updateLocation(location)
+            refreshSuggestedWorkplace()
+            _notificationMessage.emit("Location '${location.name}' aktualisiert")
+        }
+    }
+
+    fun deleteLocation(location: WorkLocation) {
+        viewModelScope.launch {
+            if (TimeUtils.isHomeWorkplace(location.name)) {
+                _notificationMessage.emit("Home hat einen Sonderstatus als Referenz-Standort und kann nicht gelöscht werden.")
+                return@launch
+            }
+            val list = allLocations.value
+            if (list.size <= 1) {
+                _notificationMessage.emit("Mindestens eine Location muss erhalten bleiben.")
+                return@launch
+            }
+            repository.deleteLocation(location)
+            refreshSuggestedWorkplace()
+            _notificationMessage.emit("Location '${location.name}' entfernt")
+        }
+    }
+
+    fun assignCurrentLocationTo(location: WorkLocation) {
         val coords = locationHelper.getCurrentCoordinates()
         if (coords != null) {
             val (lat, lng) = coords
-            val prof = profile.value
-            val updated = if (type == "office") {
-                prof.copy(officeLatitude = lat, officeLongitude = lng)
-            } else {
-                prof.copy(homeLatitude = lat, homeLongitude = lng)
-            }
-            saveProfile(updated)
+            val updated = location.copy(latitude = lat, longitude = lng)
             viewModelScope.launch {
-                _notificationMessage.emit("Aktueller Standort gespeichert für $type ($lat, $lng)")
+                repository.updateLocation(updated)
+                refreshSuggestedWorkplace()
+                _notificationMessage.emit("Standort für '${location.name}' aktualisiert (GPS: $lat, $lng)")
             }
         } else {
             viewModelScope.launch {
-                _notificationMessage.emit("Standort konnte nicht ermittelt werden (Berechtigung/GPS prüfen)")
+                _notificationMessage.emit("GPS-Standort konnte nicht ermittelt werden (Berechtigung prüfen)")
             }
         }
     }
+
+    fun updateLocationCoordinates(location: WorkLocation, lat: Double, lng: Double) {
+        val updated = location.copy(latitude = lat, longitude = lng)
+        viewModelScope.launch {
+            repository.updateLocation(updated)
+            refreshSuggestedWorkplace()
+            _notificationMessage.emit("Koordinaten für '${location.name}' auf der Karte gespeichert")
+        }
+    }
+
+    // --- Absences ---
 
     fun addAbsence(absence: Absence) {
         viewModelScope.launch {
@@ -280,6 +335,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _notificationMessage.emit("Abwesenheit gelöscht")
         }
     }
+
+    // --- Overviews ---
 
     fun calculateMonthlyOverview(
         sessions: List<WorkSession>,
@@ -306,14 +363,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             workplaceCount[session.workplace] = (workplaceCount[session.workplace] ?: 0) + 1
         }
 
-        // Absences in month
         var sickDays = 0.0
         var vacationDays = 0.0
         absences.forEach { abs ->
-            // Check if absence overlaps with this month
             if (abs.startDate.startsWith(monthPrefix) || abs.endDate.startsWith(monthPrefix)) {
                 val factor = if (abs.isHalfDay) 0.5 else 1.0
-                // Calculate days in month range approximately
                 val daysCount = calculateAbsenceDaysInMonth(abs, year, month)
                 if (abs.type == AbsenceType.KRANKHEIT) {
                     sickDays += (daysCount * factor)
@@ -326,13 +380,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val regularWorkDaysSet = TimeUtils.parseWorkDaysCsv(prof.regularWorkDaysCsv)
         val targetDays = TimeUtils.calculateTargetWorkDaysInMonth(year, month, regularWorkDaysSet)
         
-        // Net target days (excluding excused vacation & sick days on work days)
         val targetHours = (targetDays * prof.dailyTargetHours)
         val totalWorkedHoursExact = totalNetMinutesExact / 60.0
         val totalWorkedHoursRounded = totalNetMinutesRounded / 60.0
 
-        // In German labor accounting, sick and vacation days either count as worked target hours or reduce target:
-        // Here: Overtime = worked hours + (sickDays + vacationDays) * dailyTargetHours - targetHours
         val creditedHours = totalWorkedHoursRounded + ((sickDays + vacationDays) * prof.dailyTargetHours)
         val overtimeHours = creditedHours - targetHours
 
@@ -472,7 +523,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         } catch (e: Exception) {
-            // Non-fatal if device lacks vibrator
+            // Non-fatal
         }
     }
 }

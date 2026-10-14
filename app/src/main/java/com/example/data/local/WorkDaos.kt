@@ -3,6 +3,7 @@ package com.example.data.local
 import androidx.room.*
 import com.example.data.model.Absence
 import com.example.data.model.UserProfile
+import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import kotlinx.coroutines.flow.Flow
 
@@ -67,4 +68,25 @@ interface UserProfileDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdateProfile(profile: UserProfile)
+}
+
+@Dao
+interface WorkLocationDao {
+    @Query("SELECT * FROM work_locations ORDER BY id ASC")
+    fun getAllLocations(): Flow<List<WorkLocation>>
+
+    @Query("SELECT * FROM work_locations ORDER BY id ASC")
+    suspend fun getAllLocationsList(): List<WorkLocation>
+
+    @Query("SELECT * FROM work_locations WHERE id = :id LIMIT 1")
+    suspend fun getLocationById(id: Long): WorkLocation?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLocation(location: WorkLocation): Long
+
+    @Update
+    suspend fun updateLocation(location: WorkLocation)
+
+    @Delete
+    suspend fun deleteLocation(location: WorkLocation)
 }

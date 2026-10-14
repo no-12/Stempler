@@ -9,14 +9,17 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Pause
@@ -39,9 +42,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.UserProfile
+import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
+import com.example.ui.components.DeleteSessionDialog
+import com.example.ui.components.EditSessionDialog
 import com.example.ui.components.ManualSessionDialog
 import com.example.ui.components.RfidTestDialog
+import com.example.ui.components.TransportSelectionDialog
+import com.example.ui.components.WorkSessionCard
 import com.example.util.TimeUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -53,19 +61,29 @@ fun TimeTrackingScreen(
     activeSession: WorkSession?,
     liveDurationSeconds: Long,
     profile: UserProfile,
+    locations: List<WorkLocation>,
     todaySessions: List<WorkSession>,
     suggestedWorkplace: String,
-    onStartWork: (workplace: String) -> Unit,
+    onStartWork: (workplace: String, transportation: String?) -> Unit,
     onPauseWork: () -> Unit,
     onResumeWork: () -> Unit,
     onStopWork: () -> Unit,
     onSimulateRfid: (String) -> Unit,
-    onManualAdd: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, workplace: String, notes: String) -> Unit,
+    onManualAdd: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, workplace: String, transportation: String?, notes: String) -> Unit,
+    onUpdateSession: (WorkSession) -> Unit,
+    onDeleteSession: (Long) -> Unit,
     onRefreshLocation: () -> Unit
 ) {
     var selectedWorkplace by remember { mutableStateOf(suggestedWorkplace) }
     var showManualDialog by remember { mutableStateOf(false) }
     var showRfidDialog by remember { mutableStateOf(false) }
+    var showTransportPrompt by remember { mutableStateOf(false) }
+    var sessionToEdit by remember { mutableStateOf<WorkSession?>(null) }
+    var sessionToDelete by remember { mutableStateOf<WorkSession?>(null) }
+
+    val availableLocationNames = remember(locations) {
+        if (locations.isEmpty()) listOf("Office", "Home") else locations.map { it.name }
+    }
 
     LaunchedEffect(suggestedWorkplace) {
         if (activeSession == null) {
@@ -186,9 +204,13 @@ fun TimeTrackingScreen(
                                 tint = MaterialTheme.colorScheme.surface,
                                 modifier = Modifier.size(16.dp)
                             )
+                            val statusPlace = activeSession?.workplace ?: ""
+                            val transportTag = if (!activeSession?.transportation.isNullOrBlank()) {
+                                " (${TimeUtils.getTransportEmoji(activeSession?.transportation)} ${activeSession?.transportation})"
+                            } else ""
                             Text(
                                 text = when {
-                                    isRunning -> "Arbeit läuft (${activeSession?.workplace})"
+                                    isRunning -> "Arbeit läuft: $statusPlace$transportTag"
                                     isPaused -> "Pause läuft"
                                     else -> "Nicht eingestempelt"
                                 },
@@ -214,11 +236,12 @@ fun TimeTrackingScreen(
                         modifier = Modifier.testTag("live_timer_text")
                     )
 
-                    // Workplace Selector if not started
+                    // Workplace Selector if not started (Dynamic Locations)
                     if (activeSession == null) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -250,10 +273,12 @@ fun TimeTrackingScreen(
 
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                listOf("Büro", "Home Office", "Kunde", "Unterwegs").forEach { place ->
+                                availableLocationNames.forEach { place ->
                                     FilterChip(
                                         selected = selectedWorkplace == place,
                                         onClick = { selectedWorkplace = place },
@@ -289,7 +314,14 @@ fun TimeTrackingScreen(
                     ) {
                         if (activeSession == null) {
                             Button(
-                                onClick = { onStartWork(selectedWorkplace) },
+                                onClick = {
+                                    // If NOT working from home, prompt for transportation!
+                                    if (!TimeUtils.isHomeWorkplace(selectedWorkplace)) {
+                                        showTransportPrompt = true
+                                    } else {
+                                        onStartWork(selectedWorkplace, null)
+                                    }
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(56.dp)
@@ -454,72 +486,36 @@ fun TimeTrackingScreen(
             }
 
             items(todaySessions, key = { it.id }) { session ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = session.workplace,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                if (session.triggeredByTagUid != null) {
-                                    Badge(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                                        Text("RFID", fontSize = 10.sp)
-                                    }
-                                }
-                            }
-                            val startFormatted = TimeUtils.formatTime(session.startTimeMillis)
-                            val endFormatted = session.endTimeMillis?.let { TimeUtils.formatTime(it) } ?: "läuft..."
-                            Text(
-                                text = "$startFormatted – $endFormatted (Pause: ${session.pauseDurationMinutes}m)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (session.notes.isNotBlank()) {
-                                Text(
-                                    text = session.notes,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
-                                )
-                            }
-                        }
-
-                        val netMin = TimeUtils.calculateNetMinutes(session)
-                        val roundedMin = TimeUtils.roundMinutes(netMin, profile.roundingMode)
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = TimeUtils.formatDuration(netMin),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "(${TimeUtils.formatDecimalHours(roundedMin / 60.0)})",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
+                WorkSessionCard(
+                    session = session,
+                    locations = locations,
+                    roundingMode = profile.roundingMode,
+                    onEdit = { sessionToEdit = it },
+                    onDelete = { sessionToDelete = it }
+                )
             }
         }
+    }
+
+    // Modal when user starts work from a location other than home
+    if (showTransportPrompt) {
+        TransportSelectionDialog(
+            workplaceName = selectedWorkplace,
+            onDismiss = { showTransportPrompt = false },
+            onSelectTransport = { transport ->
+                showTransportPrompt = false
+                onStartWork(selectedWorkplace, transport)
+            }
+        )
     }
 
     if (showManualDialog) {
         ManualSessionDialog(
             initialWorkplace = suggestedWorkplace,
+            availableLocations = availableLocationNames,
             onDismiss = { showManualDialog = false },
-            onSave = { date, start, end, pause, place, notes ->
-                onManualAdd(date, start, end, pause, place, notes)
+            onSave = { date, start, end, pause, place, transport, notes ->
+                onManualAdd(date, start, end, pause, place, transport, notes)
                 showManualDialog = false
             }
         )
@@ -533,6 +529,28 @@ fun TimeTrackingScreen(
                 onSimulateRfid(uid)
                 showRfidDialog = false
             }
+        )
+    }
+
+    if (sessionToEdit != null) {
+        EditSessionDialog(
+            session = sessionToEdit!!,
+            availableLocations = availableLocationNames,
+            onDismiss = { sessionToEdit = null },
+            onSave = { updated ->
+                onUpdateSession(updated)
+                sessionToEdit = null
+            }
+        )
+    }
+
+    if (sessionToDelete != null) {
+        DeleteSessionDialog(
+            onConfirm = {
+                sessionToDelete?.let { onDeleteSession(it.id) }
+                sessionToDelete = null
+            },
+            onDismiss = { sessionToDelete = null }
         )
     }
 }

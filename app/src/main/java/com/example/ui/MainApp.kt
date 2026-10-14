@@ -44,6 +44,7 @@ fun MainApp(
     val activeSession by viewModel.activeSession.collectAsStateWithLifecycle()
     val allSessions by viewModel.allSessions.collectAsStateWithLifecycle()
     val allAbsences by viewModel.allAbsences.collectAsStateWithLifecycle()
+    val allLocations by viewModel.allLocations.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val liveDurationSeconds by viewModel.liveDurationSeconds.collectAsStateWithLifecycle()
     val suggestedWorkplace by viewModel.suggestedWorkplace.collectAsStateWithLifecycle()
@@ -145,27 +146,31 @@ fun MainApp(
                         activeSession = activeSession,
                         liveDurationSeconds = liveDurationSeconds,
                         profile = profile,
+                        locations = allLocations,
                         todaySessions = todaySessions,
                         suggestedWorkplace = suggestedWorkplace,
-                        onStartWork = { place -> viewModel.startWork(place) },
+                        onStartWork = { place, transport -> viewModel.startWork(place, null, transport) },
                         onPauseWork = { viewModel.pauseWork() },
                         onResumeWork = { viewModel.resumeWork() },
                         onStopWork = { viewModel.stopWork() },
                         onSimulateRfid = { uid -> viewModel.handleRfidScan(uid) },
-                        onManualAdd = { date, start, end, pause, place, notes ->
-                            viewModel.addManualSession(date, start, end, pause, place, notes)
+                        onManualAdd = { date, start, end, pause, place, transport, notes ->
+                            viewModel.addManualSession(date, start, end, pause, place, transport, notes)
                         },
+                        onUpdateSession = { updated -> viewModel.updateSession(updated) },
+                        onDeleteSession = { id -> viewModel.deleteSession(id) },
                         onRefreshLocation = { viewModel.refreshSuggestedWorkplace() }
                     )
                 }
                 AppScreen.HISTORY -> {
                     HistoryScreen(
                         sessions = allSessions,
+                        locations = allLocations,
                         profile = profile,
                         onUpdateSession = { updated -> viewModel.updateSession(updated) },
                         onDeleteSession = { id -> viewModel.deleteSession(id) },
-                        onManualAdd = { date, start, end, pause, place, notes ->
-                            viewModel.addManualSession(date, start, end, pause, place, notes)
+                        onManualAdd = { date, start, end, pause, place, transport, notes ->
+                            viewModel.addManualSession(date, start, end, pause, place, transport, notes)
                         }
                     )
                 }
@@ -191,8 +196,13 @@ fun MainApp(
                 AppScreen.PROFILE -> {
                     ProfileScreen(
                         profile = profile,
+                        locations = allLocations,
+                        currentDeviceCoords = viewModel.locationHelper.getCurrentCoordinates(),
                         onSaveProfile = { prof -> viewModel.saveProfile(prof) },
-                        onSaveCurrentLocationAs = { type -> viewModel.setLocationCoordinates(type) }
+                        onAddLocation = { name, gps -> viewModel.addLocation(name, gps) },
+                        onAssignGpsLocation = { loc -> viewModel.assignCurrentLocationTo(loc) },
+                        onUpdateLocationCoordinates = { loc, lat, lng -> viewModel.updateLocationCoordinates(loc, lat, lng) },
+                        onDeleteLocation = { loc -> viewModel.deleteLocation(loc) }
                     )
                 }
             }

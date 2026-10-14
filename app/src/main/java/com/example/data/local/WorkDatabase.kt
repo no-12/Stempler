@@ -10,6 +10,7 @@ import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
+import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 
 class Converters {
@@ -29,8 +30,8 @@ class Converters {
 }
 
 @Database(
-    entities = [WorkSession::class, Absence::class, UserProfile::class],
-    version = 1,
+    entities = [WorkSession::class, Absence::class, UserProfile::class, WorkLocation::class],
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -38,6 +39,7 @@ abstract class WorkDatabase : RoomDatabase() {
     abstract fun workSessionDao(): WorkSessionDao
     abstract fun absenceDao(): AbsenceDao
     abstract fun userProfileDao(): UserProfileDao
+    abstract fun workLocationDao(): WorkLocationDao
 
     companion object {
         @Volatile
@@ -49,7 +51,9 @@ abstract class WorkDatabase : RoomDatabase() {
                     context.applicationContext,
                     WorkDatabase::class.java,
                     "zeiterfassung_db"
-                ).build()
+                )
+                .fallbackToDestructiveMigration()
+                .build()
                 INSTANCE = instance
                 instance
             }

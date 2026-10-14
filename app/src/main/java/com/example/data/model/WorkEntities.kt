@@ -4,6 +4,16 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
+ * Alphabetically sorted transport options when not working from home:
+ * 1. Auto
+ * 2. Fahrrad
+ * 3. Öffentliche Verkehrsmittel
+ */
+object TransportOptions {
+    val OPTIONS = listOf("Auto", "Fahrrad", "Öffentliche Verkehrsmittel")
+}
+
+/**
  * Represents a single work shift/session.
  */
 @Entity(tableName = "work_sessions")
@@ -15,9 +25,24 @@ data class WorkSession(
     val endTimeMillis: Long? = null, // null if currently ongoing
     val pauseDurationMinutes: Int = 0, // accumulated completed pauses
     val currentPauseStartMillis: Long? = null, // non-null if currently on pause
-    val workplace: String = "Büro", // e.g. "Büro", "Home Office", "Kunde", "Unterwegs"
+    val workplace: String = "Office", // e.g. "Office", "Home", etc.
+    val transportation: String? = null, // "Auto", "Fahrrad", "Öffentliche Verkehrsmittel" (only when not from home)
     val notes: String = "",
     val triggeredByTagUid: String? = null // RFID/NFC tag UID if stamped via RFID
+)
+
+/**
+ * Represents a configurable workplace location.
+ * Home has a special status as the home-base reference point.
+ * Every other location calculates its distance in km to Home.
+ */
+@Entity(tableName = "work_locations")
+data class WorkLocation(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val name: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )
 
 enum class AbsenceType(val displayName: String) {
@@ -58,13 +83,8 @@ data class UserProfile(
     val workDaysPerWeek: Int = 5,
     // Comma-separated DayOfWeek values (1=Monday .. 7=Sunday)
     val regularWorkDaysCsv: String = "1,2,3,4,5",
-    val primaryWorkplace: String = "Büro",
+    val defaultTransportation: String = "Auto",
     val roundingMode: RoundingMode = RoundingMode.FIFTEEN_MIN,
     val registeredTagUid: String = "",
-    val yearlyVacationAllowance: Int = 30,
-    // GPS Coordinates for automatic location detection
-    val officeLatitude: Double? = null,
-    val officeLongitude: Double? = null,
-    val homeLatitude: Double? = null,
-    val homeLongitude: Double? = null
+    val yearlyVacationAllowance: Int = 30
 )

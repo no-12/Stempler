@@ -6,14 +6,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Nfc
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +30,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
+import com.example.data.model.WorkLocation
+import com.example.ui.components.LocationMapPickerDialog
 import com.example.util.TimeUtils
 import java.util.Locale
 
@@ -33,20 +39,32 @@ import java.util.Locale
 @Composable
 fun ProfileScreen(
     profile: UserProfile,
+    locations: List<WorkLocation>,
+    currentDeviceCoords: Pair<Double, Double>?,
     onSaveProfile: (UserProfile) -> Unit,
-    onSaveCurrentLocationAs: (String) -> Unit
+    onAddLocation: (name: String, assignGps: Boolean) -> Unit,
+    onAssignGpsLocation: (WorkLocation) -> Unit,
+    onUpdateLocationCoordinates: (WorkLocation, Double, Double) -> Unit,
+    onDeleteLocation: (WorkLocation) -> Unit
 ) {
     val context = LocalContext.current
 
     var dailyHoursStr by remember(profile) { mutableStateOf(profile.dailyTargetHours.toString()) }
     var workDaysCountStr by remember(profile) { mutableStateOf(profile.workDaysPerWeek.toString()) }
-    var primaryPlace by remember(profile) { mutableStateOf(profile.primaryWorkplace) }
     var roundingMode by remember(profile) { mutableStateOf(profile.roundingMode) }
     var registeredTagUid by remember(profile) { mutableStateOf(profile.registeredTagUid) }
     var vacationAllowanceStr by remember(profile) { mutableStateOf(profile.yearlyVacationAllowance.toString()) }
 
     var selectedDays by remember(profile) {
         mutableStateOf(TimeUtils.parseWorkDaysCsv(profile.regularWorkDaysCsv))
+    }
+
+    var showAddLocationDialog by remember { mutableStateOf(false) }
+    var locationForMapPicker by remember { mutableStateOf<WorkLocation?>(null) }
+
+    // Home location has special status as reference point for distance calculation
+    val homeLocation = remember(locations) {
+        locations.firstOrNull { TimeUtils.isHomeWorkplace(it.name) }
     }
 
     val daysOfWeek = listOf(
@@ -61,9 +79,7 @@ fun ProfileScreen(
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        // After permission request, user can click the save location button again
-    }
+    ) { _ -> }
 
     LazyColumn(
         modifier = Modifier
@@ -72,6 +88,198 @@ fun ProfileScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Section: Locations & Arbeitsstätten
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth().testTag("locations_card"),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Locations & Arbeitsstätten",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        FilledTonalButton(
+                            onClick = { showAddLocationDialog = true },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.testTag("add_location_button")
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Neu", fontSize = 13.sp)
+                        }
+                    }
+
+                    Text(
+                        text = "Home hat einen Sonderstatus als Basis. Für alle anderen Locations wird die Entfernung in km zu Home berechnet. Klicke auf die Koordinaten, um sie manuell auf der Karte zu setzen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    // Locations List
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        locations.forEach { loc ->
+                            val isHome = TimeUtils.isHomeWorkplace(loc.name)
+                            val distanceToHomeKm = if (!isHome) {
+                                TimeUtils.calculateDistanceKm(
+                                    loc.latitude, loc.longitude,
+                                    homeLocation?.latitude, homeLocation?.longitude
+                                )
+                            } else null
+
+                            Card(
+                                modifier = Modifier.fillMaxWidth().testTag("location_item_${loc.id}"),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isHome) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    }
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isHome) Icons.Default.Home else Icons.Default.Business,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Text(
+                                                text = loc.name,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            if (isHome) {
+                                                Badge(containerColor = MaterialTheme.colorScheme.primary) {
+                                                    Text("Home-Basis", color = MaterialTheme.colorScheme.onPrimary)
+                                                }
+                                            } else if (distanceToHomeKm != null) {
+                                                Badge(containerColor = MaterialTheme.colorScheme.secondaryContainer) {
+                                                    Text(
+                                                        text = String.format(Locale.GERMAN, "%.1f km zu Home", distanceToHomeKm),
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        // Delete action (Home cannot be deleted)
+                                        if (!isHome && locations.size > 1) {
+                                            IconButton(
+                                                onClick = { onDeleteLocation(loc) },
+                                                modifier = Modifier.size(32.dp).testTag("delete_loc_btn_${loc.id}")
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Delete,
+                                                    contentDescription = "Löschen",
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    // GPS Coordinates chip (Clickable to open map!) & Assign button
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            onClick = { locationForMapPicker = loc },
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                            modifier = Modifier.testTag("location_coords_chip_${loc.id}")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Map,
+                                                    contentDescription = "Karte öffnen",
+                                                    modifier = Modifier.size(16.dp),
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                                val gpsText = if (loc.latitude != null && loc.longitude != null) {
+                                                    String.format(Locale.GERMAN, "GPS: %.4f, %.4f (Karte)", loc.latitude, loc.longitude)
+                                                } else {
+                                                    "Auf Karte setzen"
+                                                }
+                                                Text(
+                                                    text = gpsText,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
+
+                                        TextButton(
+                                            onClick = {
+                                                val hasFine = ContextCompat.checkSelfPermission(
+                                                    context,
+                                                    Manifest.permission.ACCESS_FINE_LOCATION
+                                                ) == PackageManager.PERMISSION_GRANTED
+                                                if (!hasFine) {
+                                                    locationPermissionLauncher.launch(
+                                                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                                                    )
+                                                } else {
+                                                    onAssignGpsLocation(loc)
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            modifier = Modifier.testTag("assign_gps_btn_${loc.id}")
+                                        ) {
+                                            Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(14.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Hier zuweisen", fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Section: Arbeitszeit & Arbeitstage
         item {
             Card(
@@ -152,7 +360,7 @@ fun ProfileScreen(
             }
         }
 
-        // Section: Rundung & Primäre Arbeitsstätte
+        // Section: Rundung
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -168,7 +376,7 @@ fun ProfileScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Wähle, ob Zeiten minutengenau erfasst oder für Abrechnungszwecke gerundet werden sollen.",
+                        text = "Wähle, ob Zeiten minutengenau erfasst oder gerundet abgerechnet werden sollen.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -186,110 +394,6 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(mode.displayName, style = MaterialTheme.typography.bodyMedium)
                         }
-                    }
-
-                    Divider()
-
-                    Text(
-                        text = "Primäre Arbeitsstätte (Standard):",
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf("Büro", "Home Office", "Unterwegs", "Kunde").forEach { place ->
-                            FilterChip(
-                                selected = primaryPlace == place,
-                                onClick = { primaryPlace = place },
-                                label = { Text(place) },
-                                modifier = Modifier.testTag("primary_place_$place")
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Section: Automatische Standorterkennung (Großkoordinaten)
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.MyLocation,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Standorterkennung (Büro / Home Office)",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    Text(
-                        text = "Beim Einstempeln (oder RFID-Scan) schlägt die App automatisch Büro oder Home Office anhand deines aktuellen Standorts vor.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    // Office coordinates display & button
-                    val officeCoordsText = if (profile.officeLatitude != null && profile.officeLongitude != null) {
-                        String.format(Locale.GERMAN, "Büro: %.4f, %.4f", profile.officeLatitude, profile.officeLongitude)
-                    } else "Büro: Noch nicht hinterlegt"
-
-                    Text(text = officeCoordsText, style = MaterialTheme.typography.bodySmall)
-
-                    Button(
-                        onClick = {
-                            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                            if (!fine) {
-                                locationPermissionLauncher.launch(
-                                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                                )
-                            } else {
-                                onSaveCurrentLocationAs("office")
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().testTag("save_office_location_button")
-                    ) {
-                        Icon(Icons.Default.Business, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Aktuellen Standort als Büro speichern")
-                    }
-
-                    // Home coordinates display & button
-                    val homeCoordsText = if (profile.homeLatitude != null && profile.homeLongitude != null) {
-                        String.format(Locale.GERMAN, "Home Office: %.4f, %.4f", profile.homeLatitude, profile.homeLongitude)
-                    } else "Home Office: Noch nicht hinterlegt"
-
-                    Text(text = homeCoordsText, style = MaterialTheme.typography.bodySmall)
-
-                    OutlinedButton(
-                        onClick = {
-                            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                            if (!fine) {
-                                locationPermissionLauncher.launch(
-                                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                                )
-                            } else {
-                                onSaveCurrentLocationAs("home")
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().testTag("save_home_location_button")
-                    ) {
-                        Icon(Icons.Default.Home, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Aktuellen Standort als Home Office speichern")
                     }
                 }
             }
@@ -321,7 +425,7 @@ fun ProfileScreen(
                     }
 
                     Text(
-                        text = "Du kannst jeden NFC-Tag (z.B. Firmenchip, Schlüsselanhänger, NFC-Sticker) zum Einstempeln nutzen. Wenn kein Tag hinterlegt ist, reagiert die App auf beliebige NFC-Tags.",
+                        text = "Jeder NFC/RFID-Tag kann zum Einstempeln genutzt werden. Wenn kein Tag hinterlegt ist, reagiert die Stempeluhr auf beliebige Tags.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -350,7 +454,6 @@ fun ProfileScreen(
                         dailyTargetHours = targetHours,
                         workDaysPerWeek = daysCount,
                         regularWorkDaysCsv = if (csv.isNotBlank()) csv else "1,2,3,4,5",
-                        primaryWorkplace = primaryPlace,
                         roundingMode = roundingMode,
                         registeredTagUid = registeredTagUid,
                         yearlyVacationAllowance = vacation
@@ -368,5 +471,80 @@ fun ProfileScreen(
                 Text("Profil speichern", fontWeight = FontWeight.Bold)
             }
         }
+    }
+
+    if (showAddLocationDialog) {
+        var newLocationName by remember { mutableStateOf("") }
+        var assignCurrentGps by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { showAddLocationDialog = false },
+            title = { Text("Neue Location anlegen") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = newLocationName,
+                        onValueChange = { newLocationName = it },
+                        label = { Text("Name (z.B. Zweigstelle, Kunde X)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("new_location_name_input")
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Checkbox(
+                            checked = assignCurrentGps,
+                            onCheckedChange = { assignCurrentGps = it },
+                            modifier = Modifier.testTag("new_location_gps_checkbox")
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Aktuellen GPS-Standort zuweisen", fontSize = 14.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (newLocationName.isNotBlank()) {
+                            onAddLocation(newLocationName, assignCurrentGps)
+                            showAddLocationDialog = false
+                        }
+                    },
+                    modifier = Modifier.testTag("confirm_add_location_btn")
+                ) {
+                    Text("Hinzufügen")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showAddLocationDialog = false },
+                    modifier = Modifier.testTag("cancel_add_location_btn")
+                ) {
+                    Text("Abbrechen")
+                }
+            }
+        )
+    }
+
+    if (locationForMapPicker != null) {
+        val homeCoords = if (homeLocation?.latitude != null && homeLocation.longitude != null) {
+            Pair(homeLocation.latitude!!, homeLocation.longitude!!)
+        } else null
+
+        LocationMapPickerDialog(
+            location = locationForMapPicker!!,
+            currentDeviceCoords = currentDeviceCoords,
+            homeCoords = homeCoords,
+            onDismiss = { locationForMapPicker = null },
+            onSaveCoordinates = { lat, lng ->
+                onUpdateLocationCoordinates(locationForMapPicker!!, lat, lng)
+                locationForMapPicker = null
+            }
+        )
     }
 }

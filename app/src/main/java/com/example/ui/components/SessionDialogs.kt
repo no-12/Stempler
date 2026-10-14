@@ -6,17 +6,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PedalBike
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.data.model.TransportOptions
 import com.example.data.model.WorkSession
 import com.example.util.TimeUtils
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -24,6 +27,7 @@ import java.util.Locale
 @Composable
 fun EditSessionDialog(
     session: WorkSession,
+    availableLocations: List<String>,
     onDismiss: () -> Unit,
     onSave: (WorkSession) -> Unit
 ) {
@@ -34,10 +38,19 @@ fun EditSessionDialog(
     }
     var pauseMinutesStr by remember { mutableStateOf(session.pauseDurationMinutes.toString()) }
     var workplace by remember { mutableStateOf(session.workplace) }
+    var transportation by remember { mutableStateOf(session.transportation ?: "Auto") }
     var notes by remember { mutableStateOf(session.notes) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val workplaceOptions = listOf("Büro", "Home Office", "Kunde", "Unterwegs")
+    val isHome = TimeUtils.isHomeWorkplace(workplace)
+
+    val options = remember(availableLocations, workplace) {
+        if (!availableLocations.contains(workplace)) {
+            availableLocations + workplace
+        } else {
+            availableLocations
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -82,18 +95,45 @@ fun EditSessionDialog(
                     modifier = Modifier.fillMaxWidth().testTag("edit_pause_input")
                 )
 
-                Text("Arbeitsstätte:", style = MaterialTheme.typography.labelMedium)
+                Text("Arbeitsstätte / Location:", style = MaterialTheme.typography.labelMedium)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    workplaceOptions.forEach { option ->
+                    options.forEach { option ->
                         FilterChip(
                             selected = workplace == option,
                             onClick = { workplace = option },
                             label = { Text(option) },
                             modifier = Modifier.testTag("edit_chip_$option")
                         )
+                    }
+                }
+
+                // Transportmittel (nur wenn nicht von Zuhause / Home)
+                if (!isHome) {
+                    Text(
+                        text = "Transportmittel (Anreise):",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TransportOptions.OPTIONS.forEach { transport ->
+                            FilterChip(
+                                selected = transportation == transport,
+                                onClick = { transportation = transport },
+                                label = {
+                                    Text(
+                                        text = "${TimeUtils.getTransportEmoji(transport)} $transport",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                },
+                                modifier = Modifier.testTag("edit_transport_$transport")
+                            )
+                        }
                     }
                 }
 
@@ -138,6 +178,7 @@ fun EditSessionDialog(
                             endTimeMillis = endParsed?.time,
                             pauseDurationMinutes = pauses,
                             workplace = workplace,
+                            transportation = if (!isHome) transportation else null,
                             notes = notes
                         )
                         onSave(updated)
@@ -165,8 +206,9 @@ fun EditSessionDialog(
 @Composable
 fun ManualSessionDialog(
     initialWorkplace: String,
+    availableLocations: List<String>,
     onDismiss: () -> Unit,
-    onSave: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, workplace: String, notes: String) -> Unit
+    onSave: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, workplace: String, transportation: String?, notes: String) -> Unit
 ) {
     val todayDateStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
     var dateStr by remember { mutableStateOf(todayDateStr) }
@@ -174,10 +216,19 @@ fun ManualSessionDialog(
     var endTimeStr by remember { mutableStateOf("16:30") }
     var pauseMinutesStr by remember { mutableStateOf("30") }
     var workplace by remember { mutableStateOf(initialWorkplace) }
+    var transportation by remember { mutableStateOf("Auto") }
     var notes by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val workplaceOptions = listOf("Büro", "Home Office", "Kunde", "Unterwegs")
+    val isHome = TimeUtils.isHomeWorkplace(workplace)
+
+    val options = remember(availableLocations, workplace) {
+        if (!availableLocations.contains(workplace)) {
+            availableLocations + workplace
+        } else {
+            availableLocations
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -224,18 +275,45 @@ fun ManualSessionDialog(
                     modifier = Modifier.fillMaxWidth().testTag("manual_pause_input")
                 )
 
-                Text("Arbeitsstätte:", style = MaterialTheme.typography.labelMedium)
+                Text("Arbeitsstätte / Location:", style = MaterialTheme.typography.labelMedium)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    workplaceOptions.forEach { option ->
+                    options.forEach { option ->
                         FilterChip(
                             selected = workplace == option,
                             onClick = { workplace = option },
                             label = { Text(option) },
                             modifier = Modifier.testTag("manual_chip_$option")
                         )
+                    }
+                }
+
+                // Transportmittel (nur wenn nicht von Zuhause)
+                if (!isHome) {
+                    Text(
+                        text = "Transportmittel (Anreise):",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TransportOptions.OPTIONS.forEach { transport ->
+                            FilterChip(
+                                selected = transportation == transport,
+                                onClick = { transportation = transport },
+                                label = {
+                                    Text(
+                                        text = "${TimeUtils.getTransportEmoji(transport)} $transport",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                },
+                                modifier = Modifier.testTag("manual_transport_$transport")
+                            )
+                        }
                     }
                 }
 
@@ -273,7 +351,15 @@ fun ManualSessionDialog(
                         }
 
                         val pauses = pauseMinutesStr.toIntOrNull() ?: 0
-                        onSave(dateStr, startParsed.time, endParsed.time, pauses, workplace, notes)
+                        onSave(
+                            dateStr,
+                            startParsed.time,
+                            endParsed.time,
+                            pauses,
+                            workplace,
+                            if (!isHome) transportation else null,
+                            notes
+                        )
                     } catch (e: Exception) {
                         errorMessage = "Ungültiges Format"
                     }
@@ -287,6 +373,35 @@ fun ManualSessionDialog(
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.testTag("cancel_manual_session_button")
+            ) {
+                Text("Abbrechen")
+            }
+        }
+    )
+}
+
+@Composable
+fun DeleteSessionDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Arbeitszeit löschen") },
+        text = { Text("Möchtest du diesen Zeiteintrag wirklich unwiderruflich löschen?") },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.testTag("confirm_delete_button")
+            ) {
+                Text("Löschen")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("cancel_delete_button")
             ) {
                 Text("Abbrechen")
             }

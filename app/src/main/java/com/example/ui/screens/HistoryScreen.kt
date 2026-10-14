@@ -19,23 +19,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.UserProfile
+import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
+import com.example.ui.components.DeleteSessionDialog
 import com.example.ui.components.EditSessionDialog
 import com.example.ui.components.ManualSessionDialog
+import com.example.ui.components.WorkSessionCard
 import com.example.util.TimeUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     sessions: List<WorkSession>,
+    locations: List<WorkLocation>,
     profile: UserProfile,
     onUpdateSession: (WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
-    onManualAdd: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, workplace: String, notes: String) -> Unit
+    onManualAdd: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, workplace: String, transportation: String?, notes: String) -> Unit
 ) {
     var sessionToEdit by remember { mutableStateOf<WorkSession?>(null) }
     var sessionToDelete by remember { mutableStateOf<WorkSession?>(null) }
     var showManualAddDialog by remember { mutableStateOf(false) }
+
+    val availableLocationNames = remember(locations) {
+        if (locations.isEmpty()) listOf("Office", "Home") else locations.map { it.name }
+    }
 
     Scaffold(
         floatingActionButton = {
@@ -134,117 +142,13 @@ fun HistoryScreen(
                         }
 
                         items(dateSessions, key = { it.id }) { session ->
-                            val netMin = TimeUtils.calculateNetMinutes(session)
-                            val roundedMin = TimeUtils.roundMinutes(netMin, profile.roundingMode)
-
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("session_card_${session.id}"),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.LocationOn,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = session.workplace,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            if (session.triggeredByTagUid != null) {
-                                                Badge(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                                                    Text("RFID", fontSize = 10.sp)
-                                                }
-                                            }
-                                        }
-
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            IconButton(
-                                                onClick = { sessionToEdit = session },
-                                                modifier = Modifier.size(32.dp).testTag("edit_session_btn_${session.id}")
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Edit,
-                                                    contentDescription = "Bearbeiten",
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                            IconButton(
-                                                onClick = { sessionToDelete = session },
-                                                modifier = Modifier.size(32.dp).testTag("delete_session_btn_${session.id}")
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Delete,
-                                                    contentDescription = "Löschen",
-                                                    tint = MaterialTheme.colorScheme.error,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.Bottom
-                                    ) {
-                                        Column {
-                                            val startFormatted = TimeUtils.formatTime(session.startTimeMillis)
-                                            val endFormatted = session.endTimeMillis?.let { TimeUtils.formatTime(it) } ?: "läuft..."
-                                            Text(
-                                                text = "Zeit: $startFormatted – $endFormatted",
-                                                style = MaterialTheme.typography.bodyMedium
-                                            )
-                                            Text(
-                                                text = "Pause: ${session.pauseDurationMinutes} Min.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            if (session.notes.isNotBlank()) {
-                                                Text(
-                                                    text = "Notiz: ${session.notes}",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                            }
-                                        }
-
-                                        Column(horizontalAlignment = Alignment.End) {
-                                            Text(
-                                                text = TimeUtils.formatDuration(netMin),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            Text(
-                                                text = "Gerundet: ${TimeUtils.formatDecimalHours(roundedMin / 60.0)}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                            WorkSessionCard(
+                                session = session,
+                                locations = locations,
+                                roundingMode = profile.roundingMode,
+                                onEdit = { sessionToEdit = it },
+                                onDelete = { sessionToDelete = it }
+                            )
                         }
                     }
                 }
@@ -255,6 +159,7 @@ fun HistoryScreen(
     if (sessionToEdit != null) {
         EditSessionDialog(
             session = sessionToEdit!!,
+            availableLocations = availableLocationNames,
             onDismiss = { sessionToEdit = null },
             onSave = { updated ->
                 onUpdateSession(updated)
@@ -264,39 +169,22 @@ fun HistoryScreen(
     }
 
     if (sessionToDelete != null) {
-        AlertDialog(
-            onDismissRequest = { sessionToDelete = null },
-            title = { Text("Arbeitszeit löschen") },
-            text = { Text("Möchtest du diesen Zeiteintrag wirklich unwiderruflich löschen?") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        sessionToDelete?.let { onDeleteSession(it.id) }
-                        sessionToDelete = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.testTag("confirm_delete_button")
-                ) {
-                    Text("Löschen")
-                }
+        DeleteSessionDialog(
+            onConfirm = {
+                sessionToDelete?.let { onDeleteSession(it.id) }
+                sessionToDelete = null
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { sessionToDelete = null },
-                    modifier = Modifier.testTag("cancel_delete_button")
-                ) {
-                    Text("Abbrechen")
-                }
-            }
+            onDismiss = { sessionToDelete = null }
         )
     }
 
     if (showManualAddDialog) {
         ManualSessionDialog(
-            initialWorkplace = profile.primaryWorkplace,
+            initialWorkplace = availableLocationNames.firstOrNull() ?: "Office",
+            availableLocations = availableLocationNames,
             onDismiss = { showManualAddDialog = false },
-            onSave = { date, start, end, pause, place, notes ->
-                onManualAdd(date, start, end, pause, place, notes)
+            onSave = { date, start, end, pause, place, transport, notes ->
+                onManualAdd(date, start, end, pause, place, transport, notes)
                 showManualAddDialog = false
             }
         )

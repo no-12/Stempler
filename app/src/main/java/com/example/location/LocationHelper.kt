@@ -6,7 +6,8 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import androidx.core.content.ContextCompat
-import com.example.data.model.UserProfile
+import com.example.data.model.WorkLocation
+import com.example.util.TimeUtils
 
 class LocationHelper(private val context: Context) {
 
@@ -47,51 +48,36 @@ class LocationHelper(private val context: Context) {
     }
 
     /**
-     * Determines whether the user is closer to Home Office or Büro based on coordinates.
-     * Returns suggested workplace name (e.g. "Büro" or "Home Office") or null if coordinates are not configured.
+     * Determines which saved location is closest to the user's current GPS position.
+     * If no location has coordinates, or GPS is unavailable, returns default (e.g. Office or first in list).
      */
-    fun suggestWorkplace(profile: UserProfile): String {
-        val coords = getCurrentCoordinates()
-        if (coords == null) {
-            return profile.primaryWorkplace.ifBlank { "Büro" }
-        }
+    fun suggestWorkplace(locations: List<WorkLocation>): String {
+        val defaultLocation = locations.firstOrNull { !TimeUtils.isHomeWorkplace(it.name) }?.name
+            ?: locations.firstOrNull()?.name
+            ?: "Office"
 
+        val coords = getCurrentCoordinates() ?: return defaultLocation
         val (curLat, curLng) = coords
 
-        var distanceToOffice: Float? = null
-        if (profile.officeLatitude != null && profile.officeLongitude != null) {
-            val results = FloatArray(1)
-            Location.distanceBetween(
-                curLat, curLng,
-                profile.officeLatitude, profile.officeLongitude,
-                results
-            )
-            distanceToOffice = results[0]
+        var closestLocation: WorkLocation? = null
+        var minDistance = Float.MAX_VALUE
+
+        for (loc in locations) {
+            if (loc.latitude != null && loc.longitude != null) {
+                val results = FloatArray(1)
+                Location.distanceBetween(
+                    curLat, curLng,
+                    loc.latitude, loc.longitude,
+                    results
+                )
+                val dist = results[0]
+                if (dist < minDistance) {
+                    minDistance = dist
+                    closestLocation = loc
+                }
+            }
         }
 
-        var distanceToHome: Float? = null
-        if (profile.homeLatitude != null && profile.homeLongitude != null) {
-            val results = FloatArray(1)
-            Location.distanceBetween(
-                curLat, curLng,
-                profile.homeLatitude, profile.homeLongitude,
-                results
-            )
-            distanceToHome = results[0]
-        }
-
-        return when {
-            distanceToOffice != null && distanceToHome != null -> {
-                if (distanceToOffice < distanceToHome) "Büro" else "Home Office"
-            }
-            distanceToOffice != null -> {
-                // If within 1000m, suggest Büro, else primary or Home Office
-                if (distanceToOffice < 1000f) "Büro" else "Home Office"
-            }
-            distanceToHome != null -> {
-                if (distanceToHome < 1000f) "Home Office" else "Büro"
-            }
-            else -> profile.primaryWorkplace.ifBlank { "Büro" }
-        }
+        return closestLocation?.name ?: defaultLocation
     }
 }
