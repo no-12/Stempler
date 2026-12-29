@@ -62,19 +62,51 @@ private class HistoryDay(
     val sessions: List<WorkSession>,
     val absences: List<Absence>,
     val ongoingAbsences: List<Absence>
-)
+) {
+    val hasEntries get() = sessions.isNotEmpty() || absences.isNotEmpty()
+}
 
-/** Days with entries, newest first. [pickedDate] is always included, so that entries can be added to it. */
+/** Every day from the year of the first entry to the end of next year, newest first. */
+@Composable
+private fun rememberAllDates(
+    sessions: List<WorkSession>,
+    absences: List<Absence>,
+    today: String,
+    pickedDate: String
+): List<String> {
+    val (firstYear, lastYear) = remember(sessions, absences, today, pickedDate) {
+        fun year(date: String) = date.take(4).toInt()
+        val years = sessions.map { year(it.date) } +
+            absences.flatMap { listOf(year(it.startDate), year(it.endDate)) } +
+            year(pickedDate) + year(today) + (year(today) + 1)
+        years.min() to years.max()
+    }
+    return remember(firstYear, lastYear) {
+        WorkBalance.daysBetween(
+            WorkBalance.yearRange(firstYear).first,
+            WorkBalance.yearRange(lastYear).second
+        ).asReversed()
+    }
+}
+
+/**
+ * Newest first. Without a filter these are [allDates], otherwise only days with matching entries
+ * and [pickedDate], so that the selected day never disappears.
+ */
 private fun historyDays(
     sessions: List<WorkSession>,
     absences: List<Absence>,
     filter: HistoryFilter,
+    allDates: List<String>,
     pickedDate: String
 ): List<HistoryDay> {
     val sessionsByDate = if (filter == HistoryFilter.ABSENCES) emptyMap() else sessions.groupBy { it.date }
     val shownAbsences = if (filter == HistoryFilter.WORK) emptyList() else absences
     val absencesByDate = shownAbsences.groupBy { it.startDate }
-    return (sessionsByDate.keys + absencesByDate.keys + pickedDate).sortedDescending().map { date ->
+    val dates = if (filter == HistoryFilter.ALL) allDates
+    else (sessionsByDate.keys + absencesByDate.keys + pickedDate).sortedDescending()
+
+    return dates.map { date ->
         HistoryDay(
             date = date,
             sessions = sessionsByDate[date].orEmpty(),
@@ -217,15 +249,16 @@ internal fun HistoryContent(
 ) {
     var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
     var selectedDate by rememberSaveable { mutableStateOf(today) }
-    // Stays in the list even without entries until another day is picked
+    // Stays in the filtered list even without entries until another day is picked
     var pickedDate by rememberSaveable { mutableStateOf(today) }
     // Day the list still has to jump to
     var jumpTarget by remember { mutableStateOf<String?>(selectedDate) }
 
     val density = LocalDensity.current
     val listState = rememberLazyListState()
-    val days = remember(sessions, absences, filter, pickedDate) {
-        historyDays(sessions, absences, filter, pickedDate)
+    val allDates = rememberAllDates(sessions, absences, today, pickedDate)
+    val days = remember(sessions, absences, filter, allDates, pickedDate) {
+        historyDays(sessions, absences, filter, allDates, pickedDate)
     }
 
     fun jumpTo(date: String) {
@@ -264,7 +297,7 @@ internal fun HistoryContent(
                 val (first, last) = WorkBalance.monthRange(year, month)
                 jumpTo(
                     if (today in first..last) today
-                    else days.firstOrNull { it.date in first..last }?.date ?: first
+                    else days.firstOrNull { it.date in first..last && it.hasEntries }?.date ?: first
                 )
             },
             modifier = modifier,
@@ -285,10 +318,10 @@ internal fun HistoryContent(
         LazyColumn(
             state = listState,
             modifier = modifier.testTag("history_list"),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             items(days, key = { DAY_KEY_PREFIX + it.date }) { day ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     DayHeader(
                         day = day,
                         profile = profile,
@@ -385,21 +418,27 @@ private fun DayHeader(
             add("${TimeUtils.formatDuration(netMinutes.sum())} | ${TimeUtils.formatDecimalHours(rounded / 60.0)}")
         }
         WorkBalance.publicHolidays(day.date.take(4).toInt(), profile.federalState)[day.date]?.let { add(it) }
-        day.ongoingAbsences.forEach {
-            add("${it.type.displayName} bis ${TimeUtils.formatShortDate(it.endDate)}")
+        if (day.ongoingAbsences.isNotEmpty() && WorkBalance.isWorkDay(day.date, profile)) {
+            day.ongoingAbsences.forEach {
+                add("${it.type.displayName} bis ${TimeUtils.formatShortDate(it.endDate)}")
+            }
         }
-        if (isEmpty() && day.absences.isEmpty()) add("Keine Einträge")
     }
 
+    // Days without anything to show stay in the background
+    val isHighlighted = isSelected || day.hasEntries || summary.isNotEmpty()
+
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("history_day_${day.date}"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).testTag("history_day_${day.date}"),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 text = "${TimeUtils.getDayOfWeekDisplay(day.date).take(2)}, ${TimeUtils.formatDateDisplay(day.date)}",
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Normal,
+                color = if (isHighlighted) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (summary.isNotEmpty()) {
                 Text(
@@ -420,7 +459,7 @@ private fun AddEntryButton(onAddSession: () -> Unit, onAddAbsence: () -> Unit) {
         Button(
             onClick = { showMenu = true },
             contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
-            modifier = Modifier.testTag("history_add")
+            modifier = Modifier.height(36.dp).testTag("history_add")
         ) {
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))

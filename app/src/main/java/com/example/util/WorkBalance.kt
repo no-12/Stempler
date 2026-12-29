@@ -207,6 +207,10 @@ object WorkBalance {
         }
     }
 
+    /** Regular work day of the profile that is no public holiday; only these count for absences. */
+    fun isWorkDay(day: String, profile: UserProfile): Boolean =
+        isWorkDay(day, TimeUtils.parseWorkDaysCsv(profile.regularWorkDaysCsv), profile.federalState)
+
     /** 1 = Monday .. 7 = Sunday */
     private fun dayOfWeek(day: String): Int {
         val dayOfWeek = calendarOf(day).get(Calendar.DAY_OF_WEEK)
@@ -217,7 +221,7 @@ object WorkBalance {
         return dayOfWeek(day) in workDays && day !in publicHolidays(day.take(4).toInt(), state)
     }
 
-    private fun daysBetween(from: String, to: String): List<String> {
+    internal fun daysBetween(from: String, to: String): List<String> {
         val calendar = calendarOf(from)
         return generateSequence(from) {
             calendar.add(Calendar.DAY_OF_MONTH, 1)
