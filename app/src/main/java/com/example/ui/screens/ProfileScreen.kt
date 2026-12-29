@@ -332,7 +332,7 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Arbeitszeitprofil",
+                        text = "Arbeitszeit",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -348,6 +348,16 @@ fun ProfileScreen(
                         } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth().testTag("profile_daily_hours_input")
+                    )
+
+                    ProfileDropdown(
+                        label = "Rundung",
+                        options = RoundingMode.values().toList(),
+                        selected = roundingMode,
+                        optionLabel = { it.displayName },
+                        onSelect = { roundingMode = it },
+                        testTag = "profile_rounding_dropdown",
+                        optionTestTag = { "rounding_${it.name}" }
                     )
 
                     Text(
@@ -402,9 +412,39 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth().testTag("profile_vacation_allowance_input")
                     )
 
+                    ProfileDropdown(
+                        label = "Bundesland (für Feiertage)",
+                        options = listOf(null) + FederalState.values(),
+                        selected = federalState,
+                        optionLabel = { it?.displayName ?: "Nur bundesweite Feiertage" },
+                        onSelect = { federalState = it },
+                        testTag = "profile_federal_state_dropdown",
+                        optionTestTag = { "federal_state_${it?.name ?: "none"}" },
+                        supportingText = "Feiertage, die nur in manchen Gemeinden gelten (z. B. Mariä Himmelfahrt in Bayern), bitte als Sonderurlaub eintragen."
+                    )
+                }
+            }
+        }
+
+        // Section: Transportmittel
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth().testTag("transport_card"),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Text(
-                        text = "Standard-Transportmittel (z. B. beim Stempeln per NFC):",
-                        style = MaterialTheme.typography.labelMedium
+                        text = "Transportmittel",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Dein Standard für den Arbeitsweg, z. B. beim Stempeln per NFC.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TransportOptions.OPTIONS.forEach { transport ->
@@ -414,47 +454,6 @@ fun ProfileScreen(
                                 label = { Text("${TimeUtils.getTransportEmoji(transport)} $transport", fontSize = 12.sp) },
                                 modifier = Modifier.testTag("profile_transport_$transport")
                             )
-                        }
-                    }
-
-                    FederalStateDropdown(selected = federalState, onSelect = { federalState = it })
-                }
-            }
-        }
-
-        // Section: Rundung
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Rundung der Arbeitszeit",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Wähle, ob Zeiten minutengenau erfasst oder gerundet abgerechnet werden sollen.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    RoundingMode.values().forEach { mode ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            RadioButton(
-                                selected = roundingMode == mode,
-                                onClick = { roundingMode = mode },
-                                modifier = Modifier.testTag("radio_rounding_${mode.name}")
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(mode.displayName, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -638,40 +637,44 @@ fun ProfileScreen(
     }
 }
 
+/** Read-only field that opens a menu with all options. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FederalStateDropdown(
-    selected: FederalState?,
-    onSelect: (FederalState?) -> Unit
+private fun <T> ProfileDropdown(
+    label: String,
+    options: List<T>,
+    selected: T,
+    optionLabel: (T) -> String,
+    onSelect: (T) -> Unit,
+    testTag: String,
+    optionTestTag: (T) -> String,
+    supportingText: String? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
-    fun label(state: FederalState?) = state?.displayName ?: "Nur bundesweite Feiertage"
 
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = label(selected),
+            value = optionLabel(selected),
             onValueChange = {},
             readOnly = true,
             singleLine = true,
-            label = { Text("Bundesland (für Feiertage)") },
-            supportingText = {
-                Text("Feiertage, die nur in manchen Gemeinden gelten (z. B. Mariä Himmelfahrt in Bayern), bitte als Sonderurlaub eintragen.")
-            },
+            label = { Text(label) },
+            supportingText = supportingText?.let { { Text(it) } },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .fillMaxWidth()
                 .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                .testTag("profile_federal_state_dropdown")
+                .testTag(testTag)
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            (listOf(null) + FederalState.values()).forEach { state ->
+            options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(label(state)) },
+                    text = { Text(optionLabel(option)) },
                     onClick = {
-                        onSelect(state)
+                        onSelect(option)
                         expanded = false
                     },
-                    modifier = Modifier.testTag("federal_state_${state?.name ?: "none"}")
+                    modifier = Modifier.testTag(optionTestTag(option))
                 )
             }
         }

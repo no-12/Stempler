@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import com.example.data.model.FederalState
+import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.ui.TagTarget
@@ -70,6 +71,17 @@ class ProfileScreenTest {
         compose.onNodeWithTag("federal_state_BY").performScrollTo().performClick()
         scrollTo("save_profile_button").performClick()
         assertEquals(FederalState.BY, saved?.federalState)
+    }
+
+    @Test
+    fun `rounding and transport are saved with the profile`() {
+        showProfile()
+        scrollTo("profile_rounding_dropdown").performClick()
+        compose.onNodeWithTag("rounding_THIRTY_MIN").performScrollTo().performClick()
+        scrollTo("profile_transport_Fahrrad").performClick()
+        scrollTo("save_profile_button").performClick()
+        assertEquals(RoundingMode.THIRTY_MIN, saved?.roundingMode)
+        assertEquals("Fahrrad", saved?.defaultTransportation)
     }
 
     @Test
