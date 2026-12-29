@@ -7,9 +7,8 @@ import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.util.TimeUtils
+import com.example.util.WorkBalance
 import kotlinx.coroutines.flow.Flow
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 /** Outcome of an RFID / NFC tag scan. */
@@ -43,7 +42,7 @@ class WorkRepository(private val db: WorkDatabase) {
         // Ensure default locations (Home and Office) as requested
         val existingLocations = locationDao.getAllLocationsList()
         if (existingLocations.isEmpty()) {
-            locationDao.insertLocation(WorkLocation(name = "Home"))
+            locationDao.insertLocation(WorkLocation(name = "Home", isHome = true))
             locationDao.insertLocation(WorkLocation(name = "Office"))
         }
 
@@ -72,9 +71,9 @@ class WorkRepository(private val db: WorkDatabase) {
         return list
     }
 
-    suspend fun insertLocation(name: String, lat: Double? = null, lng: Double? = null): Long {
+    suspend fun insertLocation(name: String, lat: Double?, lng: Double?, isHome: Boolean): Long {
         return locationDao.insertLocation(
-            WorkLocation(name = name, latitude = lat, longitude = lng)
+            WorkLocation(name = name, latitude = lat, longitude = lng, isHome = isHome)
         )
     }
 
@@ -95,11 +94,9 @@ class WorkRepository(private val db: WorkDatabase) {
         if (sessionDao.getActiveSession() != null) return@withTransaction null
 
         val now = System.currentTimeMillis()
-        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        val dateStr = dateFormat.format(Date(now))
 
         val session = WorkSession(
-            date = dateStr,
+            date = WorkBalance.today(),
             startTimeMillis = now,
             endTimeMillis = null,
             pauseDurationMinutes = 0,
@@ -130,8 +127,9 @@ class WorkRepository(private val db: WorkDatabase) {
         val active = sessionDao.getActiveSession()
         when {
             active == null -> {
-                val place = suggestWorkplace(getAllLocationsDirect())
-                val transport = if (TimeUtils.isHomeWorkplace(place)) null else profile.defaultTransportation
+                val locations = getAllLocationsDirect()
+                val place = suggestWorkplace(locations)
+                val transport = if (TimeUtils.isHomeWorkplace(place, locations)) null else profile.defaultTransportation
                 TagScanResult.Started(checkNotNull(startWork(place, tagUid, transport)))
             }
             active.currentPauseStartMillis != null -> {
@@ -143,6 +141,21 @@ class WorkRepository(private val db: WorkDatabase) {
                 TagScanResult.Stopped
             }
         }
+    }
+
+    /**
+     * Corrects the workplace of a session that was started before the position was known.
+     * Does nothing if the session ended or its workplace was changed in the meantime.
+     */
+    suspend fun correctWorkplace(started: WorkSession, workplace: String): Boolean = db.withTransaction {
+        val active = sessionDao.getActiveSession()
+        if (active?.id != started.id || active.workplace != started.workplace || active.workplace == workplace) {
+            return@withTransaction false
+        }
+        val isHome = TimeUtils.isHomeWorkplace(workplace, getAllLocationsDirect())
+        val transport = if (isHome) null else active.transportation ?: getProfileDirect().defaultTransportation
+        sessionDao.updateSession(active.copy(workplace = workplace, transportation = transport))
+        true
     }
 
     /** Makes "04:5b:3a", "04-5B-3A" and "045B3A" comparable. */

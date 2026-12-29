@@ -42,7 +42,8 @@ data class WorkLocation(
     val id: Long = 0,
     val name: String,
     val latitude: Double? = null,
-    val longitude: Double? = null
+    val longitude: Double? = null,
+    val isHome: Boolean = false // no commute; reference point for distances
 )
 
 enum class AbsenceType(val displayName: String) {
@@ -99,7 +100,6 @@ data class UserProfile(
     @PrimaryKey
     val id: Int = 1,
     val dailyTargetHours: Double = 8.0,
-    val workDaysPerWeek: Int = 5,
     // Comma-separated DayOfWeek values (1=Monday .. 7=Sunday)
     val regularWorkDaysCsv: String = "1,2,3,4,5",
     val defaultTransportation: String = "Auto",

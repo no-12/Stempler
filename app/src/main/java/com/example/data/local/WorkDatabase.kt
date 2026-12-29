@@ -39,7 +39,7 @@ class Converters {
 
 @Database(
     entities = [WorkSession::class, Absence::class, UserProfile::class, WorkLocation::class],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -63,7 +63,7 @@ abstract class WorkDatabase : RoomDatabase() {
         // silently deleting all recorded working times.
         internal fun buildDatabase(context: Context, name: String): WorkDatabase =
             Room.databaseBuilder(context.applicationContext, WorkDatabase::class.java, name)
-                .addMigrations(*MIGRATIONS_TO_V4, MIGRATION_4_5)
+                .addMigrations(*MIGRATIONS_TO_V4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

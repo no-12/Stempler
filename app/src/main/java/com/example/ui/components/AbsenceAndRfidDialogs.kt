@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material3.*
@@ -15,9 +14,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.example.util.WorkBalance
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25,7 +22,7 @@ fun AddAbsenceDialog(
     onDismiss: () -> Unit,
     onSave: (Absence) -> Unit
 ) {
-    val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+    val today = WorkBalance.today()
     var startDate by remember { mutableStateOf(today) }
     var endDate by remember { mutableStateOf(today) }
     var type by remember { mutableStateOf(AbsenceType.URLAUB) }
@@ -58,21 +55,19 @@ fun AddAbsenceDialog(
                     }
                 }
 
-                OutlinedTextField(
-                    value = startDate,
-                    onValueChange = { startDate = it },
-                    label = { Text("Von Datum (JJJJ-MM-TT)") },
-                    leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
-                    singleLine = true,
+                DateField(
+                    label = "Von",
+                    date = startDate,
+                    onDateChange = {
+                        startDate = it
+                        if (endDate < it) endDate = it
+                    },
                     modifier = Modifier.fillMaxWidth().testTag("absence_start_date_input")
                 )
-
-                OutlinedTextField(
-                    value = endDate,
-                    onValueChange = { endDate = it },
-                    label = { Text("Bis Datum (JJJJ-MM-TT)") },
-                    leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
-                    singleLine = true,
+                DateField(
+                    label = "Bis",
+                    date = endDate,
+                    onDateChange = { endDate = it },
                     modifier = Modifier.fillMaxWidth().testTag("absence_end_date_input")
                 )
 
@@ -108,30 +103,20 @@ fun AddAbsenceDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    try {
-                        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-                        val s = sdf.parse(startDate)
-                        val e = sdf.parse(endDate)
-                        if (s == null || e == null) {
-                            errorMessage = "Ungültiges Datumsformat"
-                            return@Button
-                        }
-                        if (e.before(s)) {
-                            errorMessage = "Enddatum darf nicht vor Startdatum liegen"
-                            return@Button
-                        }
-                        onSave(
-                            Absence(
-                                startDate = startDate,
-                                endDate = endDate,
-                                type = type,
-                                isHalfDay = isHalfDay,
-                                notes = notes
-                            )
-                        )
-                    } catch (ex: Exception) {
-                        errorMessage = "Fehler bei der Datumseingabe"
+                    // ISO dates can be compared as text
+                    if (endDate < startDate) {
+                        errorMessage = "Enddatum darf nicht vor Startdatum liegen"
+                        return@Button
                     }
+                    onSave(
+                        Absence(
+                            startDate = startDate,
+                            endDate = endDate,
+                            type = type,
+                            isHalfDay = isHalfDay,
+                            notes = notes
+                        )
+                    )
                 },
                 modifier = Modifier.testTag("save_absence_button")
             ) {

@@ -190,8 +190,8 @@ object WorkBalance {
         it.copy(startDate = start, endDate = end)
     }
 
-    /** Dates are typed in freely, so "2026-1-5" may be stored as well. */
-    private fun normalizeDate(date: String): String? {
+    /** Older versions accepted typed dates like "2026-1-5". */
+    internal fun normalizeDate(date: String): String? {
         val parsed = try {
             SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(date)
         } catch (e: ParseException) {

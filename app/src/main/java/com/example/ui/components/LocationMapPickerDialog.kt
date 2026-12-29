@@ -2,12 +2,16 @@ package com.example.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,6 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -36,14 +42,17 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.WorkLocation
+import com.example.util.parseDecimal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import kotlin.math.*
 
-private val tileMemoryCache = mutableMapOf<String, Bitmap>()
+// About 24 MB at 256 KB per tile. LruCache is thread-safe.
+private val tileMemoryCache = LruCache<String, Bitmap>(96)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,13 +80,14 @@ fun LocationMapPickerDialog(
 
     // Live distance to Home
     val distanceToHomeKm = remember(pinLat, pinLng, homeCoords) {
-        if (!com.example.util.TimeUtils.isHomeWorkplace(location.name) && homeCoords != null) {
+        if (!location.isHome && homeCoords != null) {
             com.example.util.TimeUtils.calculateDistanceKm(pinLat, pinLng, homeCoords.first, homeCoords.second)
         } else null
     }
 
     // Redraw trigger when tiles load
     var tileCacheRevision by remember { mutableStateOf(0) }
+    var mapSize by remember { mutableStateOf(IntSize.Zero) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -147,7 +157,9 @@ fun LocationMapPickerDialog(
                     Canvas(
                         modifier = Modifier
                             .fillMaxSize()
-                            .pointerInput(centerLat, centerLng, zoom) {
+                            .testTag("location_map")
+                            .onSizeChanged { mapSize = it }
+                            .pointerInput(Unit) {
                                 detectDragGestures { change, dragAmount ->
                                     change.consume()
                                     // Move center in response to pan drag
@@ -167,7 +179,7 @@ fun LocationMapPickerDialog(
                                     centerLng = ((newLng + 180.0) % 360.0 + 360.0) % 360.0 - 180.0
                                 }
                             }
-                            .pointerInput(centerLat, centerLng, zoom) {
+                            .pointerInput(Unit) {
                                 detectTapGestures { tapOffset ->
                                     val canvasW = size.width
                                     val canvasH = size.height
@@ -226,7 +238,7 @@ fun LocationMapPickerDialog(
                                     val screenY = (ty * 256.0 - topWorldY).toFloat()
 
                                     val cacheKey = "$zoom/$wrappedTx/$ty"
-                                    val cachedBitmap = tileMemoryCache[cacheKey]
+                                    val cachedBitmap = tileMemoryCache.get(cacheKey)
 
                                     if (cachedBitmap != null && !cachedBitmap.isRecycled) {
                                         drawImage(
@@ -279,50 +291,32 @@ fun LocationMapPickerDialog(
                         )
                     }
 
-                    // Asynchronous Tile Loader Effect
-                    LaunchedEffect(centerLat, centerLng, zoom) {
-                        withContext(Dispatchers.IO) {
-                            val scale = 256.0 * (1 shl zoom)
-                            val curCenterWorldX = (centerLng + 180.0) / 360.0 * scale
-                            val curLatRad = Math.toRadians(centerLat)
-                            val curCenterWorldY = (1.0 - ln(tan(curLatRad) + 1.0 / cos(curLatRad)) / PI) / 2.0 * scale
-
-                            val minTileX = floor((curCenterWorldX - 400) / 256.0).toInt()
-                            val maxTileX = floor((curCenterWorldX + 400) / 256.0).toInt()
-                            val minTileY = floor((curCenterWorldY - 400) / 256.0).toInt()
-                            val maxTileY = floor((curCenterWorldY + 400) / 256.0).toInt()
-                            val maxIndex = (1 shl zoom) - 1
-
-                            for (tx in minTileX..maxTileX) {
-                                for (ty in minTileY..maxTileY) {
-                                    if (ty in 0..maxIndex) {
-                                        val wrappedTx = ((tx % (maxIndex + 1)) + (maxIndex + 1)) % (maxIndex + 1)
-                                        val key = "$zoom/$wrappedTx/$ty"
-                                        if (!tileMemoryCache.containsKey(key)) {
-                                            try {
-                                                val url = URL("https://tile.openstreetmap.org/$zoom/$wrappedTx/$ty.png")
-                                                val conn = url.openConnection() as HttpURLConnection
-                                                conn.setRequestProperty("User-Agent", "Zeiterfassung-App/1.0 (Android)")
-                                                conn.connectTimeout = 4000
-                                                conn.readTimeout = 4000
-                                                if (conn.responseCode == 200) {
-                                                    val bitmap = BitmapFactory.decodeStream(conn.inputStream)
-                                                    if (bitmap != null) {
-                                                        tileMemoryCache[key] = bitmap
-                                                        withContext(Dispatchers.Main) {
-                                                            tileCacheRevision++
-                                                        }
-                                                    }
-                                                }
-                                            } catch (e: Exception) {
-                                                // Non-fatal if offline
-                                            }
-                                        }
-                                    }
-                                }
+                    // Loads the tiles of the visible area, restarts only when that area changes
+                    val visibleTiles by remember {
+                        derivedStateOf { visibleTiles(centerLat, centerLng, zoom, mapSize) }
+                    }
+                    LaunchedEffect(visibleTiles) {
+                        visibleTiles.filter { tileMemoryCache.get(it) == null }.forEach { key ->
+                            val bitmap = withContext(Dispatchers.IO) { downloadTile(key) }
+                            if (bitmap != null) {
+                                tileMemoryCache.put(key, bitmap)
+                                tileCacheRevision++
                             }
                         }
                     }
+
+                    // Attribution is required by the OpenStreetMap licence
+                    val uriHandler = LocalUriHandler.current
+                    Text(
+                        text = "© OpenStreetMap-Mitwirkende",
+                        fontSize = 10.sp,
+                        color = Color.Black,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .background(Color.White.copy(alpha = 0.8f))
+                            .clickable { uriHandler.openUri("https://www.openstreetmap.org/copyright") }
+                            .padding(horizontal = 6.dp, vertical = 3.dp)
+                    )
 
                     // Map Overlay Controls (Zoom +, Zoom -, Current Location)
                     Column(
@@ -392,11 +386,12 @@ fun LocationMapPickerDialog(
                         value = latInputText,
                         onValueChange = {
                             latInputText = it
-                            it.toDoubleOrNull()?.let { lat ->
+                            parseCoordinate(it, 85.0)?.let { lat ->
                                 pinLat = lat
                                 centerLat = lat
                             }
                         },
+                        isError = parseCoordinate(latInputText, 85.0) == null,
                         label = { Text("Breitengrad (Lat)", fontSize = 12.sp) },
                         modifier = Modifier.weight(1f).testTag("map_lat_input"),
                         singleLine = true
@@ -405,11 +400,12 @@ fun LocationMapPickerDialog(
                         value = lngInputText,
                         onValueChange = {
                             lngInputText = it
-                            it.toDoubleOrNull()?.let { lng ->
+                            parseCoordinate(it, 180.0)?.let { lng ->
                                 pinLng = lng
                                 centerLng = lng
                             }
                         },
+                        isError = parseCoordinate(lngInputText, 180.0) == null,
                         label = { Text("Längengrad (Lng)", fontSize = 12.sp) },
                         modifier = Modifier.weight(1f).testTag("map_lng_input"),
                         singleLine = true
@@ -418,7 +414,7 @@ fun LocationMapPickerDialog(
 
                 // Quick City Presets
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -461,6 +457,7 @@ fun LocationMapPickerDialog(
                         onClick = {
                             onSaveCoordinates(pinLat, pinLng)
                         },
+                        enabled = parseCoordinate(latInputText, 85.0) != null && parseCoordinate(lngInputText, 180.0) != null,
                         modifier = Modifier.weight(1.5f).testTag("save_map_coordinates_btn")
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -471,4 +468,39 @@ fun LocationMapPickerDialog(
             }
         }
     }
+}
+
+/** Latitude is limited to 85 degrees, the map projection is not defined beyond. */
+private fun parseCoordinate(text: String, limit: Double): Double? =
+    parseDecimal(text)?.takeIf { it in -limit..limit }
+
+/** Keys ("zoom/x/y") of all tiles needed to fill a map of [size] pixels. */
+internal fun visibleTiles(centerLat: Double, centerLng: Double, zoom: Int, size: IntSize): List<String> {
+    if (size == IntSize.Zero) return emptyList()
+    val tileCount = 1 shl zoom
+    val scale = 256.0 * tileCount
+    val centerX = (centerLng + 180.0) / 360.0 * scale
+    val latRad = Math.toRadians(centerLat)
+    val centerY = (1.0 - ln(tan(latRad) + 1.0 / cos(latRad)) / PI) / 2.0 * scale
+
+    fun range(center: Double, length: Int) =
+        floor((center - length / 2.0) / 256.0).toInt()..floor((center + length / 2.0) / 256.0).toInt()
+
+    return range(centerX, size.width).flatMap { x ->
+        range(centerY, size.height).filter { it in 0 until tileCount }.map { y -> "$zoom/${x.mod(tileCount)}/$y" }
+    }.distinct()
+}
+
+private fun downloadTile(key: String): Bitmap? = try {
+    val connection = URL("https://tile.openstreetmap.org/$key.png").openConnection() as HttpURLConnection
+    try {
+        connection.setRequestProperty("User-Agent", "Zeiterfassung-App/1.0 (Android)")
+        connection.connectTimeout = 4000
+        connection.readTimeout = 4000
+        if (connection.responseCode == 200) connection.inputStream.use(BitmapFactory::decodeStream) else null
+    } finally {
+        connection.disconnect()
+    }
+} catch (e: IOException) {
+    null // Offline: the placeholder grid stays visible
 }

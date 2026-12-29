@@ -1,0 +1,77 @@
+package com.example
+
+import com.example.data.model.WorkSession
+import com.example.util.SessionInput
+import com.example.util.TimeUtils
+import com.example.util.parseDecimal
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SessionInputTest {
+
+    private val day = SessionInput("2026-06-01", "08:00", "2026-06-01", "16:30", "30")
+
+    private fun netMinutes(session: WorkSession) = TimeUtils.calculateNetMinutes(session)
+
+    @Test
+    fun `valid input becomes a session`() {
+        assertNull(day.validate())
+        assertEquals("2026-06-01", day.toSession().date)
+        assertEquals(480, netMinutes(day.toSession()))
+    }
+
+    @Test
+    fun `night shift ends on the next day`() {
+        val sameDay = day.copy(startTime = "22:00", endTime = "06:00")
+        assertNotNull(sameDay.validate())
+        val nextDay = sameDay.copy(endDate = "2026-06-02")
+        assertNull(nextDay.validate())
+        assertEquals(450, netMinutes(nextDay.toSession()))
+    }
+
+    @Test
+    fun `editing something else keeps a session over several days unchanged`() {
+        val session = day.copy(endDate = "2026-06-02").toSession().let {
+            it.copy(id = 7, startTimeMillis = it.startTimeMillis + 42_000)
+        }
+        assertEquals(session, SessionInput.from(session).applyTo(session))
+    }
+
+    @Test
+    fun `invalid pauses are rejected`() {
+        listOf("-60", "abc", "1,5", "600").forEach { assertNotNull(it, day.copy(pauseMinutes = it).validate()) }
+        assertNull(day.copy(pauseMinutes = "").validate())
+    }
+
+    @Test
+    fun `setting an end during a pause also ends the pause`() {
+        val start = day.toSession()
+        val paused = start.copy(endTimeMillis = null, currentPauseStartMillis = start.startTimeMillis + 4 * 3_600_000L)
+        val ended = SessionInput.from(paused).copy(endDate = "2026-06-01", endTime = "13:00").applyTo(paused)
+        assertNull(ended.currentPauseStartMillis)
+        assertEquals(90, ended.pauseDurationMinutes)
+        assertEquals(210, netMinutes(ended))
+    }
+
+    @Test
+    fun `already stored sessions with an open pause no longer shrink`() {
+        val start = day.toSession()
+        val broken = start.copy(currentPauseStartMillis = start.endTimeMillis!! - 3_600_000L)
+        assertEquals(420, netMinutes(broken))
+    }
+
+    @Test
+    fun `decimal comma is accepted`() {
+        assertEquals(7.5, parseDecimal("7,5")!!, 0.0)
+        assertEquals(7.5, parseDecimal(" 7.5")!!, 0.0)
+        assertNull(parseDecimal("acht"))
+        assertNull(parseDecimal("NaN"))
+    }
+
+    @Test
+    fun `date picker conversion is independent of the time zone`() {
+        assertEquals("2026-03-29", TimeUtils.utcMillisToIsoDate(TimeUtils.isoDateToUtcMillis("2026-03-29")!!))
+    }
+}

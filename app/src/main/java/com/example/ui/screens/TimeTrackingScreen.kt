@@ -51,8 +51,6 @@ import com.example.ui.components.RfidTestDialog
 import com.example.ui.components.TransportSelectionDialog
 import com.example.ui.components.WorkSessionCard
 import com.example.util.TimeUtils
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,6 +60,7 @@ fun TimeTrackingScreen(
     liveDurationSeconds: Long,
     profile: UserProfile,
     locations: List<WorkLocation>,
+    today: String,
     todaySessions: List<WorkSession>,
     suggestedWorkplace: String,
     onStartWork: (workplace: String, transportation: String?) -> Unit,
@@ -74,7 +73,9 @@ fun TimeTrackingScreen(
     onDeleteSession: (Long) -> Unit,
     onRefreshLocation: () -> Unit
 ) {
-    var selectedWorkplace by remember { mutableStateOf(suggestedWorkplace) }
+    // A manual choice wins over suggestions that arrive later
+    var chosenWorkplace by remember { mutableStateOf<String?>(null) }
+    val selectedWorkplace = chosenWorkplace ?: suggestedWorkplace
     var showManualDialog by remember { mutableStateOf(false) }
     var showRfidDialog by remember { mutableStateOf(false) }
     var showTransportPrompt by remember { mutableStateOf(false) }
@@ -85,10 +86,8 @@ fun TimeTrackingScreen(
         if (locations.isEmpty()) listOf("Office", "Home") else locations.map { it.name }
     }
 
-    LaunchedEffect(suggestedWorkplace) {
-        if (activeSession == null) {
-            selectedWorkplace = suggestedWorkplace
-        }
+    LaunchedEffect(activeSession?.id) {
+        if (activeSession != null) chosenWorkplace = null
     }
 
     val isRunning = activeSession != null && activeSession.currentPauseStartMillis == null
@@ -129,7 +128,7 @@ fun TimeTrackingScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        val todayStr = SimpleDateFormat("EEEE, dd. MMMM yyyy", Locale.GERMAN).format(Date())
+                        val todayStr = "${TimeUtils.getDayOfWeekDisplay(today)}, ${TimeUtils.formatDateDisplay(today)}"
                         Text(
                             text = todayStr,
                             style = MaterialTheme.typography.titleMedium,
@@ -260,7 +259,10 @@ fun TimeTrackingScreen(
                                     fontWeight = FontWeight.Medium
                                 )
                                 IconButton(
-                                    onClick = onRefreshLocation,
+                                    onClick = {
+                                            chosenWorkplace = null
+                                            onRefreshLocation()
+                                        },
                                     modifier = Modifier.size(24.dp).testTag("refresh_location_button")
                                 ) {
                                     Icon(
@@ -281,7 +283,7 @@ fun TimeTrackingScreen(
                                 availableLocationNames.forEach { place ->
                                     FilterChip(
                                         selected = selectedWorkplace == place,
-                                        onClick = { selectedWorkplace = place },
+                                        onClick = { chosenWorkplace = place },
                                         label = { Text(place, fontSize = 12.sp) },
                                         modifier = Modifier.testTag("select_workplace_$place")
                                     )
@@ -316,7 +318,7 @@ fun TimeTrackingScreen(
                             Button(
                                 onClick = {
                                     // If NOT working from home, prompt for transportation!
-                                    if (!TimeUtils.isHomeWorkplace(selectedWorkplace)) {
+                                    if (!TimeUtils.isHomeWorkplace(selectedWorkplace, locations)) {
                                         showTransportPrompt = true
                                     } else {
                                         onStartWork(selectedWorkplace, null)
@@ -512,7 +514,8 @@ fun TimeTrackingScreen(
     if (showManualDialog) {
         ManualSessionDialog(
             initialWorkplace = suggestedWorkplace,
-            availableLocations = availableLocationNames,
+            defaultTransportation = profile.defaultTransportation,
+            locations = locations,
             onDismiss = { showManualDialog = false },
             onSave = { date, start, end, pause, place, transport, notes ->
                 onManualAdd(date, start, end, pause, place, transport, notes)
@@ -535,7 +538,7 @@ fun TimeTrackingScreen(
     if (sessionToEdit != null) {
         EditSessionDialog(
             session = sessionToEdit!!,
-            availableLocations = availableLocationNames,
+            locations = locations,
             onDismiss = { sessionToEdit = null },
             onSave = { updated ->
                 onUpdateSession(updated)

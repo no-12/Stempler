@@ -43,6 +43,7 @@ class ExampleRobolectricTest {
         assertTrue(TimeUtils.isHomeWorkplace("Home"))
         assertTrue(TimeUtils.isHomeWorkplace("Home Office"))
         assertTrue(TimeUtils.isHomeWorkplace("Zuhause"))
+        assertTrue(TimeUtils.isHomeWorkplace("Home-Office"))
         assertFalse(TimeUtils.isHomeWorkplace("Office"))
         assertFalse(TimeUtils.isHomeWorkplace("Büro"))
         assertFalse(TimeUtils.isHomeWorkplace("Kunde"))

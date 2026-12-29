@@ -2,6 +2,8 @@ package com.example.data.local
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.util.TimeUtils
+import com.example.util.WorkBalance
 
 /**
  * Migrations to schema version 4.
@@ -23,6 +25,57 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         db.execSQL("ALTER TABLE `user_profile` ADD COLUMN `federalState` TEXT")
     }
 }
+
+/**
+ * Marks home locations explicitly instead of guessing by name, drops the unused `workDaysPerWeek`
+ * and repairs values that older versions accepted without validation.
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        rebuildTable(
+            db, "work_locations", ID_AUTOINCREMENT,
+            listOf(
+                Column("name", "TEXT", "''"),
+                Column("latitude", "REAL", null),
+                Column("longitude", "REAL", null),
+                Column("isHome", "INTEGER", "0")
+            )
+        )
+        readStrings(db, "work_locations", "name")
+            .filterValues { TimeUtils.isHomeWorkplace(it) }
+            .keys.forEach { db.execSQL("UPDATE `work_locations` SET `isHome` = 1 WHERE `id` = $it") }
+
+        rebuildTable(
+            db, "user_profile", "`id` INTEGER NOT NULL",
+            listOf(
+                Column("dailyTargetHours", "REAL", "8.0"),
+                Column("regularWorkDaysCsv", "TEXT", "'1,2,3,4,5'"),
+                Column("defaultTransportation", "TEXT", "'Auto'"),
+                Column("roundingMode", "TEXT", "'FIFTEEN_MIN'"),
+                Column("registeredTagUid", "TEXT", "''"),
+                Column("yearlyVacationAllowance", "INTEGER", "30"),
+                Column("federalState", "TEXT", null)
+            ),
+            tableConstraint = ", PRIMARY KEY(`id`)"
+        )
+
+        db.execSQL("UPDATE `work_sessions` SET `pauseDurationMinutes` = 0 WHERE `pauseDurationMinutes` < 0")
+        // Dates like "2026-1-5" were missing in all statistics
+        listOf("work_sessions" to "date", "absences" to "startDate", "absences" to "endDate").forEach { (table, column) ->
+            readStrings(db, table, column).forEach { (id, date) ->
+                val normalized = WorkBalance.normalizeDate(date)
+                if (normalized != null && normalized != date) {
+                    db.execSQL("UPDATE `$table` SET `$column` = ? WHERE `id` = ?", arrayOf<Any>(normalized, id))
+                }
+            }
+        }
+    }
+}
+
+private fun readStrings(db: SupportSQLiteDatabase, table: String, column: String): Map<Long, String> =
+    db.query("SELECT `id`, `$column` FROM `$table`").use { cursor ->
+        buildMap { while (cursor.moveToNext()) put(cursor.getLong(0), cursor.getString(1)) }
+    }
 
 /** @property fallback SQL literal used where the old table has no value, null for nullable columns. */
 private class Column(val name: String, val type: String, val fallback: String?)

@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.app.Application
+import android.location.Location
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -18,6 +19,7 @@ import com.example.data.repository.WorkRepository
 import com.example.location.LocationHelper
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,7 +69,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = WorkDatabase.getDatabase(application)
     private val repository = WorkRepository(db)
-    val locationHelper = LocationHelper(application)
+    private val locationHelper = LocationHelper(application)
 
     val activeSession: StateFlow<WorkSession?> = repository.activeSession
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -94,6 +96,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Suggested workplace based on GPS coordinates and locations
     private val _suggestedWorkplace = MutableStateFlow("Office")
     val suggestedWorkplace: StateFlow<String> = _suggestedWorkplace.asStateFlow()
+
+    // Last determined position (latitude, longitude)
+    private val _deviceCoordinates = MutableStateFlow<Pair<Double, Double>?>(null)
+    val deviceCoordinates: StateFlow<Pair<Double, Double>?> = _deviceCoordinates.asStateFlow()
+    private var suggestionJob: Job? = null
 
     // Event notifications for RFID scans / UI toasts
     private val _notificationMessage = MutableSharedFlow<String>()
@@ -143,10 +150,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshSuggestedWorkplace() {
-        val locations = allLocations.value
-        val suggestion = locationHelper.suggestWorkplace(locations)
-        _suggestedWorkplace.value = suggestion
+        suggestionJob?.cancel()
+        suggestionJob = viewModelScope.launch {
+            val locations = repository.getAllLocationsDirect()
+            // Determining the position can take a while, never suggest a deleted location meanwhile
+            if (locations.none { it.name == _suggestedWorkplace.value }) {
+                _suggestedWorkplace.value = LocationHelper.suggestWorkplace(locations, null)
+            }
+            _suggestedWorkplace.value = LocationHelper.suggestWorkplace(locations, determineLocation())
+        }
     }
+
+    private suspend fun determineLocation(): Location? =
+        locationHelper.currentLocation()?.also { _deviceCoordinates.value = it.latitude to it.longitude }
 
     fun startWork(workplace: String, tagUid: String? = null, transportation: String? = null) {
         viewModelScope.launch {
@@ -197,7 +213,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         lastScanMillis = now
 
         viewModelScope.launch {
-            val result = repository.handleTagScan(tagUid, locationHelper::suggestWorkplace)
+            val result = repository.handleTagScan(tagUid) { locations ->
+                LocationHelper.suggestWorkplace(locations, locationHelper.recentLocation())
+            }
             if (result != TagScanResult.UnknownTag) vibrateFeedback()
             val message = when (result) {
                 is TagScanResult.Started -> {
@@ -210,6 +228,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 TagScanResult.UnknownTag -> "Unbekannter RFID-Tag: $tagUid\nNicht gestempelt"
             }
             _notificationMessage.emit(message)
+
+            // The stamp must not wait for the position, so an unknown one is looked up afterwards
+            if (result is TagScanResult.Started) {
+                val position = determineLocation() ?: return@launch
+                val place = LocationHelper.suggestWorkplace(repository.getAllLocationsDirect(), position)
+                if (repository.correctWorkplace(result.session, place)) {
+                    _notificationMessage.emit("Arbeitsort per Standort angepasst: $place")
+                }
+            }
         }
     }
 
@@ -261,16 +288,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- Dynamic Locations Management ---
 
-    fun addLocation(name: String, assignCurrentCoordinates: Boolean) {
+    fun addLocation(name: String, assignCurrentCoordinates: Boolean, isHome: Boolean) {
         viewModelScope.launch {
-            val coords = if (assignCurrentCoordinates) locationHelper.getCurrentCoordinates() else null
+            // Sessions refer to their location by name
+            if (repository.getAllLocationsDirect().any { it.name.equals(name.trim(), ignoreCase = true) }) {
+                _notificationMessage.emit("Location '${name.trim()}' gibt es bereits")
+                return@launch
+            }
+            val position = if (assignCurrentCoordinates) determineLocation() else null
             repository.insertLocation(
                 name = name.trim(),
-                lat = coords?.first,
-                lng = coords?.second
+                lat = position?.latitude,
+                lng = position?.longitude,
+                isHome = isHome
             )
             refreshSuggestedWorkplace()
-            _notificationMessage.emit("Location '$name' hinzugefügt")
+            val hint = if (assignCurrentCoordinates && position == null) " – Standort konnte nicht ermittelt werden" else ""
+            _notificationMessage.emit("Location '${name.trim()}' hinzugefügt$hint")
         }
     }
 
@@ -284,7 +318,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteLocation(location: WorkLocation) {
         viewModelScope.launch {
-            if (TimeUtils.isHomeWorkplace(location.name)) {
+            if (location.isHome && allLocations.value.count { it.isHome } <= 1) {
                 _notificationMessage.emit("Home hat einen Sonderstatus als Referenz-Standort und kann nicht gelöscht werden.")
                 return@launch
             }
@@ -300,19 +334,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun assignCurrentLocationTo(location: WorkLocation) {
-        val coords = locationHelper.getCurrentCoordinates()
-        if (coords != null) {
-            val (lat, lng) = coords
-            val updated = location.copy(latitude = lat, longitude = lng)
-            viewModelScope.launch {
-                repository.updateLocation(updated)
-                refreshSuggestedWorkplace()
-                _notificationMessage.emit("Standort für '${location.name}' aktualisiert (GPS: $lat, $lng)")
+        viewModelScope.launch {
+            val position = determineLocation()
+            if (position == null) {
+                _notificationMessage.emit("Standort konnte nicht ermittelt werden (Berechtigung und Ortung prüfen)")
+                return@launch
             }
-        } else {
-            viewModelScope.launch {
-                _notificationMessage.emit("GPS-Standort konnte nicht ermittelt werden (Berechtigung prüfen)")
-            }
+            repository.updateLocation(location.copy(latitude = position.latitude, longitude = position.longitude))
+            refreshSuggestedWorkplace()
+            _notificationMessage.emit("Standort für '${location.name}' aktualisiert")
         }
     }
 
@@ -350,12 +380,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         year: Int,
         month: Int
     ): MonthOverviewData {
-        val monthPrefix = String.format(Locale.getDefault(), "%04d-%02d", year, month)
+        val monthPrefix = String.format(Locale.ROOT, "%04d-%02d", year, month)
         val sessionsInMonth = sessions.filter { it.date.startsWith(monthPrefix) }
 
         var totalNetMinutesExact = 0
         var totalNetMinutesRounded = 0
-        val workplaceCount = mutableMapOf<String, Int>()
 
         sessionsInMonth.forEach { session ->
             val netMin = TimeUtils.calculateNetMinutes(session)
@@ -363,7 +392,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val roundedMin = TimeUtils.roundMinutes(netMin, prof.roundingMode)
             totalNetMinutesRounded += roundedMin
 
-            workplaceCount[session.workplace] = (workplaceCount[session.workplace] ?: 0) + 1
         }
 
         val (from, to) = WorkBalance.monthRange(year, month)
@@ -384,7 +412,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             balanceUntil = balance.countedUntil,
             sickDaysCount = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, prof, from, to),
             vacationDaysCount = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, prof, from, to),
-            workplaceDistribution = workplaceCount,
+            workplaceDistribution = daysPerWorkplace(sessionsInMonth),
             sessionsInMonth = sessionsInMonth
         )
     }
@@ -395,19 +423,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prof: UserProfile,
         year: Int
     ): YearOverviewData {
-        val yearPrefix = String.format(Locale.getDefault(), "%04d", year)
+        val yearPrefix = String.format(Locale.ROOT, "%04d", year)
         val sessionsInYear = sessions.filter { it.date.startsWith(yearPrefix) }
 
         var totalNetMinutesExact = 0
         var totalNetMinutesRounded = 0
-        val workplaceCount = mutableMapOf<String, Int>()
 
         sessionsInYear.forEach { session ->
             val netMin = TimeUtils.calculateNetMinutes(session)
             totalNetMinutesExact += netMin
             val roundedMin = TimeUtils.roundMinutes(netMin, prof.roundingMode)
             totalNetMinutesRounded += roundedMin
-            workplaceCount[session.workplace] = (workplaceCount[session.workplace] ?: 0) + 1
         }
 
         val (from, to) = WorkBalance.yearRange(year)
@@ -422,9 +448,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             balanceUntil = balance.countedUntil,
             totalSickDays = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, prof, from, to),
             totalVacationDays = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, prof, from, to),
-            workplaceDistribution = workplaceCount
+            workplaceDistribution = daysPerWorkplace(sessionsInYear)
         )
     }
+
+    private fun daysPerWorkplace(sessions: List<WorkSession>): Map<String, Int> =
+        sessions.groupBy { it.workplace }.mapValues { (_, entries) -> entries.distinctBy { it.date }.size }
 
     @Suppress("DEPRECATION")
     private fun vibrateFeedback() {

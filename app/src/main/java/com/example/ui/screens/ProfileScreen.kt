@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Business
@@ -25,33 +26,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.data.model.FederalState
 import com.example.data.model.RoundingMode
+import com.example.data.model.TransportOptions
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.ui.components.LocationMapPickerDialog
 import com.example.util.TimeUtils
+import com.example.util.parseDecimal
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreen(
     profile: UserProfile,
     locations: List<WorkLocation>,
     currentDeviceCoords: Pair<Double, Double>?,
     onSaveProfile: (UserProfile) -> Unit,
-    onAddLocation: (name: String, assignGps: Boolean) -> Unit,
+    onAddLocation: (name: String, assignGps: Boolean, isHome: Boolean) -> Unit,
     onAssignGpsLocation: (WorkLocation) -> Unit,
     onUpdateLocationCoordinates: (WorkLocation, Double, Double) -> Unit,
     onDeleteLocation: (WorkLocation) -> Unit
 ) {
     val context = LocalContext.current
 
-    var dailyHoursStr by remember(profile) { mutableStateOf(profile.dailyTargetHours.toString()) }
-    var workDaysCountStr by remember(profile) { mutableStateOf(profile.workDaysPerWeek.toString()) }
+    var dailyHoursStr by remember(profile) { mutableStateOf(profile.dailyTargetHours.toString().replace('.', ',')) }
+    var defaultTransportation by remember(profile) { mutableStateOf(profile.defaultTransportation) }
     var roundingMode by remember(profile) { mutableStateOf(profile.roundingMode) }
     var registeredTagUid by remember(profile) { mutableStateOf(profile.registeredTagUid) }
     var vacationAllowanceStr by remember(profile) { mutableStateOf(profile.yearlyVacationAllowance.toString()) }
@@ -67,7 +71,7 @@ fun ProfileScreen(
 
     // Home location has special status as reference point for distance calculation
     val homeLocation = remember(locations) {
-        locations.firstOrNull { TimeUtils.isHomeWorkplace(it.name) }
+        locations.firstOrNull { it.isHome }
     }
 
     val daysOfWeek = listOf(
@@ -80,9 +84,26 @@ fun ProfileScreen(
         7 to "Sonntag"
     )
 
+    // Continues with the requested action as soon as the user grants any location access
+    var afterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { _ -> }
+    ) { result ->
+        if (result.values.any { it }) afterPermission?.invoke()
+        afterPermission = null
+    }
+    fun withLocationPermission(action: () -> Unit) {
+        val permissions = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (permissions.any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) {
+            action()
+        } else {
+            afterPermission = action
+            locationPermissionLauncher.launch(permissions)
+        }
+    }
+
+    val dailyHours = parseDecimal(dailyHoursStr)?.takeIf { it > 0 && it <= 24 }
+    val vacationAllowance = vacationAllowanceStr.trim().toIntOrNull()?.takeIf { it in 0..366 }
 
     LazyColumn(
         modifier = Modifier
@@ -141,7 +162,7 @@ fun ProfileScreen(
                     // Locations List
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         locations.forEach { loc ->
-                            val isHome = TimeUtils.isHomeWorkplace(loc.name)
+                            val isHome = loc.isHome
                             val distanceToHomeKm = if (!isHome) {
                                 TimeUtils.calculateDistanceKm(
                                     loc.latitude, loc.longitude,
@@ -200,8 +221,8 @@ fun ProfileScreen(
                                             }
                                         }
 
-                                        // Delete action (Home cannot be deleted)
-                                        if (!isHome && locations.size > 1) {
+                                        // Delete action (the last home cannot be deleted)
+                                        if ((!isHome || locations.count { it.isHome } > 1) && locations.size > 1) {
                                             IconButton(
                                                 onClick = { onDeleteLocation(loc) },
                                                 modifier = Modifier.size(32.dp).testTag("delete_loc_btn_${loc.id}")
@@ -254,19 +275,7 @@ fun ProfileScreen(
                                         }
 
                                         TextButton(
-                                            onClick = {
-                                                val hasFine = ContextCompat.checkSelfPermission(
-                                                    context,
-                                                    Manifest.permission.ACCESS_FINE_LOCATION
-                                                ) == PackageManager.PERMISSION_GRANTED
-                                                if (!hasFine) {
-                                                    locationPermissionLauncher.launch(
-                                                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                                                    )
-                                                } else {
-                                                    onAssignGpsLocation(loc)
-                                                }
-                                            },
+                                            onClick = { withLocationPermission { onAssignGpsLocation(loc) } },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                             modifier = Modifier.testTag("assign_gps_btn_${loc.id}")
                                         ) {
@@ -299,20 +308,18 @@ fun ProfileScreen(
                         fontWeight = FontWeight.Bold
                     )
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = dailyHoursStr,
-                            onValueChange = { dailyHoursStr = it },
-                            label = { Text("Soll-Stunden / Tag") },
-                            modifier = Modifier.weight(1f).testTag("profile_daily_hours_input")
-                        )
-                        OutlinedTextField(
-                            value = workDaysCountStr,
-                            onValueChange = { workDaysCountStr = it },
-                            label = { Text("Tage / Woche") },
-                            modifier = Modifier.weight(1f).testTag("profile_work_days_count_input")
-                        )
-                    }
+                    OutlinedTextField(
+                        value = dailyHoursStr,
+                        onValueChange = { dailyHoursStr = it },
+                        label = { Text("Soll-Stunden / Tag") },
+                        singleLine = true,
+                        isError = dailyHours == null,
+                        supportingText = if (dailyHours == null) {
+                            { Text("Bitte eine Zahl bis 24 eingeben, z. B. 7,5") }
+                        } else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth().testTag("profile_daily_hours_input")
+                    )
 
                     Text(
                         text = "Konkrete Arbeitstage:",
@@ -357,8 +364,29 @@ fun ProfileScreen(
                         value = vacationAllowanceStr,
                         onValueChange = { vacationAllowanceStr = it },
                         label = { Text("Jahresurlaubsanspruch (Tage)") },
+                        singleLine = true,
+                        isError = vacationAllowance == null,
+                        supportingText = if (vacationAllowance == null) {
+                            { Text("Bitte ganze Tage eingeben, z. B. 30") }
+                        } else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth().testTag("profile_vacation_allowance_input")
                     )
+
+                    Text(
+                        text = "Standard-Transportmittel (z. B. beim Stempeln per NFC):",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TransportOptions.OPTIONS.forEach { transport ->
+                            FilterChip(
+                                selected = defaultTransportation == transport,
+                                onClick = { defaultTransportation = transport },
+                                label = { Text("${TimeUtils.getTransportEmoji(transport)} $transport", fontSize = 12.sp) },
+                                modifier = Modifier.testTag("profile_transport_$transport")
+                            )
+                        }
+                    }
 
                     FederalStateDropdown(selected = federalState, onSelect = { federalState = it })
                 }
@@ -450,22 +478,19 @@ fun ProfileScreen(
         item {
             Button(
                 onClick = {
-                    val targetHours = dailyHoursStr.toDoubleOrNull() ?: profile.dailyTargetHours
-                    val daysCount = workDaysCountStr.toIntOrNull() ?: profile.workDaysPerWeek
-                    val vacation = vacationAllowanceStr.toIntOrNull() ?: profile.yearlyVacationAllowance
-                    val csv = selectedDays.sorted().joinToString(",")
-
+                    if (dailyHours == null || vacationAllowance == null || selectedDays.isEmpty()) return@Button
                     val updated = profile.copy(
-                        dailyTargetHours = targetHours,
-                        workDaysPerWeek = daysCount,
-                        regularWorkDaysCsv = if (csv.isNotBlank()) csv else "1,2,3,4,5",
+                        dailyTargetHours = dailyHours,
+                        regularWorkDaysCsv = selectedDays.sorted().joinToString(","),
+                        defaultTransportation = defaultTransportation,
                         roundingMode = roundingMode,
                         registeredTagUid = registeredTagUid,
-                        yearlyVacationAllowance = vacation,
+                        yearlyVacationAllowance = vacationAllowance,
                         federalState = federalState
                     )
                     onSaveProfile(updated)
                 },
+                enabled = dailyHours != null && vacationAllowance != null && selectedDays.isNotEmpty(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -482,6 +507,7 @@ fun ProfileScreen(
     if (showAddLocationDialog) {
         var newLocationName by remember { mutableStateOf("") }
         var assignCurrentGps by remember { mutableStateOf(false) }
+        var isHome by remember { mutableStateOf(false) }
 
         AlertDialog(
             onDismissRequest = { showAddLocationDialog = false },
@@ -505,11 +531,26 @@ fun ProfileScreen(
                     ) {
                         Checkbox(
                             checked = assignCurrentGps,
-                            onCheckedChange = { assignCurrentGps = it },
+                            onCheckedChange = { checked ->
+                                if (checked) withLocationPermission { assignCurrentGps = true } else assignCurrentGps = false
+                            },
                             modifier = Modifier.testTag("new_location_gps_checkbox")
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Aktuellen GPS-Standort zuweisen", fontSize = 14.sp)
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Checkbox(
+                            checked = isHome,
+                            onCheckedChange = { isHome = it },
+                            modifier = Modifier.testTag("new_location_home_checkbox")
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Zuhause (keine Anreise)", fontSize = 14.sp)
                     }
                 }
             },
@@ -517,7 +558,7 @@ fun ProfileScreen(
                 Button(
                     onClick = {
                         if (newLocationName.isNotBlank()) {
-                            onAddLocation(newLocationName, assignCurrentGps)
+                            onAddLocation(newLocationName, assignCurrentGps, isHome)
                             showAddLocationDialog = false
                         }
                     },

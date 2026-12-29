@@ -9,10 +9,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -56,6 +58,42 @@ class WorkDatabaseMigrationTest {
             val locations = db.workLocationDao().getAllLocationsList()
             assertEquals(listOf("Home", "Office"), locations.map { it.name })
             assertEquals(50.2, locations.first().latitude!!, 0.0)
+            assertEquals(listOf(true, false), locations.map { it.isHome })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `version 5 is repaired and home locations are marked`() = runBlocking {
+        val file = context.getDatabasePath("migration_test_5").apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            val schema = JSONObject(File("schemas/com.example.data.local.WorkDatabase/5.json").readText())
+            val entities = schema.getJSONObject("database").getJSONArray("entities")
+            for (i in 0 until entities.length()) {
+                val entity = entities.getJSONObject(i)
+                old.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName")))
+            }
+            old.execSQL("INSERT INTO work_sessions (id, date, startTimeMillis, endTimeMillis, pauseDurationMinutes, workplace, transportation, notes) VALUES (1, '2026-1-5', 1000, 2000, -60, 'Office', 'Fahrrad', '')")
+            old.execSQL("INSERT INTO absences VALUES (1, '2026-6-1', '2026-06-02', 'URLAUB', 0, '')")
+            old.execSQL("INSERT INTO work_locations VALUES (1, 'Home-Office', 50.0, 8.0), (2, 'Office', NULL, NULL)")
+            old.execSQL("INSERT INTO user_profile (id, dailyTargetHours, workDaysPerWeek, regularWorkDaysCsv, defaultTransportation, roundingMode, registeredTagUid, yearlyVacationAllowance, federalState) VALUES (1, 6.0, 3, '1,2,3', 'Fahrrad', 'EXACT', 'AA', 20, 'BY')")
+            old.version = 5
+        }
+
+        val db = WorkDatabase.buildDatabase(context, "migration_test_5")
+        try {
+            val session = db.workSessionDao().getAllSessions().first().single()
+            assertEquals("2026-01-05", session.date)
+            assertEquals(0, session.pauseDurationMinutes)
+            assertEquals("Fahrrad", session.transportation)
+            assertEquals("2026-06-01", db.absenceDao().getAllAbsences().first().single().startDate)
+            assertEquals(listOf(true, false), db.workLocationDao().getAllLocationsList().map { it.isHome })
+
+            val profile = db.userProfileDao().getProfile()!!
+            assertEquals(6.0, profile.dailyTargetHours, 0.0)
+            assertEquals("1,2,3", profile.regularWorkDaysCsv)
+            assertEquals(FederalState.BY, profile.federalState)
         } finally {
             db.close()
         }
