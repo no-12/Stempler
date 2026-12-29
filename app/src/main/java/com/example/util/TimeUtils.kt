@@ -6,7 +6,6 @@ import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkSession
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -89,36 +88,6 @@ object TimeUtils {
 
     fun formatDecimalHours(hours: Double): String {
         return String.format(Locale.GERMAN, "%.2f h", hours)
-    }
-
-    /**
-     * Returns the number of regular work days in a given year and month (1-12)
-     * based on user's regular workdays mask (e.g. "1,2,3,4,5" where 1=Mon, 7=Sun).
-     */
-    fun calculateTargetWorkDaysInMonth(
-        year: Int,
-        month: Int,
-        regularWorkDaysSet: Set<Int>
-    ): Int {
-        val cal = Calendar.getInstance()
-        cal.set(Calendar.YEAR, year)
-        cal.set(Calendar.MONTH, month - 1)
-        cal.set(Calendar.DAY_OF_MONTH, 1)
-
-        val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-        var workDays = 0
-
-        for (day in 1..daysInMonth) {
-            cal.set(Calendar.DAY_OF_MONTH, day)
-            // Calendar.DAY_OF_WEEK: Sunday=1, Monday=2 .. Saturday=7
-            // Convert to ISO: Monday=1 .. Sunday=7
-            val calDow = cal.get(Calendar.DAY_OF_WEEK)
-            val isoDow = if (calDow == Calendar.SUNDAY) 7 else calDow - 1
-            if (regularWorkDaysSet.contains(isoDow)) {
-                workDays++
-            }
-        }
-        return workDays
     }
 
     /**

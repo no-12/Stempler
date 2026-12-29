@@ -23,9 +23,8 @@ import com.example.data.model.AbsenceType
 import com.example.data.model.UserProfile
 import com.example.ui.components.AddAbsenceDialog
 import com.example.util.TimeUtils
-import java.text.SimpleDateFormat
+import com.example.util.WorkBalance
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 
 @Composable
@@ -39,20 +38,12 @@ fun AbsenceScreen(
     var absenceToDelete by remember { mutableStateOf<Absence?>(null) }
 
     val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-    val yearPrefix = currentYear.toString()
 
-    // Calculate vacation and sick days in current year
-    var vacationDaysTaken = 0.0
-    var sickDaysTaken = 0.0
-
-    absences.filter { it.startDate.startsWith(yearPrefix) || it.endDate.startsWith(yearPrefix) }.forEach { abs ->
-        val days = calculateDays(abs.startDate, abs.endDate)
-        val multiplier = if (abs.isHalfDay) 0.5 else 1.0
-        when (abs.type) {
-            AbsenceType.URLAUB -> vacationDaysTaken += (days * multiplier)
-            AbsenceType.KRANKHEIT -> sickDaysTaken += (days * multiplier)
-            AbsenceType.SONDERURLAUB -> vacationDaysTaken += (days * multiplier)
-        }
+    // Special leave does not reduce the vacation allowance
+    val (vacationDaysTaken, sickDaysTaken) = remember(absences, profile, currentYear) {
+        val (from, to) = WorkBalance.yearRange(currentYear)
+        WorkBalance.absenceDays(absences, AbsenceType.URLAUB, profile, from, to) to
+            WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, profile, from, to)
     }
 
     val remainingVacation = (profile.yearlyVacationAllowance - vacationDaysTaken).coerceAtLeast(0.0)
@@ -200,8 +191,7 @@ fun AbsenceScreen(
                 }
             } else {
                 items(absences, key = { it.id }) { item ->
-                    val days = calculateDays(item.startDate, item.endDate)
-                    val effectiveDays = if (item.isHalfDay) days * 0.5 else days.toDouble()
+                    val effectiveDays = WorkBalance.absenceDays(item, profile)
 
                     Card(
                         modifier = Modifier
@@ -317,17 +307,5 @@ fun AbsenceScreen(
                 }
             }
         )
-    }
-}
-
-private fun calculateDays(startStr: String, endStr: String): Int {
-    return try {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        val s = sdf.parse(startStr) ?: return 1
-        val e = sdf.parse(endStr) ?: s
-        val diff = (e.time - s.time) / (1000 * 60 * 60 * 24)
-        (diff.toInt() + 1).coerceAtLeast(1)
-    } catch (e: Exception) {
-        1
     }
 }
