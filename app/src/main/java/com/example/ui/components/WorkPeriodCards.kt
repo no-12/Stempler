@@ -245,7 +245,7 @@ fun WorkPeriodDialog(
     )
 }
 
-/** Vacation entitlement per year with an optional correction. */
+/** Vacation entitlement per year with an optional leftover or extra days. */
 @Composable
 fun VacationCard(
     schedule: WorkSchedule,
@@ -275,25 +275,27 @@ fun VacationCard(
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Nächstes Jahr")
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "${TimeUtils.formatDays(calculated + adjustment)} Tage",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.testTag("vacation_total")
-                    )
-                    Text(
-                        if (adjustment == 0.0) "Monatsweise aus den Zeiträumen berechnet"
-                        else "${TimeUtils.formatDays(calculated)} berechnet, ${formatSigned(adjustment)} Korrektur",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                TextButton(onClick = { showDialog = true }, modifier = Modifier.testTag("vacation_adjust")) {
-                    Text("Korrigieren")
-                }
-            }
+            Text(
+                "${TimeUtils.formatDays(calculated + adjustment)} Tage",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.testTag("vacation_total")
+            )
+            Text(
+                "${TimeUtils.formatDays(calculated)} aus Arbeitszeit" + when {
+                    adjustment > 0 -> " + ${TimeUtils.formatDays(adjustment)} Resturlaub / Zusatztage"
+                    adjustment < 0 -> " − ${TimeUtils.formatDays(-adjustment)} Resturlaub / Zusatztage"
+                    else -> ""
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("vacation_breakdown")
+            )
+            TextButton(
+                onClick = { showDialog = true },
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.testTag("vacation_adjust")
+            ) { Text("Resturlaub / Zusatztage") }
         }
     }
 
@@ -302,7 +304,7 @@ fun VacationCard(
         val days = if (text.isBlank()) 0.0 else parseDecimal(text)?.takeIf { it in -366.0..366.0 }
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text("Korrektur für $year") },
+            title = { Text("Resturlaub / Zusatztage $year") },
             text = {
                 OutlinedTextField(
                     value = text,
@@ -313,7 +315,7 @@ fun VacationCard(
                     supportingText = {
                         Text(
                             if (days == null) "Bitte eine Zahl eingeben, z. B. 2 oder -1,5"
-                            else "Z. B. 2 für Resturlaub aus dem Vorjahr oder -1,5. Leer bedeutet keine Korrektur."
+                            else "Z. B. 2 für Resturlaub aus dem Vorjahr oder -1,5. Leer bedeutet keine."
                         )
                     },
                     modifier = Modifier.fillMaxWidth().testTag("vacation_adjustment_input")

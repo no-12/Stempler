@@ -136,6 +136,7 @@ class ProfileScreenTest {
         compose.onNodeWithTag("save_vacation_adjustment").performClick()
         assertEquals(mapOf(2027 to 2.5), adjustments)
         compose.onNodeWithTag("vacation_total").assertTextEquals("26,5 Tage")
+        compose.onNodeWithTag("vacation_breakdown").assertTextEquals("24 aus Arbeitszeit + 2,5 Resturlaub / Zusatztage")
     }
 
     @Test
