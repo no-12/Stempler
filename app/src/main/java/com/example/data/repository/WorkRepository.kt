@@ -68,8 +68,8 @@ class WorkRepository(private val db: WorkDatabase) {
 
         // Ensure default locations (Home and Office) as requested
         if (locationDao.getAllLocationsList().none { !it.isArchived }) {
-            locationDao.insertLocation(WorkLocation(name = "Home", isHome = true))
-            locationDao.insertLocation(WorkLocation(name = "Office"))
+            locationDao.saveLocation(WorkLocation(name = "Home", isHome = true))
+            locationDao.saveLocation(WorkLocation(name = "Office"))
         }
 
         prof
@@ -83,6 +83,10 @@ class WorkRepository(private val db: WorkDatabase) {
 
     suspend fun getProfileDirect(): UserProfile =
         ensureDefaultLocationsAndProfile()
+
+    suspend fun updateProfile(change: (UserProfile) -> UserProfile) = db.withTransaction {
+        saveProfile(change(getProfileDirect()))
+    }
 
     suspend fun saveProfile(profile: UserProfile) {
         profileDao.insertOrUpdateProfile(profile)
@@ -122,31 +126,26 @@ class WorkRepository(private val db: WorkDatabase) {
     }
 
     /** Names are unique among the active locations. */
-    private suspend fun isNameFree(name: String, exceptId: Long = 0): Boolean =
+    private suspend fun isNameFree(name: String, exceptId: Long): Boolean =
         getActiveLocations().none { it.id != exceptId && it.name.equals(name, ignoreCase = true) }
 
-    /** Returns false if another location already has this name. */
-    suspend fun insertLocation(name: String, lat: Double?, lng: Double?, isHome: Boolean): Boolean = db.withTransaction {
-        if (!isNameFree(name)) return@withTransaction false
-        locationDao.insertLocation(WorkLocation(name = name, latitude = lat, longitude = lng, isHome = isHome))
+    /**
+     * Creates (id 0) or updates a location. Returns false if another one already has this name.
+     * A tag stands for one location only, so it is taken away from any other one.
+     * Recorded distances stay as they are, so that they are still right after moving.
+     */
+    suspend fun saveLocation(location: WorkLocation): Boolean = db.withTransaction {
+        if (!isNameFree(location.name, exceptId = location.id)) return@withTransaction false
+        locationDao.getAllLocationsList().filter { it.id != location.id }.findByTag(location.tagUid)
+            ?.let { locationDao.saveLocation(it.copy(tagUid = "")) }
+        locationDao.saveLocation(location)
         fillUnknownDistances()
         true
     }
 
-    /** Returns false if another location already has this name. */
-    suspend fun renameLocation(locationId: Long, name: String): Boolean = db.withTransaction {
-        isNameFree(name, exceptId = locationId).also { if (it) locationDao.rename(locationId, name) }
-    }
-
     /** Returns false if another location took over the name in the meantime. */
     suspend fun restoreLocation(location: WorkLocation): Boolean = db.withTransaction {
-        isNameFree(location.name).also { if (it) locationDao.restore(location.id) }
-    }
-
-    /** Recorded distances stay as they are, so that they are still right after moving. */
-    suspend fun updateCoordinates(locationId: Long, latitude: Double, longitude: Double) = db.withTransaction {
-        locationDao.updateCoordinates(locationId, latitude, longitude)
-        fillUnknownDistances()
+        isNameFree(location.name, exceptId = location.id).also { if (it) locationDao.restore(location.id) }
     }
 
     private suspend fun fillUnknownDistances() {
@@ -159,21 +158,6 @@ class WorkRepository(private val db: WorkDatabase) {
     private suspend fun WorkSession.withCurrentDistance(): WorkSession {
         val locations = locationDao.getAllLocationsList()
         return copy(distanceKm = locations.firstOrNull { it.id == locationId }?.let { locations.distanceToHomeKm(it) })
-    }
-
-    /**
-     * Assigns the tag to the location. A tag stands for one location only, so it is taken away
-     * from any other one, which is returned.
-     */
-    suspend fun assignTag(locationId: Long, tagUid: String): WorkLocation? = db.withTransaction {
-        val previous = locationDao.getAllLocationsList().filter { it.id != locationId }.findByTag(tagUid)
-        previous?.let { locationDao.updateTag(it.id, "") }
-        locationDao.updateTag(locationId, tagUid)
-        previous
-    }
-
-    suspend fun removeTag(locationId: Long) {
-        locationDao.updateTag(locationId, "")
     }
 
     /** Deletes the location, or archives it if sessions refer to it. Returns whether it was archived. */

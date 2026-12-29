@@ -36,18 +36,20 @@ class ProfileScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private var saved: UserProfile? = null
+    private var profile by mutableStateOf(UserProfile())
     private var schedule = WorkSchedule()
     private var savedPeriod: WorkPeriod? = null
     private var deletedPeriod: WorkPeriod? = null
     private var adjustments by mutableStateOf(emptyMap<Int, Double>())
     private var locations by mutableStateOf(emptyList<WorkLocation>())
     private var learningTagFor by mutableStateOf<TagTarget?>(null)
-    private var learnedTag by mutableStateOf<String?>(null)
+    private var learnedTagUid by mutableStateOf<String?>(null)
+    private var savedLocation: WorkLocation? = null
+    private var deletedLocation: WorkLocation? = null
 
     private fun showProfile() = compose.setContent {
         ProfileScreen(
-            profile = UserProfile(),
+            profile = profile,
             schedule = schedule,
             vacationAdjustments = adjustments,
             today = "2026-12-29",
@@ -56,21 +58,20 @@ class ProfileScreenTest {
             onSaveVacationAdjustment = { year, days -> adjustments = mapOf(year to days) },
             locations = locations,
             currentDeviceCoords = null,
-            onSaveProfile = { saved = it },
-            onAddLocation = { _, _, _ -> },
-            onAssignGpsLocation = {},
-            onUpdateLocationCoordinates = { _, _, _ -> },
-            onRenameLocation = { location, name -> locations = listOf(location.copy(name = name)) },
-            onDeleteLocation = {},
+            onDefaultTransportationChange = { profile = profile.copy(defaultTransportation = it) },
+            onRemoveTag = { profile = profile.copy(registeredTagUid = "") },
+            onLocateDevice = { null },
+            onSaveLocation = { savedLocation = it },
+            onDeleteLocation = { deletedLocation = it },
             onRestoreLocation = { locations = listOf(it.copy(isArchived = false)) },
             learningTagFor = learningTagFor,
-            learnedTagUid = learnedTag,
+            learnedTagUid = learnedTagUid,
             onStartLearningTag = {
-                if (it == TagTarget.AnyPlace) learnedTag = "04:5B:3A" else learningTagFor = it
+                learningTagFor = it
+                null
             },
-            onRemoveTag = { locations = listOf(it.copy(tagUid = "")) },
             onStopLearningTag = { learningTagFor = null },
-            onLearnedTagShown = { learnedTag = null }
+            onLearnedTagShown = { learnedTagUid = null }
         )
     }
 
@@ -83,11 +84,10 @@ class ProfileScreenTest {
     private val part = WorkPeriod(id = 2, validFrom = "2026-07-01", dailyTargetHours = 6.0, yearlyVacationAllowance = 24)
 
     @Test
-    fun `transport is saved with the profile`() {
+    fun `transport is saved at once`() {
         showProfile()
         scrollTo("profile_transport_Fahrrad").performClick()
-        scrollTo("save_profile_button").performClick()
-        assertEquals("Fahrrad", saved?.defaultTransportation)
+        assertEquals("Fahrrad", profile.defaultTransportation)
     }
 
     @Test
@@ -139,42 +139,82 @@ class ProfileScreenTest {
     }
 
     @Test
-    fun `scanned tag is taken over and saved with the profile`() {
+    fun `tag without a fixed place is read, cancelled and removed`() {
         showProfile()
         scrollTo("learn_tag_button").performClick()
-        scrollTo("save_profile_button").performClick()
-        assertEquals("04:5B:3A", saved?.registeredTagUid)
+        assertEquals(TagTarget.AnyPlace, learningTagFor)
+        compose.onNodeWithTag("profile_tag").assertTextEquals("Tag ans Handy halten …")
+        compose.onNodeWithTag("learn_tag_button").performClick()
+        assertEquals(null, learningTagFor)
+        compose.onNodeWithTag("remove_tag_button").assertDoesNotExist()
+
+        profile = UserProfile(registeredTagUid = "04:5B:3A")
+        compose.onNodeWithTag("profile_tag").assertTextEquals("04:5B:3A")
+        scrollTo("remove_tag_button").performClick()
+        compose.onNodeWithTag("profile_tag").assertTextEquals("Kein Tag")
     }
 
     @Test
-    fun `tag of a location can be read, cancelled and removed`() {
+    fun `tapping a location edits all of its settings`() {
+        val office = WorkLocation(5, "Office", 50.1, 8.0, tagUid = "AA:BB")
+        locations = listOf(WorkLocation(4, "Home", 50.0, 8.0, isHome = true, tagUid = "CC"), office)
+        showProfile()
+        compose.onNodeWithText("11,1 km von Home").assertExists()
+        scrollTo("location_5").performClick()
+        compose.onNodeWithTag("location_name").performTextReplacement("home")
+        compose.onNodeWithTag("save_location").assertIsNotEnabled()
+        compose.onNodeWithTag("location_name").performTextReplacement(" Zentrale ")
+
+        compose.onNodeWithTag("location_tag").assertTextEquals("AA:BB")
+        compose.onNodeWithTag("location_read_tag").performScrollTo().performClick()
+        assertEquals(TagTarget.EditedLocation, learningTagFor)
+        compose.onNodeWithTag("location_tag").assertTextEquals("Tag ans Handy halten …")
+        learningTagFor = null
+        learnedTagUid = "CC"
+        compose.onNodeWithTag("location_tag").assertTextEquals("CC")
+        compose.onNodeWithText("Gehört bisher zu 'Home'", substring = true).assertExists()
+        assertEquals(null, savedLocation)
+        compose.onNodeWithTag("save_location").performClick()
+        assertEquals(office.copy(name = "Zentrale", tagUid = "CC"), savedLocation)
+        compose.onNodeWithTag("location_name").assertDoesNotExist()
+    }
+
+    @Test
+    fun `new location can be a home and get no tag`() {
         locations = listOf(WorkLocation(5, "Office", tagUid = "AA:BB"))
         showProfile()
-        scrollTo("location_tag_5").assertTextEquals("Tag AA:BB")
-        compose.onNodeWithTag("learn_tag_btn_5").performClick()
-        assertEquals(TagTarget.Location(5, "Office"), learningTagFor)
-        compose.onNodeWithTag("location_tag_5").assertTextEquals("Tag ans Handy halten …")
-        compose.onNodeWithTag("learn_tag_btn_5").performClick()
+        scrollTo("add_location_button").performClick()
+        compose.onNodeWithTag("save_location").assertIsNotEnabled()
+        compose.onNodeWithTag("location_name").performTextReplacement("Neue Wohnung")
+        compose.onNodeWithTag("location_home").performScrollTo().performClick()
+        compose.onNodeWithTag("location_read_tag").performScrollTo().performClick()
+        compose.onNodeWithTag("location_read_tag").performClick()
         assertEquals(null, learningTagFor)
-        compose.onNodeWithTag("remove_tag_btn_5").performClick()
-        compose.onNodeWithTag("location_tag_5").assertTextEquals("Kein Tag")
+        compose.onNodeWithTag("save_location").performClick()
+        assertEquals(WorkLocation(name = "Neue Wohnung", isHome = true), savedLocation)
+
+        scrollTo("location_5").performClick()
+        compose.onNodeWithTag("location_remove_tag").performScrollTo().performClick()
+        compose.onNodeWithTag("save_location").performClick()
+        assertEquals(WorkLocation(5, "Office"), savedLocation)
     }
 
     @Test
-    fun `location is renamed and an archived one is restored`() {
-        locations = listOf(WorkLocation(1, "Office"))
+    fun `location is deleted after a confirmation and an archived one restored`() {
+        val office = WorkLocation(2, "Office")
+        locations = listOf(WorkLocation(1, "Home", isHome = true), office)
         showProfile()
         compose.onNodeWithTag("toggle_archived_locations").assertDoesNotExist()
-        compose.onNodeWithTag("rename_loc_btn_1").performClick()
-        compose.onNodeWithTag("confirm_rename_location").assertIsNotEnabled()
-        compose.onNodeWithTag("rename_location_input").performTextReplacement("Zentrale")
-        compose.onNodeWithTag("confirm_rename_location").performClick()
-        assertEquals("Zentrale", locations.single().name)
+        compose.onNodeWithTag("delete_location_1").assertDoesNotExist()
+        scrollTo("delete_location_2").performClick()
+        assertEquals(null, deletedLocation)
+        compose.onNodeWithTag("confirm_delete_location").performClick()
+        assertEquals(office, deletedLocation)
 
-        locations = listOf(WorkLocation(2, "Alt", isArchived = true))
-        compose.onNodeWithTag("location_item_2").assertDoesNotExist()
-        compose.onNodeWithTag("toggle_archived_locations").performClick()
-        compose.onNodeWithTag("restore_loc_btn_2").performClick()
-        compose.onNodeWithTag("location_item_2").assertExists()
+        locations = listOf(office.copy(isArchived = true))
+        compose.onNodeWithTag("location_2").assertDoesNotExist()
+        scrollTo("toggle_archived_locations").performClick()
+        scrollTo("restore_location_2").performClick()
+        compose.onNodeWithTag("location_2").assertExists()
     }
 }

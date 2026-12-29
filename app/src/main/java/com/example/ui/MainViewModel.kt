@@ -74,7 +74,9 @@ data class YearOverviewData(
 sealed interface TagTarget {
     /** The tag in the profile; the position decides the workplace. */
     data object AnyPlace : TagTarget
-    data class Location(val id: Long, val name: String) : TagTarget
+
+    /** The location that is being edited in the profile. */
+    data object EditedLocation : TagTarget
 }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -128,7 +130,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _learningTagFor = MutableStateFlow<TagTarget?>(null)
     val learningTagFor: StateFlow<TagTarget?> = _learningTagFor.asStateFlow()
 
-    // Read for the profile, which is only stored when the user saves it
+    // Read for the edited location, only stored when the user saves it
     private val _learnedTagUid = MutableStateFlow<String?>(null)
     val learnedTagUid: StateFlow<String?> = _learnedTagUid.asStateFlow()
 
@@ -255,7 +257,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _learningTagFor.value?.let { target ->
             _learningTagFor.value = null
             vibrateFeedback()
-            learnTag(tagUid, target)
+            when (target) {
+                TagTarget.AnyPlace -> viewModelScope.launch {
+                    repository.updateProfile { it.copy(registeredTagUid = tagUid) }
+                    _notificationMessage.emit("Tag gespeichert")
+                }
+                TagTarget.EditedLocation -> _learnedTagUid.value = tagUid
+            }
             return
         }
 
@@ -287,30 +295,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun learnTag(tagUid: String, target: TagTarget) {
-        viewModelScope.launch {
-            when (target) {
-                TagTarget.AnyPlace -> {
-                    _learnedTagUid.value = tagUid
-                    _notificationMessage.emit("Tag eingelesen. Zum Übernehmen bitte das Profil speichern.")
-                }
-                is TagTarget.Location -> {
-                    val previous = repository.assignTag(target.id, tagUid)
-                    val hint = if (previous != null) ", bisher '${previous.name}'" else ""
-                    _notificationMessage.emit("Tag für '${target.name}' gespeichert$hint")
-                }
-            }
-        }
-    }
-
-    fun removeTag(location: WorkLocation) {
-        viewModelScope.launch {
-            repository.removeTag(location.id)
-            _notificationMessage.emit("Tag von '${location.name}' entfernt")
-        }
-    }
-
-    fun startLearningTag(target: TagTarget) {
+    /** Returns why no tag can be read, or null. */
+    fun startLearningTag(target: TagTarget): String? {
         val adapter = NfcAdapter.getDefaultAdapter(getApplication())
         val problem = when {
             adapter == null -> "Dieses Gerät unterstützt kein NFC"
@@ -319,13 +305,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (problem == null) {
             _learningTagFor.value = target
-        } else {
+        } else if (target == TagTarget.AnyPlace) {
+            // The dialog of a location shows the problem itself
             viewModelScope.launch { _notificationMessage.emit(problem) }
         }
+        return problem
     }
 
     fun stopLearningTag() {
         _learningTagFor.value = null
+        _learnedTagUid.value = null
     }
 
     fun onLearnedTagShown() {
@@ -370,11 +359,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun saveProfile(updated: UserProfile) {
+    fun setDefaultTransportation(transportation: String) {
+        viewModelScope.launch { repository.updateProfile { it.copy(defaultTransportation = transportation) } }
+    }
+
+    /** Removes the tag without a fixed place. */
+    fun removeTag() {
         viewModelScope.launch {
-            repository.saveProfile(updated)
-            refreshSuggestedLocation()
-            _notificationMessage.emit("Profil gespeichert")
+            repository.updateProfile { it.copy(registeredTagUid = "") }
+            _notificationMessage.emit("Tag entfernt")
         }
     }
 
@@ -402,16 +395,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- Dynamic Locations Management ---
 
-    fun addLocation(name: String, assignCurrentCoordinates: Boolean, isHome: Boolean) {
+    /** Current position as latitude and longitude, or null if it cannot be determined. */
+    suspend fun locateDevice(): Pair<Double, Double>? = determineLocation()?.let { it.latitude to it.longitude }
+
+    fun saveLocation(location: WorkLocation) {
         viewModelScope.launch {
-            val position = if (assignCurrentCoordinates) determineLocation() else null
-            if (!repository.insertLocation(name.trim(), position?.latitude, position?.longitude, isHome)) {
-                _notificationMessage.emit("Location '${name.trim()}' gibt es bereits")
-                return@launch
-            }
-            refreshSuggestedLocation()
-            val hint = if (assignCurrentCoordinates && position == null) " – Standort konnte nicht ermittelt werden" else ""
-            _notificationMessage.emit("Location '${name.trim()}' hinzugefügt$hint")
+            val isSaved = repository.saveLocation(location)
+            if (isSaved) refreshSuggestedLocation()
+            _notificationMessage.emit(
+                if (isSaved) "Location '${location.name}' gespeichert" else "Location '${location.name}' gibt es bereits"
+            )
         }
     }
 
@@ -435,42 +428,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun renameLocation(location: WorkLocation, name: String) {
-        viewModelScope.launch {
-            _notificationMessage.emit(
-                if (repository.renameLocation(location.id, name.trim())) "'${location.name}' heißt jetzt '${name.trim()}'"
-                else "Location '${name.trim()}' gibt es bereits"
-            )
-        }
-    }
-
     fun restoreLocation(location: WorkLocation) {
         viewModelScope.launch {
             _notificationMessage.emit(
                 if (repository.restoreLocation(location)) "'${location.name}' ist wieder auswählbar"
                 else "Location '${location.name}' gibt es bereits"
             )
-        }
-    }
-
-    fun assignCurrentLocationTo(location: WorkLocation) {
-        viewModelScope.launch {
-            val position = determineLocation()
-            if (position == null) {
-                _notificationMessage.emit("Standort konnte nicht ermittelt werden (Berechtigung und Ortung prüfen)")
-                return@launch
-            }
-            repository.updateCoordinates(location.id, position.latitude, position.longitude)
-            refreshSuggestedLocation()
-            _notificationMessage.emit("Standort für '${location.name}' aktualisiert")
-        }
-    }
-
-    fun updateLocationCoordinates(location: WorkLocation, lat: Double, lng: Double) {
-        viewModelScope.launch {
-            repository.updateCoordinates(location.id, lat, lng)
-            refreshSuggestedLocation()
-            _notificationMessage.emit("Koordinaten für '${location.name}' auf der Karte gespeichert")
         }
     }
 

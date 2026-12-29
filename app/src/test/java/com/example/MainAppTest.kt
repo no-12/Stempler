@@ -2,15 +2,10 @@ package com.example
 
 import android.content.ComponentName
 import android.content.pm.PackageManager
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
@@ -18,6 +13,9 @@ import androidx.compose.ui.unit.dp
 import com.example.util.NfcScanComponent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import com.example.data.local.WorkDatabase
+import com.example.data.repository.WorkRepository
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,14 +67,10 @@ class MainAppTest {
         compose.activity.packageManager.getActivityInfo(component, PackageManager.MATCH_DISABLED_COMPONENTS)
         waitForState(PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
 
-        compose.onNodeWithTag("nav_item_profile").performClick()
+        val repository = WorkRepository(WorkDatabase.getDatabase(compose.activity))
         listOf("04:5B" to PackageManager.COMPONENT_ENABLED_STATE_ENABLED, "" to PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
             .forEach { (uid, state) ->
-                compose.onNodeWithTag("profile_screen").performScrollToNode(hasTestTag("registered_tag_uid_input"))
-                compose.onNodeWithTag("registered_tag_uid_input").performTextReplacement(uid)
-                compose.onNodeWithTag("profile_screen").performScrollToNode(hasTestTag("save_profile_button"))
-                // The message about the previous save may cover the button
-                compose.onNodeWithTag("save_profile_button").performSemanticsAction(SemanticsActions.OnClick)
+                runBlocking { repository.updateProfile { it.copy(registeredTagUid = uid) } }
                 waitForState(state)
             }
     }
