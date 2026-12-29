@@ -110,7 +110,7 @@ class WorkBalanceTest {
                 "2026-01-01", "2026-04-03", "2026-04-06", "2026-05-01", "2026-05-14",
                 "2026-05-25", "2026-10-03", "2026-12-25", "2026-12-26"
             ),
-            WorkBalance.publicHolidays(2026)
+            WorkBalance.publicHolidays(2026).keys
         )
         assertEquals(true, "2027-03-29" in WorkBalance.publicHolidays(2027))
         val may = WorkBalance.monthRange(2026, 5)
@@ -126,7 +126,7 @@ class WorkBalanceTest {
     @Test
     fun `regional holidays depend on the federal state`() {
         fun regional(state: FederalState) =
-            WorkBalance.publicHolidays(2026, state) - WorkBalance.publicHolidays(2026)
+            WorkBalance.publicHolidays(2026, state).keys - WorkBalance.publicHolidays(2026).keys
 
         val expected = mapOf(
             "BW" to listOf("01-06", "06-04", "11-01"),
@@ -158,5 +158,27 @@ class WorkBalanceTest {
         val bavaria = UserProfile(federalState = FederalState.BY)
         assertEquals(0.0, balance(sessions, today = "2026-06-05", profile = bavaria).overtimeHours, 0.0)
         assertEquals(-8.0, balance(sessions, today = "2026-06-05").overtimeHours, 0.0)
+    }
+
+    @Test
+    fun `calendar shows work, absences on work days and holidays`() {
+        val profile = UserProfile(federalState = FederalState.BY)
+        val days = WorkBalance.calendarMonth(
+            listOf(work("2026-06-01", 3), work("2026-06-01", 4)),
+            listOf(absence("2026-06-02", "2026-06-08"), absence("2026-05-20", "2026-06-01", AbsenceType.KRANKHEIT, half = true)),
+            profile, 2026, 6
+        ).associateBy { it.date }
+
+        assertEquals(30, days.size)
+        val first = days.getValue("2026-06-01")
+        assertEquals(1, first.dayOfWeek)
+        assertEquals(420, first.workedMinutes)
+        assertEquals(AbsenceType.KRANKHEIT, first.absences.single().type)
+        assertEquals("Fronleichnam", days.getValue("2026-06-04").holiday)
+        assertEquals(
+            listOf("2026-06-02", "2026-06-03", "2026-06-05", "2026-06-08"),
+            days.values.filter { day -> day.absences.any { it.type == AbsenceType.URLAUB } }.map { it.date }
+        )
+        assertNull(days.getValue("2026-06-02").workedMinutes)
     }
 }

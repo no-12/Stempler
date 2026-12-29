@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.BeachAccess
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Timer
@@ -14,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.WorkSession
-import com.example.ui.screens.AbsenceScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.StatisticsScreen
@@ -23,9 +21,8 @@ import kotlinx.coroutines.flow.collectLatest
 
 enum class AppScreen(val title: String) {
     TIMER("Stempeluhr"),
-    HISTORY("Historie"),
+    HISTORY("Historie & Abwesenheiten"),
     STATS("Übersicht"),
-    ABSENCE("Abwesenheit"),
     PROFILE("Profil")
 }
 
@@ -115,13 +112,6 @@ fun MainApp(
                     modifier = Modifier.testTag("nav_item_stats")
                 )
                 NavigationBarItem(
-                    selected = currentScreen == AppScreen.ABSENCE,
-                    onClick = { currentScreen = AppScreen.ABSENCE },
-                    icon = { Icon(Icons.Default.BeachAccess, contentDescription = "Abwesenheit") },
-                    label = { Text("Urlaub & Frei") },
-                    modifier = Modifier.testTag("nav_item_absence")
-                )
-                NavigationBarItem(
                     selected = currentScreen == AppScreen.PROFILE,
                     onClick = { currentScreen = AppScreen.PROFILE },
                     icon = { Icon(Icons.Default.Person, contentDescription = "Profil") },
@@ -162,13 +152,17 @@ fun MainApp(
                 AppScreen.HISTORY -> {
                     HistoryScreen(
                         sessions = allSessions,
+                        absences = allAbsences,
+                        today = todayDateStr,
                         locations = allLocations,
                         profile = profile,
                         onUpdateSession = { updated -> viewModel.updateSession(updated) },
                         onDeleteSession = { id -> viewModel.deleteSession(id) },
                         onManualAdd = { date, start, end, pause, place, transport, notes ->
                             viewModel.addManualSession(date, start, end, pause, place, transport, notes)
-                        }
+                        },
+                        onAddAbsence = { abs -> viewModel.addAbsence(abs) },
+                        onDeleteAbsence = { abs -> viewModel.deleteAbsence(abs) }
                     )
                 }
                 AppScreen.STATS -> {
@@ -181,14 +175,6 @@ fun MainApp(
                         selectedYear = selectedYear,
                         selectedMonth = selectedMonth,
                         onPeriodChange = { y, m -> viewModel.setSelectedPeriod(y, m) }
-                    )
-                }
-                AppScreen.ABSENCE -> {
-                    AbsenceScreen(
-                        absences = allAbsences,
-                        profile = profile,
-                        onAddAbsence = { abs -> viewModel.addAbsence(abs) },
-                        onDeleteAbsence = { abs -> viewModel.deleteAbsence(abs) }
                     )
                 }
                 AppScreen.PROFILE -> {
