@@ -13,6 +13,15 @@ import java.util.GregorianCalendar
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
+/** @property workedMinutes net working time, null if nothing was recorded */
+data class CalendarDay(
+    val date: String,
+    val dayOfWeek: Int, // 1 = Monday .. 7 = Sunday
+    val holiday: String?,
+    val absences: List<Absence>,
+    val workedMinutes: Int?
+)
+
 /**
  * Overtime and absence calculation. Dates are ISO strings ("yyyy-MM-dd"), so they can be
  * compared alphabetically.
@@ -103,15 +112,15 @@ object WorkBalance {
     fun today(): String = isoDate(Calendar.getInstance())
 
     /**
-     * Public holidays observed in all of Germany plus, if given, those of the federal [state].
+     * Date and name of the public holidays observed in all of Germany plus, if given, those of the federal [state].
      * Holidays that only apply to some municipalities are not included.
      */
-    fun publicHolidays(year: Int, state: FederalState? = null): Set<String> =
+    fun publicHolidays(year: Int, state: FederalState? = null): Map<String, String> =
         holidayCache.getOrPut(year to state) { calculatePublicHolidays(year, state) }
 
-    private val holidayCache = ConcurrentHashMap<Pair<Int, FederalState?>, Set<String>>()
+    private val holidayCache = ConcurrentHashMap<Pair<Int, FederalState?>, Map<String, String>>()
 
-    private fun calculatePublicHolidays(year: Int, state: FederalState?): Set<String> {
+    private fun calculatePublicHolidays(year: Int, state: FederalState?): Map<String, String> {
         // Gregorian Easter algorithm (Meeus/Jones/Butcher)
         val a = year % 19
         val b = year / 100
@@ -125,33 +134,33 @@ object WorkBalance {
         fun date(month: Int, day: Int) = isoDate(year, month, day)
         fun easterPlus(days: Int) = isoDate(GregorianCalendar(year, month - 1, day + days))
 
-        return buildSet {
-            add(date(1, 1)) // Neujahr
-            add(easterPlus(-2)) // Karfreitag
-            add(easterPlus(1)) // Ostermontag
-            add(date(5, 1)) // Tag der Arbeit
-            add(easterPlus(39)) // Christi Himmelfahrt
-            add(easterPlus(50)) // Pfingstmontag
-            add(date(10, 3)) // Tag der Deutschen Einheit
-            add(date(12, 25))
-            add(date(12, 26))
+        return buildMap {
+            put(date(1, 1), "Neujahr")
+            put(easterPlus(-2), "Karfreitag")
+            put(easterPlus(1), "Ostermontag")
+            put(date(5, 1), "Tag der Arbeit")
+            put(easterPlus(39), "Christi Himmelfahrt")
+            put(easterPlus(50), "Pfingstmontag")
+            put(date(10, 3), "Tag der Deutschen Einheit")
+            put(date(12, 25), "1. Weihnachtstag")
+            put(date(12, 26), "2. Weihnachtstag")
 
-            if (state in setOf(BW, BY, ST)) add(date(1, 6)) // Heilige Drei Könige
-            if (state in setOf(BE, MV)) add(date(3, 8)) // Internationaler Frauentag
+            if (state in setOf(BW, BY, ST)) put(date(1, 6), "Heilige Drei Könige")
+            if (state in setOf(BE, MV)) put(date(3, 8), "Internationaler Frauentag")
             if (state == BB) {
-                add(easterPlus(0)) // Ostersonntag
-                add(easterPlus(49)) // Pfingstsonntag
+                put(easterPlus(0), "Ostersonntag")
+                put(easterPlus(49), "Pfingstsonntag")
             }
-            if (state in setOf(BW, BY, HE, NW, RP, SL)) add(easterPlus(60)) // Fronleichnam
-            if (state == SL) add(date(8, 15)) // Mariä Himmelfahrt
-            if (state == TH) add(date(9, 20)) // Weltkindertag
-            if (state in setOf(BB, HB, HH, MV, NI, SN, ST, SH, TH)) add(date(10, 31)) // Reformationstag
-            if (state in setOf(BW, BY, NW, RP, SL)) add(date(11, 1)) // Allerheiligen
-            if (state == SN) add(repentanceDay(year))
+            if (state in setOf(BW, BY, HE, NW, RP, SL)) put(easterPlus(60), "Fronleichnam")
+            if (state == SL) put(date(8, 15), "Mariä Himmelfahrt")
+            if (state == TH) put(date(9, 20), "Weltkindertag")
+            if (state in setOf(BB, HB, HH, MV, NI, SN, ST, SH, TH)) put(date(10, 31), "Reformationstag")
+            if (state in setOf(BW, BY, NW, RP, SL)) put(date(11, 1), "Allerheiligen")
+            if (state == SN) put(repentanceDay(year), "Buß- und Bettag")
 
             // One-off holidays in Berlin
-            if (state == BE && year == 2025) add(date(5, 8))
-            if (state == BE && year == 2028) add(date(6, 17))
+            if (state == BE && year == 2025) put(date(5, 8), "Tag der Befreiung")
+            if (state == BE && year == 2028) put(date(6, 17), "Jahrestag des Volksaufstands")
         }
     }
 
@@ -170,10 +179,42 @@ object WorkBalance {
             .sumOf { if (it.isHalfDay) 0.5 else 1.0 }
             .coerceAtMost(1.0)
 
-    private fun isWorkDay(day: String, workDays: Set<Int>, state: FederalState?): Boolean {
+    /** All days of a month with what happened on them, for the calendar view. */
+    fun calendarMonth(
+        sessions: List<WorkSession>,
+        absences: List<Absence>,
+        profile: UserProfile,
+        year: Int,
+        month: Int
+    ): List<CalendarDay> {
+        val (from, to) = monthRange(year, month)
+        val sessionsByDate = sessions.groupBy { it.date }
+        val holidays = publicHolidays(year, profile.federalState)
+        val workDays = TimeUtils.parseWorkDaysCsv(profile.regularWorkDaysCsv)
+        val normalizedAbsences = normalize(absences)
+
+        return daysBetween(from, to).map { day ->
+            CalendarDay(
+                date = day,
+                dayOfWeek = dayOfWeek(day),
+                holiday = holidays[day],
+                // As in the statistics, absences only count on work days
+                absences = if (isWorkDay(day, workDays, profile.federalState)) {
+                    normalizedAbsences.filter { day in it.startDate..it.endDate }
+                } else emptyList(),
+                workedMinutes = sessionsByDate[day]?.sumOf { TimeUtils.calculateNetMinutes(it) }
+            )
+        }
+    }
+
+    /** 1 = Monday .. 7 = Sunday */
+    private fun dayOfWeek(day: String): Int {
         val dayOfWeek = calendarOf(day).get(Calendar.DAY_OF_WEEK)
-        val isoDayOfWeek = if (dayOfWeek == Calendar.SUNDAY) 7 else dayOfWeek - 1
-        return isoDayOfWeek in workDays && day !in publicHolidays(day.take(4).toInt(), state)
+        return if (dayOfWeek == Calendar.SUNDAY) 7 else dayOfWeek - 1
+    }
+
+    private fun isWorkDay(day: String, workDays: Set<Int>, state: FederalState?): Boolean {
+        return dayOfWeek(day) in workDays && day !in publicHolidays(day.take(4).toInt(), state)
     }
 
     private fun daysBetween(from: String, to: String): List<String> {
