@@ -4,10 +4,12 @@ import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
+import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.roundToInt
 
 object TimeUtils {
@@ -24,7 +26,7 @@ object TimeUtils {
 
     fun formatDateDisplay(dateStr: String): String {
         return try {
-            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
             val formatter = SimpleDateFormat("dd. MMMM yyyy", Locale.GERMAN)
             val d = parser.parse(dateStr)
             if (d != null) formatter.format(d) else dateStr
@@ -35,7 +37,7 @@ object TimeUtils {
 
     fun formatShortDate(dateStr: String): String {
         return try {
-            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
             val formatter = SimpleDateFormat("dd.MM.yy", Locale.GERMAN)
             val d = parser.parse(dateStr)
             if (d != null) formatter.format(d) else dateStr
@@ -46,7 +48,7 @@ object TimeUtils {
 
     fun getDayOfWeekDisplay(dateStr: String): String {
         return try {
-            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
             val formatter = SimpleDateFormat("EEEE", Locale.GERMAN)
             val d = parser.parse(dateStr)
             if (d != null) formatter.format(d) else ""
@@ -54,6 +56,18 @@ object TimeUtils {
             ""
         }
     }
+
+    /** Conversion for the date picker, which works with UTC midnight. */
+    fun isoDateToUtcMillis(date: String): Long? = try {
+        utcDateFormat().parse(date)?.time
+    } catch (e: Exception) {
+        null
+    }
+
+    fun utcMillisToIsoDate(millis: Long): String = utcDateFormat().format(Date(millis))
+
+    private fun utcDateFormat() =
+        SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }
 
     /**
      * Calculates net worked minutes for a session.
@@ -64,7 +78,8 @@ object TimeUtils {
         
         var pause = session.pauseDurationMinutes
         if (session.currentPauseStartMillis != null) {
-            val ongoingPauseMinutes = ((currentMillis - session.currentPauseStartMillis) / 60000L).toInt().coerceAtLeast(0)
+            // Measured up to the end of the session, a pause never outlasts it
+            val ongoingPauseMinutes = ((endTime - session.currentPauseStartMillis) / 60000L).toInt().coerceAtLeast(0)
             pause += ongoingPauseMinutes
         }
 
@@ -109,9 +124,14 @@ object TimeUtils {
         return daysSet.sorted().mapNotNull { names[it] }.joinToString(", ")
     }
 
+    /** Whether [workplace] is a home location, i.e. needs no commute. */
+    fun isHomeWorkplace(workplace: String, locations: List<WorkLocation>): Boolean =
+        locations.firstOrNull { it.name == workplace }?.isHome ?: isHomeWorkplace(workplace)
+
+    /** Guess by name, for recorded sessions whose location no longer exists. */
     fun isHomeWorkplace(workplace: String): Boolean {
-        val lower = workplace.trim().lowercase(Locale.GERMAN)
-        return lower == "home" || lower == "home office" || lower.contains("zuhause") || lower.contains("homeoffice")
+        val name = workplace.lowercase(Locale.GERMAN).filter { it.isLetterOrDigit() }
+        return name == "home" || name.contains("homeoffice") || name.contains("zuhause")
     }
 
     fun getTransportEmoji(transport: String?): String {

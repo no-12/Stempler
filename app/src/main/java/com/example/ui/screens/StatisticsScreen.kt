@@ -31,16 +31,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Absence
 import com.example.data.model.UserProfile
+import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.ui.MainViewModel
+import com.example.ui.rememberToday
 import com.example.util.TimeUtils
-import com.example.util.WorkBalance
 import java.util.Locale
 
 @Composable
 fun StatisticsScreen(
     viewModel: MainViewModel,
     sessions: List<WorkSession>,
+    locations: List<WorkLocation>,
     absences: List<Absence>,
     profile: UserProfile,
     selectedYear: Int,
@@ -50,7 +52,7 @@ fun StatisticsScreen(
     val context = LocalContext.current
     var isYearlyView by remember { mutableStateOf(false) }
 
-    val today = WorkBalance.today()
+    val today = rememberToday()
     val monthData = remember(today, sessions, absences, profile, selectedYear, selectedMonth) {
         viewModel.calculateMonthlyOverview(sessions, absences, profile, selectedYear, selectedMonth)
     }
@@ -363,7 +365,7 @@ fun StatisticsScreen(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            imageVector = if (place.contains("Home", ignoreCase = true)) {
+                                            imageVector = if (TimeUtils.isHomeWorkplace(place, locations)) {
                                                 Icons.Default.Home
                                             } else {
                                                 Icons.Default.Business
@@ -405,9 +407,9 @@ fun StatisticsScreen(
         // Commute Transport Breakdown (Transportmittel)
         item {
             val periodPrefix = if (isYearlyView) {
-                String.format(Locale.getDefault(), "%04d", selectedYear)
+                String.format(Locale.ROOT, "%04d", selectedYear)
             } else {
-                String.format(Locale.getDefault(), "%04d-%02d", selectedYear, selectedMonth)
+                String.format(Locale.ROOT, "%04d-%02d", selectedYear, selectedMonth)
             }
             val periodSessions = sessions.filter { it.date.startsWith(periodPrefix) && !it.transportation.isNullOrBlank() }
             val transportCounts = mutableMapOf("Auto" to 0, "Fahrrad" to 0, "Öffentliche Verkehrsmittel" to 0)

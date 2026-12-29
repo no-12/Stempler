@@ -72,9 +72,9 @@ fun WorkSessionCard(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    val homeLoc = locations.firstOrNull { TimeUtils.isHomeWorkplace(it.name) }
+                    val homeLoc = locations.firstOrNull { it.isHome }
                     val sessionLoc = locations.firstOrNull { it.name == session.workplace }
-                    val distKm = if (!TimeUtils.isHomeWorkplace(session.workplace)) {
+                    val distKm = if (!TimeUtils.isHomeWorkplace(session.workplace, locations)) {
                         TimeUtils.calculateDistanceKm(
                             sessionLoc?.latitude,
                             sessionLoc?.longitude,

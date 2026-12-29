@@ -41,10 +41,6 @@ fun HistoryScreen(
     var sessionToDelete by remember { mutableStateOf<WorkSession?>(null) }
     var showManualAddDialog by remember { mutableStateOf(false) }
 
-    val availableLocationNames = remember(locations) {
-        if (locations.isEmpty()) listOf("Office", "Home") else locations.map { it.name }
-    }
-
     Scaffold(
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -159,7 +155,7 @@ fun HistoryScreen(
     if (sessionToEdit != null) {
         EditSessionDialog(
             session = sessionToEdit!!,
-            availableLocations = availableLocationNames,
+            locations = locations,
             onDismiss = { sessionToEdit = null },
             onSave = { updated ->
                 onUpdateSession(updated)
@@ -180,8 +176,9 @@ fun HistoryScreen(
 
     if (showManualAddDialog) {
         ManualSessionDialog(
-            initialWorkplace = availableLocationNames.firstOrNull() ?: "Office",
-            availableLocations = availableLocationNames,
+            initialWorkplace = locations.firstOrNull { !it.isHome }?.name ?: locations.firstOrNull()?.name ?: "Office",
+            defaultTransportation = profile.defaultTransportation,
+            locations = locations,
             onDismiss = { showManualAddDialog = false },
             onSave = { date, start, end, pause, place, transport, notes ->
                 onManualAdd(date, start, end, pause, place, transport, notes)

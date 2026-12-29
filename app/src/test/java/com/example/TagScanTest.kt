@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -66,5 +67,16 @@ class TagScanTest {
         assertNotNull(repository.startWork("Office"))
         assertNull(repository.startWork("Home"))
         assertEquals(1, sessions().size)
+    }
+
+    @Test
+    fun `workplace is corrected once the position is known`() = runBlocking {
+        val started = (scan("04:5B") as TagScanResult.Started).session
+        assertEquals("Auto", started.transportation)
+        assertTrue(repository.correctWorkplace(started, "Home"))
+        assertEquals("Home", sessions().single().workplace)
+        assertNull(sessions().single().transportation)
+        // The session no longer looks like it did when it was started
+        assertFalse(repository.correctWorkplace(started, "Office"))
     }
 }

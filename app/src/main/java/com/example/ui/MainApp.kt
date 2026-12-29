@@ -20,9 +20,6 @@ import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.StatisticsScreen
 import com.example.ui.screens.TimeTrackingScreen
 import kotlinx.coroutines.flow.collectLatest
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 enum class AppScreen(val title: String) {
     TIMER("Stempeluhr"),
@@ -48,13 +45,12 @@ fun MainApp(
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val liveDurationSeconds by viewModel.liveDurationSeconds.collectAsStateWithLifecycle()
     val suggestedWorkplace by viewModel.suggestedWorkplace.collectAsStateWithLifecycle()
+    val deviceCoordinates by viewModel.deviceCoordinates.collectAsStateWithLifecycle()
     val selectedYear by viewModel.selectedYear.collectAsStateWithLifecycle()
     val selectedMonth by viewModel.selectedMonth.collectAsStateWithLifecycle()
 
     // Filter today's sessions for Stempeluhr
-    val todayDateStr = remember {
-        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-    }
+    val todayDateStr = rememberToday()
     val todaySessions = remember(allSessions, todayDateStr) {
         allSessions.filter { it.date == todayDateStr }
     }
@@ -147,6 +143,7 @@ fun MainApp(
                         liveDurationSeconds = liveDurationSeconds,
                         profile = profile,
                         locations = allLocations,
+                        today = todayDateStr,
                         todaySessions = todaySessions,
                         suggestedWorkplace = suggestedWorkplace,
                         onStartWork = { place, transport -> viewModel.startWork(place, null, transport) },
@@ -178,6 +175,7 @@ fun MainApp(
                     StatisticsScreen(
                         viewModel = viewModel,
                         sessions = allSessions,
+                        locations = allLocations,
                         absences = allAbsences,
                         profile = profile,
                         selectedYear = selectedYear,
@@ -197,9 +195,9 @@ fun MainApp(
                     ProfileScreen(
                         profile = profile,
                         locations = allLocations,
-                        currentDeviceCoords = viewModel.locationHelper.getCurrentCoordinates(),
+                        currentDeviceCoords = deviceCoordinates,
                         onSaveProfile = { prof -> viewModel.saveProfile(prof) },
-                        onAddLocation = { name, gps -> viewModel.addLocation(name, gps) },
+                        onAddLocation = { name, gps, isHome -> viewModel.addLocation(name, gps, isHome) },
                         onAssignGpsLocation = { loc -> viewModel.assignCurrentLocationTo(loc) },
                         onUpdateLocationCoordinates = { loc, lat, lng -> viewModel.updateLocationCoordinates(loc, lat, lng) },
                         onDeleteLocation = { loc -> viewModel.deleteLocation(loc) }
