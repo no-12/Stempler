@@ -21,7 +21,6 @@ import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.ui.components.AbsenceCard
-import com.example.ui.components.AbsenceSummaryRow
 import com.example.ui.components.AddAbsenceDialog
 import com.example.ui.components.DeleteAbsenceDialog
 import com.example.ui.components.DeleteSessionDialog
@@ -98,9 +97,6 @@ fun HistoryScreen(
                     profile = profile,
                     today = today
                 )
-            }
-            item(key = "summary") {
-                AbsenceSummaryRow(absences, profile, currentYear = today.take(4).toInt())
             }
             item(key = "filter") {
                 FilterChips(selected = filter, onSelect = { filter = it })
