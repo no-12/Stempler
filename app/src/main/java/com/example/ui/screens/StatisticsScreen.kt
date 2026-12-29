@@ -34,6 +34,7 @@ import com.example.data.model.UserProfile
 import com.example.data.model.WorkSession
 import com.example.ui.MainViewModel
 import com.example.util.TimeUtils
+import com.example.util.WorkBalance
 import java.util.Locale
 
 @Composable
@@ -49,11 +50,12 @@ fun StatisticsScreen(
     val context = LocalContext.current
     var isYearlyView by remember { mutableStateOf(false) }
 
-    val monthData = remember(sessions, absences, profile, selectedYear, selectedMonth) {
+    val today = WorkBalance.today()
+    val monthData = remember(today, sessions, absences, profile, selectedYear, selectedMonth) {
         viewModel.calculateMonthlyOverview(sessions, absences, profile, selectedYear, selectedMonth)
     }
 
-    val yearData = remember(sessions, absences, profile, selectedYear) {
+    val yearData = remember(today, sessions, absences, profile, selectedYear) {
         viewModel.calculateYearlyOverview(sessions, absences, profile, selectedYear)
     }
 
@@ -155,6 +157,7 @@ fun StatisticsScreen(
             val workedHoursExact = if (isYearlyView) yearData.totalWorkedHoursExact else monthData.totalWorkedHoursExact
             val targetHours = if (isYearlyView) yearData.targetHours else monthData.targetHours
             val overtime = if (isYearlyView) yearData.overtimeHours else monthData.overtimeHours
+            val balanceUntil = if (isYearlyView) yearData.balanceUntil else monthData.balanceUntil
             val sickDays = if (isYearlyView) yearData.totalSickDays else monthData.sickDaysCount
             val vacationDays = if (isYearlyView) yearData.totalVacationDays else monthData.vacationDaysCount
 
@@ -193,7 +196,7 @@ fun StatisticsScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Soll: ${TimeUtils.formatDecimalHours(targetHours)}\n(Exakt: ${TimeUtils.formatDecimalHours(workedHoursExact)})",
+                                text = "Soll bisher: ${TimeUtils.formatDecimalHours(targetHours)}\n(Exakt: ${TimeUtils.formatDecimalHours(workedHoursExact)})",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -235,7 +238,7 @@ fun StatisticsScreen(
                                 color = if (isPositiveOvertime) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
                             )
                             Text(
-                                text = if (isPositiveOvertime) "Plus-Stunden" else "Minus-Saldo",
+                                text = balanceUntil?.let { "Stand: ${TimeUtils.formatShortDate(it)}" } ?: "Noch kein Soll fällig",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -484,15 +487,17 @@ fun StatisticsScreen(
                         if (isYearlyView) {
                             appendLine("Zeitraum: Jahr $selectedYear")
                             appendLine("Gearbeitet: ${TimeUtils.formatDecimalHours(yearData.totalWorkedHoursRounded)}")
-                            appendLine("Soll: ${TimeUtils.formatDecimalHours(yearData.targetHours)}")
+                            appendLine("Soll bisher: ${TimeUtils.formatDecimalHours(yearData.targetHours)}")
                             appendLine("Überstunden: ${TimeUtils.formatDecimalHours(yearData.overtimeHours)}")
+                            yearData.balanceUntil?.let { appendLine("Stand: ${TimeUtils.formatShortDate(it)}") }
                             appendLine("Krankheitstage: ${yearData.totalSickDays} Tage")
                             appendLine("Urlaubstage: ${yearData.totalVacationDays} Tage")
                         } else {
                             appendLine("Zeitraum: ${monthData.monthName} $selectedYear")
                             appendLine("Gearbeitet: ${TimeUtils.formatDecimalHours(monthData.totalWorkedHoursRounded)}")
-                            appendLine("Soll: ${TimeUtils.formatDecimalHours(monthData.targetHours)}")
+                            appendLine("Soll bisher: ${TimeUtils.formatDecimalHours(monthData.targetHours)}")
                             appendLine("Überstunden: ${TimeUtils.formatDecimalHours(monthData.overtimeHours)}")
+                            monthData.balanceUntil?.let { appendLine("Stand: ${TimeUtils.formatShortDate(it)}") }
                             appendLine("Krankheitstage: ${monthData.sickDaysCount} Tage")
                             appendLine("Urlaubstage: ${monthData.vacationDaysCount} Tage")
                         }

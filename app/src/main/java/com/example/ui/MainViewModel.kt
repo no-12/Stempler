@@ -17,6 +17,7 @@ import com.example.data.repository.TagScanResult
 import com.example.data.repository.WorkRepository
 import com.example.location.LocationHelper
 import com.example.util.TimeUtils
+import com.example.util.WorkBalance
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
+import java.util.GregorianCalendar
 import java.util.Locale
 
 data class MonthOverviewData(
@@ -43,6 +44,7 @@ data class MonthOverviewData(
     val totalWorkedHoursRounded: Double,
     val targetHours: Double,
     val overtimeHours: Double, // positive = surplus, negative = deficit
+    val balanceUntil: String?, // last day included in target and overtime
     val sickDaysCount: Double,
     val vacationDaysCount: Double,
     val workplaceDistribution: Map<String, Int>, // Workplace -> days count
@@ -55,6 +57,7 @@ data class YearOverviewData(
     val totalWorkedHoursRounded: Double,
     val targetHours: Double,
     val overtimeHours: Double,
+    val balanceUntil: String?,
     val totalSickDays: Double,
     val totalVacationDays: Double,
     val workplaceDistribution: Map<String, Int>
@@ -353,7 +356,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         var totalNetMinutesExact = 0
         var totalNetMinutesRounded = 0
         val workplaceCount = mutableMapOf<String, Int>()
-        val distinctDays = mutableSetOf<String>()
 
         sessionsInMonth.forEach { session ->
             val netMin = TimeUtils.calculateNetMinutes(session)
@@ -361,37 +363,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val roundedMin = TimeUtils.roundMinutes(netMin, prof.roundingMode)
             totalNetMinutesRounded += roundedMin
 
-            distinctDays.add(session.date)
             workplaceCount[session.workplace] = (workplaceCount[session.workplace] ?: 0) + 1
         }
 
-        var sickDays = 0.0
-        var vacationDays = 0.0
-        absences.forEach { abs ->
-            if (abs.startDate.startsWith(monthPrefix) || abs.endDate.startsWith(monthPrefix)) {
-                val factor = if (abs.isHalfDay) 0.5 else 1.0
-                val daysCount = calculateAbsenceDaysInMonth(abs, year, month)
-                if (abs.type == AbsenceType.KRANKHEIT) {
-                    sickDays += (daysCount * factor)
-                } else if (abs.type == AbsenceType.URLAUB) {
-                    vacationDays += (daysCount * factor)
-                }
-            }
-        }
+        val (from, to) = WorkBalance.monthRange(year, month)
+        val balance = WorkBalance.calculate(sessions, absences, prof, from, to)
 
-        val regularWorkDaysSet = TimeUtils.parseWorkDaysCsv(prof.regularWorkDaysCsv)
-        val targetDays = TimeUtils.calculateTargetWorkDaysInMonth(year, month, regularWorkDaysSet)
-        
-        val targetHours = (targetDays * prof.dailyTargetHours)
-        val totalWorkedHoursExact = totalNetMinutesExact / 60.0
-        val totalWorkedHoursRounded = totalNetMinutesRounded / 60.0
-
-        val creditedHours = totalWorkedHoursRounded + ((sickDays + vacationDays) * prof.dailyTargetHours)
-        val overtimeHours = creditedHours - targetHours
-
-        val cal = Calendar.getInstance()
-        cal.set(Calendar.MONTH, month - 1)
-        val monthName = SimpleDateFormat("MMMM", Locale.GERMAN).format(cal.time)
+        val monthName = SimpleDateFormat("MMMM", Locale.GERMAN).format(GregorianCalendar(year, month - 1, 1).time)
 
         return MonthOverviewData(
             year = year,
@@ -399,12 +377,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             monthName = monthName,
             totalWorkedMinutesExact = totalNetMinutesExact,
             totalWorkedMinutesRounded = totalNetMinutesRounded,
-            totalWorkedHoursExact = totalWorkedHoursExact,
-            totalWorkedHoursRounded = totalWorkedHoursRounded,
-            targetHours = targetHours,
-            overtimeHours = overtimeHours,
-            sickDaysCount = sickDays,
-            vacationDaysCount = vacationDays,
+            totalWorkedHoursExact = totalNetMinutesExact / 60.0,
+            totalWorkedHoursRounded = totalNetMinutesRounded / 60.0,
+            targetHours = balance.targetHours,
+            overtimeHours = balance.overtimeHours,
+            balanceUntil = balance.countedUntil,
+            sickDaysCount = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, prof, from, to),
+            vacationDaysCount = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, prof, from, to),
             workplaceDistribution = workplaceCount,
             sessionsInMonth = sessionsInMonth
         )
@@ -431,86 +410,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             workplaceCount[session.workplace] = (workplaceCount[session.workplace] ?: 0) + 1
         }
 
-        var sickDays = 0.0
-        var vacationDays = 0.0
-        absences.forEach { abs ->
-            if (abs.startDate.startsWith(yearPrefix) || abs.endDate.startsWith(yearPrefix)) {
-                val factor = if (abs.isHalfDay) 0.5 else 1.0
-                val days = calculateAbsenceDaysInYear(abs, year)
-                if (abs.type == AbsenceType.KRANKHEIT) {
-                    sickDays += (days * factor)
-                } else if (abs.type == AbsenceType.URLAUB) {
-                    vacationDays += (days * factor)
-                }
-            }
-        }
-
-        val regularWorkDaysSet = TimeUtils.parseWorkDaysCsv(prof.regularWorkDaysCsv)
-        var totalTargetDays = 0
-        for (m in 1..12) {
-            totalTargetDays += TimeUtils.calculateTargetWorkDaysInMonth(year, m, regularWorkDaysSet)
-        }
-        val targetHours = totalTargetDays * prof.dailyTargetHours
-        val workedHoursRounded = totalNetMinutesRounded / 60.0
-        val creditedHours = workedHoursRounded + ((sickDays + vacationDays) * prof.dailyTargetHours)
-        val overtime = creditedHours - targetHours
+        val (from, to) = WorkBalance.yearRange(year)
+        val balance = WorkBalance.calculate(sessions, absences, prof, from, to)
 
         return YearOverviewData(
             year = year,
             totalWorkedHoursExact = totalNetMinutesExact / 60.0,
-            totalWorkedHoursRounded = workedHoursRounded,
-            targetHours = targetHours,
-            overtimeHours = overtime,
-            totalSickDays = sickDays,
-            totalVacationDays = vacationDays,
+            totalWorkedHoursRounded = totalNetMinutesRounded / 60.0,
+            targetHours = balance.targetHours,
+            overtimeHours = balance.overtimeHours,
+            balanceUntil = balance.countedUntil,
+            totalSickDays = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, prof, from, to),
+            totalVacationDays = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, prof, from, to),
             workplaceDistribution = workplaceCount
         )
-    }
-
-    private fun calculateAbsenceDaysInMonth(absence: Absence, year: Int, month: Int): Int {
-        return try {
-            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-            val start = sdf.parse(absence.startDate) ?: return 1
-            val end = sdf.parse(absence.endDate) ?: start
-
-            val cal = Calendar.getInstance()
-            cal.time = start
-            var count = 0
-            while (!cal.time.after(end)) {
-                if (cal.get(Calendar.YEAR) == year && (cal.get(Calendar.MONTH) + 1) == month) {
-                    val dow = cal.get(Calendar.DAY_OF_WEEK)
-                    val isWeekend = dow == Calendar.SATURDAY || dow == Calendar.SUNDAY
-                    if (!isWeekend) count++
-                }
-                cal.add(Calendar.DAY_OF_MONTH, 1)
-            }
-            count.coerceAtLeast(1)
-        } catch (e: Exception) {
-            1
-        }
-    }
-
-    private fun calculateAbsenceDaysInYear(absence: Absence, year: Int): Int {
-        return try {
-            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-            val start = sdf.parse(absence.startDate) ?: return 1
-            val end = sdf.parse(absence.endDate) ?: start
-
-            val cal = Calendar.getInstance()
-            cal.time = start
-            var count = 0
-            while (!cal.time.after(end)) {
-                if (cal.get(Calendar.YEAR) == year) {
-                    val dow = cal.get(Calendar.DAY_OF_WEEK)
-                    val isWeekend = dow == Calendar.SATURDAY || dow == Calendar.SUNDAY
-                    if (!isWeekend) count++
-                }
-                cal.add(Calendar.DAY_OF_MONTH, 1)
-            }
-            count.coerceAtLeast(1)
-        } catch (e: Exception) {
-            1
-        }
     }
 
     @Suppress("DEPRECATION")
