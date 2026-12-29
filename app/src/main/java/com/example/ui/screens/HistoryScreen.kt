@@ -1,18 +1,33 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BeachAccess
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.data.model.Absence
 import com.example.data.model.UserProfile
@@ -20,32 +35,52 @@ import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.ui.components.AbsenceCard
 import com.example.ui.components.AddAbsenceDialog
+import com.example.ui.components.COMPACT_DAY_HEIGHT
+import com.example.ui.components.DAY_HEIGHT
 import com.example.ui.components.DeleteAbsenceDialog
 import com.example.ui.components.DeleteSessionDialog
 import com.example.ui.components.EditSessionDialog
 import com.example.ui.components.ManualSessionDialog
 import com.example.ui.components.MonthCalendarCard
 import com.example.ui.components.WorkSessionCard
+import com.example.ui.components.collapsingHeight
 import com.example.util.TimeUtils
+import com.example.util.WorkBalance
 
-private enum class HistoryFilter(val label: String, val emptyText: String) {
-    ALL("Alle", "Noch keine Einträge vorhanden"),
-    WORK("Arbeitszeiten", "Noch keine Arbeitszeiten vorhanden"),
-    ABSENCES("Abwesenheiten", "Noch keine Abwesenheiten vorhanden")
+private enum class HistoryFilter(val label: String) {
+    ALL("Alle"),
+    WORK("Arbeitszeiten"),
+    ABSENCES("Abwesenheiten")
 }
 
-/** Everything that is listed under one date; absences are listed under their first day. */
-private class HistoryDay(val date: String, val absences: List<Absence>, val sessions: List<WorkSession>)
+/**
+ * Everything that is listed under one date. Absences are listed under their first day,
+ * [ongoingAbsences] started earlier.
+ */
+private class HistoryDay(
+    val date: String,
+    val sessions: List<WorkSession>,
+    val absences: List<Absence>,
+    val ongoingAbsences: List<Absence>
+)
 
+/** Days with entries, newest first. [pickedDate] is always included, so that entries can be added to it. */
 private fun historyDays(
     sessions: List<WorkSession>,
     absences: List<Absence>,
-    filter: HistoryFilter
+    filter: HistoryFilter,
+    pickedDate: String
 ): List<HistoryDay> {
     val sessionsByDate = if (filter == HistoryFilter.ABSENCES) emptyMap() else sessions.groupBy { it.date }
-    val absencesByDate = if (filter == HistoryFilter.WORK) emptyMap() else absences.groupBy { it.startDate }
-    return (sessionsByDate.keys + absencesByDate.keys).sortedDescending().map {
-        HistoryDay(it, absencesByDate[it].orEmpty(), sessionsByDate[it].orEmpty())
+    val shownAbsences = if (filter == HistoryFilter.WORK) emptyList() else absences
+    val absencesByDate = shownAbsences.groupBy { it.startDate }
+    return (sessionsByDate.keys + absencesByDate.keys + pickedDate).sortedDescending().map { date ->
+        HistoryDay(
+            date = date,
+            sessions = sessionsByDate[date].orEmpty(),
+            absences = absencesByDate[date].orEmpty(),
+            ongoingAbsences = shownAbsences.filter { it.startDate < date && date <= it.endDate }
+        )
     }
 }
 
@@ -62,55 +97,24 @@ fun HistoryScreen(
     onAddAbsence: (Absence) -> Unit,
     onDeleteAbsence: (Absence) -> Unit
 ) {
-    var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
     var sessionToEdit by remember { mutableStateOf<WorkSession?>(null) }
     var sessionToDelete by remember { mutableStateOf<WorkSession?>(null) }
     var absenceToDelete by remember { mutableStateOf<Absence?>(null) }
     var newSessionDate by remember { mutableStateOf<String?>(null) }
     var newAbsenceDate by remember { mutableStateOf<String?>(null) }
 
-    val days = remember(sessions, absences, filter) { historyDays(sessions, absences, filter) }
-
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("history_screen"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        item(key = "calendar") {
-            MonthCalendarCard(
-                sessions = sessions,
-                absences = absences,
-                profile = profile,
-                today = today,
-                onAddSession = { newSessionDate = it },
-                onAddAbsence = { newAbsenceDate = it }
-            )
-        }
-        item(key = "filter") {
-            FilterChips(selected = filter, onSelect = { filter = it })
-        }
-
-        if (days.isEmpty()) {
-            item(key = "empty") { EmptyHint(filter.emptyText) }
-        }
-        days.forEach { day ->
-            item(key = "header_${day.date}") { DayHeader(day.date, day.sessions, profile) }
-            items(day.absences, key = { "absence_${it.id}" }) { absence ->
-                AbsenceCard(absence, profile, onDelete = { absenceToDelete = absence })
-            }
-            items(day.sessions, key = { "session_${it.id}" }) { session ->
-                WorkSessionCard(
-                    session = session,
-                    locations = locations,
-                    roundingMode = profile.roundingMode,
-                    onEdit = { sessionToEdit = it },
-                    onDelete = { sessionToDelete = it }
-                )
-            }
-        }
-    }
+    HistoryContent(
+        sessions = sessions,
+        absences = absences,
+        today = today,
+        locations = locations,
+        profile = profile,
+        onAddSession = { newSessionDate = it },
+        onEditSession = { sessionToEdit = it },
+        onDeleteSession = { sessionToDelete = it },
+        onAddAbsence = { newAbsenceDate = it },
+        onDeleteAbsence = { absenceToDelete = it }
+    )
 
     if (sessionToEdit != null) {
         EditSessionDialog(
@@ -170,10 +174,190 @@ fun HistoryScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private const val DAY_KEY_PREFIX = "day_"
+private val FILTER_HEIGHT = 48.dp
+
+/** Makes the calendar compact while scrolling down and restores it while scrolling up. */
+private class CalendarCollapse(private val rangePx: Float) : NestedScrollConnection {
+    var fraction by mutableFloatStateOf(0f)
+        private set
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        val old = fraction
+        fraction = (old - available.y / rangePx).coerceIn(0f, 1f)
+        return Offset(0f, (old - fraction) * rangePx)
+    }
+}
+
+/**
+ * Date of the topmost day whose header is visible. If the next header is still in the lower half,
+ * it is the day that fills the top of the list.
+ */
+private fun LazyListState.topDate(maxHiddenPx: Float): String? {
+    val days = layoutInfo.visibleItemsInfo.filter { (it.key as? String)?.startsWith(DAY_KEY_PREFIX) == true }
+    val top = days.firstOrNull { it.offset >= -maxHiddenPx && it.offset < layoutInfo.viewportSize.height / 2 }
+        ?: days.lastOrNull { it.offset < 0 }
+        ?: days.firstOrNull()
+    return (top?.key as? String)?.removePrefix(DAY_KEY_PREFIX)
+}
+
+/** The calendar and the list always show the same day: the selected one is at the top of the list. */
 @Composable
-private fun FilterChips(selected: HistoryFilter, onSelect: (HistoryFilter) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun HistoryContent(
+    sessions: List<WorkSession>,
+    absences: List<Absence>,
+    today: String,
+    locations: List<WorkLocation>,
+    profile: UserProfile,
+    onAddSession: (date: String) -> Unit,
+    onEditSession: (WorkSession) -> Unit,
+    onDeleteSession: (WorkSession) -> Unit,
+    onAddAbsence: (date: String) -> Unit,
+    onDeleteAbsence: (Absence) -> Unit
+) {
+    var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
+    var selectedDate by rememberSaveable { mutableStateOf(today) }
+    // Stays in the list even without entries until another day is picked
+    var pickedDate by rememberSaveable { mutableStateOf(today) }
+    // Day the list still has to jump to
+    var jumpTarget by remember { mutableStateOf<String?>(selectedDate) }
+
+    val density = LocalDensity.current
+    val listState = rememberLazyListState()
+    val days = remember(sessions, absences, filter, pickedDate) {
+        historyDays(sessions, absences, filter, pickedDate)
+    }
+
+    fun jumpTo(date: String) {
+        pickedDate = date
+        selectedDate = date
+        jumpTarget = date
+    }
+
+    LaunchedEffect(jumpTarget) {
+        jumpTarget?.let { target ->
+            listState.scrollToItem(days.indexOfFirst { it.date == target }.coerceAtLeast(0))
+            jumpTarget = null
+        }
+    }
+    LaunchedEffect(listState, density) {
+        val maxHiddenPx = with(density) { 12.dp.toPx() }
+        snapshotFlow { listState.topDate(maxHiddenPx) }.collect { date ->
+            if (date != null && jumpTarget == null) selectedDate = date
+        }
+    }
+
+    val collapse = remember(density) {
+        // Five weeks are typical, the exact number does not matter for the scroll feeling
+        CalendarCollapse(with(density) { ((DAY_HEIGHT - COMPACT_DAY_HEIGHT) * 5 + FILTER_HEIGHT).toPx() })
+    }
+
+    val calendar = @Composable { modifier: Modifier, fraction: () -> Float ->
+        MonthCalendarCard(
+            sessions = sessions,
+            absences = absences,
+            profile = profile,
+            today = today,
+            selectedDate = selectedDate,
+            onSelect = ::jumpTo,
+            onMonthChange = { year, month ->
+                val (first, last) = WorkBalance.monthRange(year, month)
+                jumpTo(
+                    if (today in first..last) today
+                    else days.firstOrNull { it.date in first..last }?.date ?: first
+                )
+            },
+            modifier = modifier,
+            collapse = fraction
+        )
+    }
+    val filterChips = @Composable { modifier: Modifier ->
+        FilterChips(
+            selected = filter,
+            onSelect = {
+                filter = it
+                jumpTo(selectedDate)
+            },
+            modifier = modifier
+        )
+    }
+    val list = @Composable { modifier: Modifier ->
+        LazyColumn(
+            state = listState,
+            modifier = modifier.testTag("history_list"),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(days, key = { DAY_KEY_PREFIX + it.date }) { day ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DayHeader(
+                        day = day,
+                        profile = profile,
+                        isSelected = day.date == selectedDate,
+                        onAddSession = { onAddSession(day.date) },
+                        onAddAbsence = { onAddAbsence(day.date) }
+                    )
+                    day.absences.forEach { absence ->
+                        AbsenceCard(absence, profile, onDelete = { onDeleteAbsence(absence) })
+                    }
+                    day.sessions.forEach { session ->
+                        WorkSessionCard(
+                            session = session,
+                            locations = locations,
+                            roundingMode = profile.roundingMode,
+                            onEdit = onEditSession,
+                            onDelete = onDeleteSession
+                        )
+                    }
+                }
+            }
+            // Lets the last day reach the top as well
+            item(key = "end") { Spacer(Modifier.fillParentMaxHeight()) }
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("history_screen")) {
+        if (maxWidth > maxHeight && maxWidth >= 560.dp) {
+            // Landscape: not enough height for both below each other
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    calendar(Modifier) { 0f }
+                    filterChips(Modifier.height(FILTER_HEIGHT))
+                }
+                list(Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            val showFilter by remember(collapse) { derivedStateOf { collapse.fraction < 0.95f } }
+            Column(Modifier.fillMaxSize().nestedScroll(collapse).padding(horizontal = 16.dp)) {
+                // Dragging the calendar scrolls the list too
+                calendar(
+                    Modifier
+                        .padding(vertical = 4.dp)
+                        .scrollable(listState, Orientation.Vertical, reverseDirection = true)
+                ) { collapse.fraction }
+                if (showFilter) {
+                    filterChips(
+                        Modifier
+                            .collapsingHeight(FILTER_HEIGHT, 0.dp) { collapse.fraction }
+                            .clipToBounds()
+                            .graphicsLayer { alpha = 1f - collapse.fraction }
+                    )
+                }
+                list(Modifier.weight(1f).fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterChips(selected: HistoryFilter, onSelect: (HistoryFilter) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         HistoryFilter.values().forEach { filter ->
             FilterChip(
                 selected = filter == selected,
@@ -185,58 +369,81 @@ private fun FilterChips(selected: HistoryFilter, onSelect: (HistoryFilter) -> Un
     }
 }
 
+/** Date and summary; the button is only shown for the selected day and does not change the height. */
 @Composable
-private fun EmptyHint(text: String) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+private fun DayHeader(
+    day: HistoryDay,
+    profile: UserProfile,
+    isSelected: Boolean,
+    onAddSession: () -> Unit,
+    onAddAbsence: () -> Unit
+) {
+    val summary = buildList {
+        if (day.sessions.isNotEmpty()) {
+            val netMinutes = day.sessions.map { TimeUtils.calculateNetMinutes(it) }
+            val rounded = netMinutes.sumOf { TimeUtils.roundMinutes(it, profile.roundingMode) }
+            add("${TimeUtils.formatDuration(netMinutes.sum())} | ${TimeUtils.formatDecimalHours(rounded / 60.0)}")
+        }
+        WorkBalance.publicHolidays(day.date.take(4).toInt(), profile.federalState)[day.date]?.let { add(it) }
+        day.ongoingAbsences.forEach {
+            add("${it.type.displayName} bis ${TimeUtils.formatShortDate(it.endDate)}")
+        }
+        if (isEmpty() && day.absences.isEmpty()) add("Keine Einträge")
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("history_day_${day.date}"),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = Icons.Default.History,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(48.dp)
-        )
-        Text(text, style = MaterialTheme.typography.titleMedium)
-        Text(
-            text = "Wähle oben im Kalender einen Tag und tippe auf 'Eintragen' oder starte die Stempeluhr.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "${TimeUtils.getDayOfWeekDisplay(day.date).take(2)}, ${TimeUtils.formatDateDisplay(day.date)}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            if (summary.isNotEmpty()) {
+                Text(
+                    text = summary.joinToString(" · "),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        if (isSelected) AddEntryButton(onAddSession, onAddAbsence)
     }
 }
 
 @Composable
-private fun DayHeader(dateStr: String, dateSessions: List<WorkSession>, profile: UserProfile) {
-    var dayNetExact = 0
-    var dayNetRounded = 0
-    dateSessions.forEach {
-        val net = TimeUtils.calculateNetMinutes(it)
-        dayNetExact += net
-        dayNetRounded += TimeUtils.roundMinutes(net, profile.roundingMode)
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "${TimeUtils.getDayOfWeekDisplay(dateStr).take(2)}, ${TimeUtils.formatDateDisplay(dateStr)}",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f)
-        )
-        if (dateSessions.isNotEmpty()) {
-            Text(
-                text = "${TimeUtils.formatDuration(dayNetExact)} | ${TimeUtils.formatDecimalHours(dayNetRounded / 60.0)}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold
+private fun AddEntryButton(onAddSession: () -> Unit, onAddAbsence: () -> Unit) {
+    var showMenu by remember { mutableStateOf(false) }
+    Box {
+        Button(
+            onClick = { showMenu = true },
+            contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
+            modifier = Modifier.testTag("history_add")
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Eintragen")
+        }
+        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuItem(
+                text = { Text("Arbeitszeit") },
+                leadingIcon = { Icon(Icons.Default.Timer, contentDescription = null) },
+                onClick = {
+                    showMenu = false
+                    onAddSession()
+                },
+                modifier = Modifier.testTag("add_session_item")
+            )
+            DropdownMenuItem(
+                text = { Text("Urlaub, Krankheit, Sonderurlaub") },
+                leadingIcon = { Icon(Icons.Default.BeachAccess, contentDescription = null) },
+                onClick = {
+                    showMenu = false
+                    onAddAbsence()
+                },
+                modifier = Modifier.testTag("add_absence_item")
             )
         }
     }
