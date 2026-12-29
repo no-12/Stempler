@@ -17,6 +17,13 @@ val MIGRATIONS_TO_V4: Array<Migration> = arrayOf(1, 2, 3).map { from ->
     }
 }.toTypedArray()
 
+/** Adds the federal state for regional public holidays. */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `user_profile` ADD COLUMN `federalState` TEXT")
+    }
+}
+
 /** @property fallback SQL literal used where the old table has no value, null for nullable columns. */
 private class Column(val name: String, val type: String, val fallback: String?)
 

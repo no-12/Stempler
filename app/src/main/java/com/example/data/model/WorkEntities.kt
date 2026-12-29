@@ -72,6 +72,25 @@ enum class RoundingMode(val minutes: Int, val displayName: String) {
     THIRTY_MIN(30, "Auf 30 Minuten runden")
 }
 
+enum class FederalState(val displayName: String) {
+    BW("Baden-Württemberg"),
+    BY("Bayern"),
+    BE("Berlin"),
+    BB("Brandenburg"),
+    HB("Bremen"),
+    HH("Hamburg"),
+    HE("Hessen"),
+    MV("Mecklenburg-Vorpommern"),
+    NI("Niedersachsen"),
+    NW("Nordrhein-Westfalen"),
+    RP("Rheinland-Pfalz"),
+    SL("Saarland"),
+    SN("Sachsen"),
+    ST("Sachsen-Anhalt"),
+    SH("Schleswig-Holstein"),
+    TH("Thüringen")
+}
+
 /**
  * User work profile configuration.
  */
@@ -86,5 +105,7 @@ data class UserProfile(
     val defaultTransportation: String = "Auto",
     val roundingMode: RoundingMode = RoundingMode.FIFTEEN_MIN,
     val registeredTagUid: String = "",
-    val yearlyVacationAllowance: Int = 30
+    val yearlyVacationAllowance: Int = 30,
+    // Decides which regional public holidays apply, null = nationwide holidays only
+    val federalState: FederalState? = null
 )

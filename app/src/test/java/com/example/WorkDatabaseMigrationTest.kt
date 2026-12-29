@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.WorkDatabase
+import com.example.data.model.FederalState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -47,6 +48,10 @@ class WorkDatabaseMigrationTest {
             assertEquals(7.5, profile.dailyTargetHours, 0.0)
             assertEquals("AA:BB", profile.registeredTagUid)
             assertEquals(28, profile.yearlyVacationAllowance)
+            assertNull(profile.federalState)
+            val withState = profile.copy(federalState = FederalState.SN)
+            db.userProfileDao().insertOrUpdateProfile(withState)
+            assertEquals(withState, db.userProfileDao().getProfile())
 
             val locations = db.workLocationDao().getAllLocationsList()
             assertEquals(listOf("Home", "Office"), locations.map { it.name })

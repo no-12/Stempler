@@ -8,6 +8,7 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
+import com.example.data.model.FederalState
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
@@ -27,11 +28,18 @@ class Converters {
     @TypeConverter
     fun toRoundingMode(value: String): RoundingMode =
         try { RoundingMode.valueOf(value) } catch (e: Exception) { RoundingMode.FIFTEEN_MIN }
+
+    @TypeConverter
+    fun fromFederalState(state: FederalState?): String? = state?.name
+
+    @TypeConverter
+    fun toFederalState(value: String?): FederalState? =
+        FederalState.values().firstOrNull { it.name == value }
 }
 
 @Database(
     entities = [WorkSession::class, Absence::class, UserProfile::class, WorkLocation::class],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -55,7 +63,7 @@ abstract class WorkDatabase : RoomDatabase() {
         // silently deleting all recorded working times.
         internal fun buildDatabase(context: Context, name: String): WorkDatabase =
             Room.databaseBuilder(context.applicationContext, WorkDatabase::class.java, name)
-                .addMigrations(*MIGRATIONS_TO_V4)
+                .addMigrations(*MIGRATIONS_TO_V4, MIGRATION_4_5)
                 .build()
     }
 }

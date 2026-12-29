@@ -2,6 +2,7 @@ package com.example
 
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
+import com.example.data.model.FederalState
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkSession
 import com.example.util.WorkBalance
@@ -120,5 +121,42 @@ class WorkBalanceTest {
     @Test
     fun `dates without leading zeros are counted`() {
         assertEquals(0.0, balance(listOf(work("2026-6-1", 8)), today = "2026-06-02").overtimeHours, 0.0)
+    }
+
+    @Test
+    fun `regional holidays depend on the federal state`() {
+        fun regional(state: FederalState) =
+            WorkBalance.publicHolidays(2026, state) - WorkBalance.publicHolidays(2026)
+
+        val expected = mapOf(
+            "BW" to listOf("01-06", "06-04", "11-01"),
+            "BY" to listOf("01-06", "06-04", "11-01"),
+            "BE" to listOf("03-08"),
+            "BB" to listOf("04-05", "05-24", "10-31"),
+            "HB" to listOf("10-31"),
+            "HH" to listOf("10-31"),
+            "HE" to listOf("06-04"),
+            "MV" to listOf("03-08", "10-31"),
+            "NI" to listOf("10-31"),
+            "NW" to listOf("06-04", "11-01"),
+            "RP" to listOf("06-04", "11-01"),
+            "SL" to listOf("06-04", "08-15", "11-01"),
+            "SN" to listOf("10-31", "11-18"),
+            "ST" to listOf("01-06", "10-31"),
+            "SH" to listOf("10-31"),
+            "TH" to listOf("09-20", "10-31")
+        )
+        assertEquals(
+            expected.mapValues { (_, days) -> days.map { "2026-$it" }.toSet() },
+            FederalState.values().associate { it.name to regional(it) }
+        )
+    }
+
+    @Test
+    fun `regional holiday has no target hours`() {
+        val sessions = listOf(work("2026-06-03", 8)) // Corpus Christi is June 4th
+        val bavaria = UserProfile(federalState = FederalState.BY)
+        assertEquals(0.0, balance(sessions, today = "2026-06-05", profile = bavaria).overtimeHours, 0.0)
+        assertEquals(-8.0, balance(sessions, today = "2026-06-05").overtimeHours, 0.0)
     }
 }
