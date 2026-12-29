@@ -6,6 +6,8 @@ import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -101,6 +103,10 @@ object TimeUtils {
         return "${hours}h ${mins.toString().padStart(2, '0')}m"
     }
 
+    /** "30", "26,5" or "29,83": no more decimals than needed. */
+    fun formatDays(days: Double): String =
+        DecimalFormat("0.##", DecimalFormatSymbols(Locale.GERMAN)).format(days)
+
     fun formatDecimalHours(hours: Double): String {
         return String.format(Locale.GERMAN, "%.2f h", hours)
     }
@@ -121,7 +127,10 @@ object TimeUtils {
         val names = mapOf(
             1 to "Mo", 2 to "Di", 3 to "Mi", 4 to "Do", 5 to "Fr", 6 to "Sa", 7 to "So"
         )
-        return daysSet.sorted().mapNotNull { names[it] }.joinToString(", ")
+        val days = daysSet.filter { it in names }.sorted()
+        val isRange = days.size > 2 && days.last() - days.first() == days.size - 1
+        return if (isRange) "${names[days.first()]}–${names[days.last()]}"
+        else days.joinToString(", ") { names.getValue(it) }
     }
 
     /** Whether [workplace] is a home location, i.e. needs no commute. */

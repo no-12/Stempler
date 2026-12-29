@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
+import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
 import com.example.data.model.registeredTags
 import com.example.ui.components.DeleteSessionDialog
@@ -62,6 +63,7 @@ fun TimeTrackingScreen(
     activeSession: WorkSession?,
     liveDurationSeconds: Long,
     profile: UserProfile,
+    period: WorkPeriod, // settings of today
     locations: List<WorkLocation>,
     today: String,
     todaySessions: List<WorkSession>,
@@ -122,7 +124,7 @@ fun TimeTrackingScreen(
             TodaySummaryCard(
                 today = today,
                 netMinutes = netMinutesToday,
-                profile = profile,
+                period = period,
                 onOpenRfidDialog = { showRfidDialog = true }
             )
         }
@@ -421,7 +423,7 @@ fun TimeTrackingScreen(
                 WorkSessionCard(
                     session = session,
                     locations = locations,
-                    roundingMode = profile.roundingMode,
+                    roundingMode = period.roundingMode,
                     onEdit = { sessionToEdit = it },
                     onDelete = { sessionToDelete = it }
                 )
@@ -493,10 +495,10 @@ fun TimeTrackingScreen(
 private fun TodaySummaryCard(
     today: String,
     netMinutes: List<Int>, // per session
-    profile: UserProfile,
+    period: WorkPeriod,
     onOpenRfidDialog: () -> Unit
 ) {
-    val isRounded = profile.roundingMode != RoundingMode.EXACT
+    val isRounded = period.roundingMode != RoundingMode.EXACT
 
     Card(
         modifier = Modifier.fillMaxWidth().testTag("today_summary_card"),
@@ -517,7 +519,7 @@ private fun TodaySummaryCard(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = profile.roundingMode.displayName,
+                        text = period.roundingMode.displayName,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -536,7 +538,7 @@ private fun TodaySummaryCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 SummaryValue("Erfasst", TimeUtils.formatDuration(netMinutes.sum()), Modifier.weight(1f))
                 if (isRounded) {
-                    val rounded = netMinutes.sumOf { TimeUtils.roundMinutes(it, profile.roundingMode) }
+                    val rounded = netMinutes.sumOf { TimeUtils.roundMinutes(it, period.roundingMode) }
                     SummaryValue(
                         "Gerundet",
                         TimeUtils.formatDecimalHours(rounded / 60.0),
@@ -546,7 +548,7 @@ private fun TodaySummaryCard(
                 }
                 SummaryValue(
                     "Soll / Tag",
-                    TimeUtils.formatDecimalHours(profile.dailyTargetHours),
+                    TimeUtils.formatDecimalHours(period.dailyTargetHours),
                     Modifier.weight(1f)
                 )
             }

@@ -37,11 +37,11 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
-import com.example.data.model.UserProfile
 import com.example.data.model.WorkSession
 import com.example.util.CalendarDay
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
+import com.example.util.WorkSchedule
 import java.text.SimpleDateFormat
 import java.util.GregorianCalendar
 import java.util.Locale
@@ -96,7 +96,7 @@ private const val FREE_DAY_ALPHA = 0.4f
 fun MonthCalendarCard(
     sessions: List<WorkSession>,
     absences: List<Absence>,
-    profile: UserProfile,
+    schedule: WorkSchedule,
     today: String,
     selectedDate: String,
     onSelect: (date: String) -> Unit,
@@ -107,8 +107,8 @@ fun MonthCalendarCard(
     val year = selectedDate.substring(0, 4).toInt()
     val month = selectedDate.substring(5, 7).toInt()
     var showLegend by rememberSaveable { mutableStateOf(false) }
-    val days = remember(sessions, absences, profile, year, month) {
-        WorkBalance.calendarMonth(sessions, absences, profile, year, month)
+    val days = remember(sessions, absences, schedule, year, month) {
+        WorkBalance.calendarMonth(sessions, absences, schedule, year, month)
     }
 
     Card(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {

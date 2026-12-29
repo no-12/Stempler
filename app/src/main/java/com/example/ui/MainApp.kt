@@ -42,6 +42,8 @@ fun MainApp(
     val allAbsences by viewModel.allAbsences.collectAsStateWithLifecycle()
     val allLocations by viewModel.allLocations.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val schedule by viewModel.schedule.collectAsStateWithLifecycle()
+    val vacationAdjustments by viewModel.vacationAdjustments.collectAsStateWithLifecycle()
     val liveDurationSeconds by viewModel.liveDurationSeconds.collectAsStateWithLifecycle()
     val suggestedWorkplace by viewModel.suggestedWorkplace.collectAsStateWithLifecycle()
     val deviceCoordinates by viewModel.deviceCoordinates.collectAsStateWithLifecycle()
@@ -150,6 +152,7 @@ fun MainApp(
                         activeSession = activeSession,
                         liveDurationSeconds = liveDurationSeconds,
                         profile = profile,
+                        period = schedule.settingsAt(todayDateStr),
                         locations = allLocations,
                         today = todayDateStr,
                         todaySessions = todaySessions,
@@ -174,6 +177,7 @@ fun MainApp(
                         today = todayDateStr,
                         locations = allLocations,
                         profile = profile,
+                        schedule = schedule,
                         onUpdateSession = { updated -> viewModel.updateSession(updated) },
                         onDeleteSession = { id -> viewModel.deleteSession(id) },
                         onManualAdd = { date, start, end, pause, place, transport, notes ->
@@ -189,7 +193,8 @@ fun MainApp(
                         sessions = allSessions,
                         locations = allLocations,
                         absences = allAbsences,
-                        profile = profile,
+                        schedule = schedule,
+                        vacationAdjustments = vacationAdjustments,
                         selectedYear = selectedYear,
                         selectedMonth = selectedMonth,
                         onPeriodChange = { y, m -> viewModel.setSelectedPeriod(y, m) }
@@ -198,6 +203,12 @@ fun MainApp(
                 AppScreen.PROFILE -> {
                     ProfileScreen(
                         profile = profile,
+                        schedule = schedule,
+                        vacationAdjustments = vacationAdjustments,
+                        today = todayDateStr,
+                        onSavePeriod = { viewModel.savePeriod(it) },
+                        onDeletePeriod = { viewModel.deletePeriod(it) },
+                        onSaveVacationAdjustment = { year, days -> viewModel.saveVacationAdjustment(year, days) },
                         locations = allLocations,
                         currentDeviceCoords = deviceCoordinates,
                         onSaveProfile = { prof -> viewModel.saveProfile(prof) },

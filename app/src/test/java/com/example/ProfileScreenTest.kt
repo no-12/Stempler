@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -17,8 +18,10 @@ import com.example.data.model.FederalState
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
+import com.example.data.model.WorkPeriod
 import com.example.ui.TagTarget
 import com.example.ui.screens.ProfileScreen
+import com.example.util.WorkSchedule
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -34,6 +37,10 @@ class ProfileScreenTest {
     val compose = createComposeRule()
 
     private var saved: UserProfile? = null
+    private var schedule = WorkSchedule()
+    private var savedPeriod: WorkPeriod? = null
+    private var deletedPeriod: WorkPeriod? = null
+    private var adjustments by mutableStateOf(emptyMap<Int, Double>())
     private var locations by mutableStateOf(emptyList<WorkLocation>())
     private var learningTagFor by mutableStateOf<TagTarget?>(null)
     private var learnedTag by mutableStateOf<String?>(null)
@@ -41,6 +48,12 @@ class ProfileScreenTest {
     private fun showProfile() = compose.setContent {
         ProfileScreen(
             profile = UserProfile(),
+            schedule = schedule,
+            vacationAdjustments = adjustments,
+            today = "2026-12-29",
+            onSavePeriod = { savedPeriod = it },
+            onDeletePeriod = { deletedPeriod = it },
+            onSaveVacationAdjustment = { year, days -> adjustments = mapOf(year to days) },
             locations = locations,
             currentDeviceCoords = null,
             onSaveProfile = { saved = it },
@@ -64,34 +77,63 @@ class ProfileScreenTest {
         return compose.onNodeWithTag(tag).performScrollTo()
     }
 
-    @Test
-    fun `selected federal state is saved with the profile`() {
-        showProfile()
-        scrollTo("profile_federal_state_dropdown").performClick()
-        compose.onNodeWithTag("federal_state_BY").performScrollTo().performClick()
-        scrollTo("save_profile_button").performClick()
-        assertEquals(FederalState.BY, saved?.federalState)
-    }
+    private val full = WorkPeriod(id = 1)
+    private val part = WorkPeriod(id = 2, validFrom = "2026-07-01", dailyTargetHours = 6.0, yearlyVacationAllowance = 24)
 
     @Test
-    fun `rounding and transport are saved with the profile`() {
+    fun `transport is saved with the profile`() {
         showProfile()
-        scrollTo("profile_rounding_dropdown").performClick()
-        compose.onNodeWithTag("rounding_THIRTY_MIN").performScrollTo().performClick()
         scrollTo("profile_transport_Fahrrad").performClick()
         scrollTo("save_profile_button").performClick()
-        assertEquals(RoundingMode.THIRTY_MIN, saved?.roundingMode)
         assertEquals("Fahrrad", saved?.defaultTransportation)
     }
 
     @Test
-    fun `hours with a comma are saved, invalid hours cannot be saved`() {
+    fun `new period starts today with the latest settings`() {
+        schedule = WorkSchedule(listOf(full, part))
         showProfile()
-        scrollTo("profile_daily_hours_input").performTextReplacement("acht")
-        scrollTo("save_profile_button").assertIsNotEnabled()
-        scrollTo("profile_daily_hours_input").performTextReplacement("7,5")
-        scrollTo("save_profile_button").performClick()
-        assertEquals(7.5, saved!!.dailyTargetHours, 0.0)
+        scrollTo("add_period_button").performClick()
+        compose.onNodeWithTag("period_hours").performScrollTo().performTextReplacement("acht")
+        compose.onNodeWithTag("save_period").assertIsNotEnabled()
+        compose.onNodeWithTag("period_hours").performScrollTo().performTextReplacement("7,5")
+        compose.onNodeWithTag("period_rounding").performScrollTo().performClick()
+        compose.onNodeWithTag("rounding_THIRTY_MIN").performScrollTo().performClick()
+        compose.onNodeWithTag("period_day_5").performScrollTo().performClick()
+        compose.onNodeWithTag("period_federal_state").performScrollTo().performClick()
+        compose.onNodeWithTag("federal_state_BY").performScrollTo().performClick()
+        compose.onNodeWithTag("save_period").performClick()
+        assertEquals(
+            WorkPeriod(0, "2026-12-29", 7.5, "1,2,3,4", RoundingMode.THIRTY_MIN, FederalState.BY, 24),
+            savedPeriod
+        )
+    }
+
+    @Test
+    fun `two periods cannot start on the same day and any but the last can be deleted`() {
+        schedule = WorkSchedule(listOf(full, part.copy(validFrom = "2026-12-29")))
+        showProfile()
+        scrollTo("add_period_button").performClick()
+        compose.onNodeWithTag("period_date_error").assertExists()
+        compose.onNodeWithTag("save_period").assertIsNotEnabled()
+        compose.onNodeWithText("Abbrechen").performClick()
+
+        scrollTo("delete_period_1").performClick()
+        compose.onNodeWithTag("confirm_delete_period").performClick()
+        assertEquals(full, deletedPeriod)
+    }
+
+    @Test
+    fun `vacation of a year can be corrected`() {
+        schedule = WorkSchedule(listOf(full, part))
+        showProfile()
+        scrollTo("vacation_total").assertTextEquals("27 Tage")
+        scrollTo("vacation_next_year").performClick()
+        compose.onNodeWithTag("vacation_total").assertTextEquals("24 Tage")
+        compose.onNodeWithTag("vacation_adjust").performClick()
+        compose.onNodeWithTag("vacation_adjustment_input").performTextReplacement("+2,5")
+        compose.onNodeWithTag("save_vacation_adjustment").performClick()
+        assertEquals(mapOf(2027 to 2.5), adjustments)
+        compose.onNodeWithTag("vacation_total").assertTextEquals("26,5 Tage")
     }
 
     @Test

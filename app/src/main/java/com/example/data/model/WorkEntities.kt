@@ -95,21 +95,41 @@ enum class FederalState(val displayName: String) {
 }
 
 /**
- * User work profile configuration.
+ * Settings that only affect new entries. Everything that is used for calculations belongs to
+ * [WorkPeriod], because a change must not alter the past.
  */
 @Entity(tableName = "user_profile")
 data class UserProfile(
     @PrimaryKey
     val id: Int = 1,
+    val defaultTransportation: String = "Auto",
+    val registeredTagUid: String = ""
+)
+
+/**
+ * Working time agreement that applies from [validFrom] until the next period starts.
+ * [validFrom] is null for a first period without a known start: it applies to all days before too.
+ */
+@Entity(tableName = "work_periods")
+data class WorkPeriod(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val validFrom: String? = null, // "yyyy-MM-dd"
     val dailyTargetHours: Double = 8.0,
     // Comma-separated DayOfWeek values (1=Monday .. 7=Sunday)
     val regularWorkDaysCsv: String = "1,2,3,4,5",
-    val defaultTransportation: String = "Auto",
     val roundingMode: RoundingMode = RoundingMode.FIFTEEN_MIN,
-    val registeredTagUid: String = "",
-    val yearlyVacationAllowance: Int = 30,
     // Decides which regional public holidays apply, null = nationwide holidays only
-    val federalState: FederalState? = null
+    val federalState: FederalState? = null,
+    val yearlyVacationAllowance: Int = 30 // earned month by month
+)
+
+/** Days added to (or taken from) the calculated vacation of a year, e.g. left over from the last one. */
+@Entity(tableName = "vacation_adjustments")
+data class VacationAdjustment(
+    @PrimaryKey
+    val year: Int,
+    val days: Double
 )
 
 /** Makes "04:5b:3a", "04-5B-3A" and "045B3A" comparable. Empty if there is no usable UID. */

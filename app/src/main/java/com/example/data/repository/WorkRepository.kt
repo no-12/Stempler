@@ -4,17 +4,22 @@ import androidx.room.withTransaction
 import com.example.data.local.WorkDatabase
 import com.example.data.model.Absence
 import com.example.data.model.UserProfile
+import com.example.data.model.VacationAdjustment
 import com.example.data.model.WorkLocation
+import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
 import com.example.data.model.findByTag
 import com.example.data.model.normalizeTagUid
 import com.example.data.model.registeredTags
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
+import com.example.util.WorkSchedule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 
 /** Outcome of an RFID / NFC tag scan. */
 sealed interface TagScanResult {
@@ -29,12 +34,20 @@ class WorkRepository(private val db: WorkDatabase) {
     private val absenceDao = db.absenceDao()
     private val profileDao = db.userProfileDao()
     private val locationDao = db.workLocationDao()
+    private val periodDao = db.workPeriodDao()
+    private val adjustmentDao = db.vacationAdjustmentDao()
 
     val allSessions: Flow<List<WorkSession>> = sessionDao.getAllSessions()
     val activeSession: Flow<WorkSession?> = sessionDao.observeActiveSession()
     val profile: Flow<UserProfile?> = profileDao.observeProfile()
     val allAbsences: Flow<List<Absence>> = absenceDao.getAllAbsences()
     val allLocations: Flow<List<WorkLocation>> = locationDao.getAllLocations()
+
+    val schedule: Flow<WorkSchedule> = periodDao.observePeriods().filter { it.isNotEmpty() }.map { WorkSchedule(it) }
+
+    /** Year to days. */
+    val vacationAdjustments: Flow<Map<Int, Double>> =
+        adjustmentDao.observeAdjustments().map { list -> list.associate { it.year to it.days } }
 
     /** Emits only once the stored profile exists. */
     val hasRegisteredTag: Flow<Boolean> = combine(profile.filterNotNull(), allLocations) { profile, locations ->
@@ -48,6 +61,8 @@ class WorkRepository(private val db: WorkDatabase) {
             profileDao.insertOrUpdateProfile(defaultProfile)
             defaultProfile
         }
+
+        if (periodDao.getPeriods().isEmpty()) periodDao.savePeriod(WorkPeriod())
 
         // Ensure default locations (Home and Office) as requested
         val existingLocations = locationDao.getAllLocationsList()
@@ -70,6 +85,33 @@ class WorkRepository(private val db: WorkDatabase) {
 
     suspend fun saveProfile(profile: UserProfile) {
         profileDao.insertOrUpdateProfile(profile)
+    }
+
+    /** Returns false if another period already starts on the same day. */
+    suspend fun savePeriod(period: WorkPeriod): Boolean = db.withTransaction {
+        if (periodDao.getPeriods().any { it.id != period.id && it.validFrom == period.validFrom }) {
+            return@withTransaction false
+        }
+        periodDao.savePeriod(period)
+        true
+    }
+
+    /**
+     * The days of a deleted period fall to the one before. The first one has none before, so the
+     * next one takes over its start. The last remaining period cannot be deleted.
+     */
+    suspend fun deletePeriod(period: WorkPeriod): Boolean = db.withTransaction {
+        val periods = periodDao.getPeriods()
+        val index = periods.indexOfFirst { it.id == period.id }
+        if (index < 0 || periods.size == 1) return@withTransaction false
+        periodDao.deletePeriod(periods[index])
+        if (index == 0) periodDao.savePeriod(periods[1].copy(validFrom = periods[0].validFrom))
+        true
+    }
+
+    suspend fun saveVacationAdjustment(year: Int, days: Double) {
+        if (days == 0.0) adjustmentDao.deleteAdjustment(year)
+        else adjustmentDao.saveAdjustment(VacationAdjustment(year, days))
     }
 
     suspend fun getAllLocationsDirect(): List<WorkLocation> {

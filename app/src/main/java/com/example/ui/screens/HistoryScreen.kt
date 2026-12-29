@@ -46,6 +46,7 @@ import com.example.ui.components.WorkSessionCard
 import com.example.ui.components.collapsingHeight
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
+import com.example.util.WorkSchedule
 
 private enum class HistoryFilter(val label: String) {
     ALL("Alle"),
@@ -123,6 +124,7 @@ fun HistoryScreen(
     today: String,
     locations: List<WorkLocation>,
     profile: UserProfile,
+    schedule: WorkSchedule,
     onUpdateSession: (WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
     onManualAdd: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, workplace: String, transportation: String?, notes: String) -> Unit,
@@ -140,7 +142,7 @@ fun HistoryScreen(
         absences = absences,
         today = today,
         locations = locations,
-        profile = profile,
+        schedule = schedule,
         onAddSession = { newSessionDate = it },
         onEditSession = { sessionToEdit = it },
         onDeleteSession = { sessionToDelete = it },
@@ -240,7 +242,7 @@ internal fun HistoryContent(
     absences: List<Absence>,
     today: String,
     locations: List<WorkLocation>,
-    profile: UserProfile,
+    schedule: WorkSchedule,
     onAddSession: (date: String) -> Unit,
     onEditSession: (WorkSession) -> Unit,
     onDeleteSession: (WorkSession) -> Unit,
@@ -289,7 +291,7 @@ internal fun HistoryContent(
         MonthCalendarCard(
             sessions = sessions,
             absences = absences,
-            profile = profile,
+            schedule = schedule,
             today = today,
             selectedDate = selectedDate,
             onSelect = ::jumpTo,
@@ -324,19 +326,19 @@ internal fun HistoryContent(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     DayHeader(
                         day = day,
-                        profile = profile,
+                        schedule = schedule,
                         isSelected = day.date == selectedDate,
                         onAddSession = { onAddSession(day.date) },
                         onAddAbsence = { onAddAbsence(day.date) }
                     )
                     day.absences.forEach { absence ->
-                        AbsenceCard(absence, profile, onDelete = { onDeleteAbsence(absence) })
+                        AbsenceCard(absence, schedule, onDelete = { onDeleteAbsence(absence) })
                     }
                     day.sessions.forEach { session ->
                         WorkSessionCard(
                             session = session,
                             locations = locations,
-                            roundingMode = profile.roundingMode,
+                            roundingMode = schedule.roundingAt(session.date),
                             onEdit = onEditSession,
                             onDelete = onDeleteSession
                         )
@@ -406,7 +408,7 @@ private fun FilterChips(selected: HistoryFilter, onSelect: (HistoryFilter) -> Un
 @Composable
 private fun DayHeader(
     day: HistoryDay,
-    profile: UserProfile,
+    schedule: WorkSchedule,
     isSelected: Boolean,
     onAddSession: () -> Unit,
     onAddAbsence: () -> Unit
@@ -414,11 +416,11 @@ private fun DayHeader(
     val summary = buildList {
         if (day.sessions.isNotEmpty()) {
             val netMinutes = day.sessions.map { TimeUtils.calculateNetMinutes(it) }
-            val rounded = netMinutes.sumOf { TimeUtils.roundMinutes(it, profile.roundingMode) }
+            val rounded = netMinutes.sumOf { TimeUtils.roundMinutes(it, schedule.roundingAt(day.date)) }
             add("${TimeUtils.formatDuration(netMinutes.sum())} | ${TimeUtils.formatDecimalHours(rounded / 60.0)}")
         }
-        WorkBalance.publicHolidays(day.date.take(4).toInt(), profile.federalState)[day.date]?.let { add(it) }
-        if (day.ongoingAbsences.isNotEmpty() && WorkBalance.isWorkDay(day.date, profile)) {
+        schedule.holidayAt(day.date)?.let { add(it) }
+        if (day.ongoingAbsences.isNotEmpty() && schedule.isWorkDay(day.date)) {
             day.ongoingAbsences.forEach {
                 add("${it.type.displayName} bis ${TimeUtils.formatShortDate(it.endDate)}")
             }

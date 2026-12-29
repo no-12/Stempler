@@ -189,3 +189,26 @@ internal val MIGRATION_6_7 = object : Migration(6, 7) {
         db.execSQL("ALTER TABLE work_locations ADD COLUMN tagUid TEXT NOT NULL DEFAULT ''")
     }
 }
+
+/** The working time settings of the profile become the first period, which applies to all days so far. */
+internal val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE `work_periods` ($ID_AUTOINCREMENT, `validFrom` TEXT, " +
+                "`dailyTargetHours` REAL NOT NULL, `regularWorkDaysCsv` TEXT NOT NULL, `roundingMode` TEXT NOT NULL, " +
+                "`federalState` TEXT, `yearlyVacationAllowance` INTEGER NOT NULL)"
+        )
+        val settings = "`dailyTargetHours`, `regularWorkDaysCsv`, `roundingMode`, `federalState`, `yearlyVacationAllowance`"
+        db.execSQL("INSERT INTO `work_periods` ($settings) SELECT $settings FROM `user_profile` WHERE `id` = 1")
+        db.execSQL("CREATE TABLE `vacation_adjustments` (`year` INTEGER NOT NULL, `days` REAL NOT NULL, PRIMARY KEY(`year`))")
+
+        rebuildTable(
+            db, "user_profile", "`id` INTEGER NOT NULL",
+            listOf(
+                Column("defaultTransportation", "TEXT", "'Auto'"),
+                Column("registeredTagUid", "TEXT", "''")
+            ),
+            tableConstraint = ", PRIMARY KEY(`id`)"
+        )
+    }
+}
