@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,9 +10,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BeachAccess
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.Info
@@ -35,6 +31,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,7 +76,7 @@ private fun CalendarDay.details(): List<String> = buildList {
 }
 
 /**
- * Collapsible month overview of work days, absences and public holidays.
+ * Month overview of work days, absences and public holidays.
  * New entries are added for the selected day.
  */
 @Composable
@@ -92,7 +89,6 @@ fun MonthCalendarCard(
     onAddAbsence: (date: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
     var year by rememberSaveable { mutableIntStateOf(today.substring(0, 4).toInt()) }
     var month by rememberSaveable { mutableIntStateOf(today.substring(5, 7).toInt()) }
     var showLegend by rememberSaveable { mutableStateOf(false) }
@@ -111,62 +107,30 @@ fun MonthCalendarCard(
         selectedDate = today
     }
 
-    Card(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    onClickLabel = if (expanded) "Einklappen" else "Ausklappen",
-                    role = Role.Button
-                ) { expanded = !expanded }
-                .testTag("calendar_toggle")
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
-            Text(
-                "Kalender",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
-            if (expanded) {
-                TextButton(onClick = ::showToday, modifier = Modifier.testTag("calendar_today")) {
-                    Text("Heute")
-                }
-                IconButton(
-                    onClick = { showLegend = !showLegend },
-                    modifier = Modifier.testTag("calendar_legend_toggle")
-                ) {
-                    Icon(
-                        if (showLegend) Icons.Filled.Info else Icons.Outlined.Info,
-                        contentDescription = if (showLegend) "Legende ausblenden" else "Legende einblenden"
-                    )
-                }
-            }
-            Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
-        }
+    val days = remember(sessions, absences, profile, year, month) {
+        WorkBalance.calendarMonth(sessions, absences, profile, year, month)
+    }
 
-        AnimatedVisibility(visible = expanded) {
-            val days = remember(sessions, absences, profile, year, month) {
-                WorkBalance.calendarMonth(sessions, absences, profile, year, month)
-            }
-            Column(
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (showLegend) Legend()
-                MonthNavigation(year, month, onMove = ::moveBy)
-                MonthGrid(
-                    days = days,
-                    today = today,
-                    selectedDate = selectedDate,
-                    onSelect = { selectedDate = if (selectedDate == it) null else it }
-                )
-                days.firstOrNull { it.date == selectedDate }?.let { day ->
-                    DayDetails(day)
+    Card(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            CalendarHeader(
+                year = year,
+                month = month,
+                showLegend = showLegend,
+                onMove = ::moveBy,
+                onToday = ::showToday,
+                onToggleLegend = { showLegend = !showLegend }
+            )
+            if (showLegend) Legend()
+            MonthGrid(
+                days = days,
+                today = today,
+                selectedDate = selectedDate,
+                onSelect = { selectedDate = if (selectedDate == it) null else it }
+            )
+            days.firstOrNull { it.date == selectedDate }?.let { day ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DayDetails(day, modifier = Modifier.weight(1f))
                     AddEntryButton(
                         onAddSession = { onAddSession(day.date) },
                         onAddAbsence = { onAddAbsence(day.date) }
@@ -177,21 +141,42 @@ fun MonthCalendarCard(
     }
 }
 
+/** Month navigation and calendar actions in a single line. */
 @Composable
-private fun MonthNavigation(year: Int, month: Int, onMove: (Int) -> Unit) {
+private fun CalendarHeader(
+    year: Int,
+    month: Int,
+    showLegend: Boolean,
+    onMove: (Int) -> Unit,
+    onToday: () -> Unit,
+    onToggleLegend: () -> Unit
+) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onMove(-1) }, modifier = Modifier.testTag("calendar_previous")) {
+        IconButton(onClick = { onMove(-1) }, modifier = Modifier.size(40.dp).testTag("calendar_previous")) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Vorheriger Monat")
         }
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Text(
-                SimpleDateFormat("MMMM yyyy", Locale.GERMAN).format(GregorianCalendar(year, month - 1, 1).time),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.testTag("calendar_title")
-            )
-        }
-        IconButton(onClick = { onMove(1) }, modifier = Modifier.testTag("calendar_next")) {
+        Text(
+            SimpleDateFormat("MMMM yyyy", Locale.GERMAN).format(GregorianCalendar(year, month - 1, 1).time),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f).testTag("calendar_title")
+        )
+        IconButton(onClick = { onMove(1) }, modifier = Modifier.size(40.dp).testTag("calendar_next")) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Nächster Monat")
+        }
+        TextButton(
+            onClick = onToday,
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            modifier = Modifier.testTag("calendar_today")
+        ) {
+            Text("Heute")
+        }
+        IconButton(onClick = onToggleLegend, modifier = Modifier.size(40.dp).testTag("calendar_legend_toggle")) {
+            Icon(
+                if (showLegend) Icons.Filled.Info else Icons.Outlined.Info,
+                contentDescription = if (showLegend) "Legende ausblenden" else "Legende einblenden"
+            )
         }
     }
 }
@@ -252,7 +237,7 @@ private fun DayCell(
 
     Box(
         modifier = modifier
-            .height(48.dp)
+            .height(40.dp)
             .clickable(onClick = onClick)
             .testTag("calendar_day_${day.date}")
             .clearAndSetSemantics {
@@ -293,10 +278,12 @@ private fun DayCell(
 }
 
 @Composable
-private fun DayDetails(day: CalendarDay) {
-    Column(Modifier.padding(horizontal = 4.dp).testTag("calendar_details")) {
+private fun DayDetails(day: CalendarDay, modifier: Modifier = Modifier) {
+    Column(modifier.padding(horizontal = 4.dp).testTag("calendar_details")) {
         Text(
-            "${TimeUtils.getDayOfWeekDisplay(day.date)}, ${TimeUtils.formatDateDisplay(day.date)}",
+            // The year is already shown in the header
+            "${TimeUtils.getDayOfWeekDisplay(day.date)}, " +
+                TimeUtils.formatDateDisplay(day.date).removeSuffix(" ${day.date.take(4)}"),
             style = MaterialTheme.typography.labelLarge
         )
         day.details().forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
