@@ -82,7 +82,7 @@ class HistoryScreenTest {
             HistoryScreen(
                 sessions = listOf(WorkSession(1, "2026-12-18", 0, 3_600_000L)),
                 absences = listOf(vacation),
-                today = "2026-12-29",
+                today = "2026-12-21",
                 locations = emptyList(),
                 profile = UserProfile(),
                 onUpdateSession = {},
@@ -186,7 +186,6 @@ class HistoryScreenTest {
     fun `entries are added for the selected day`() {
         showTwoMonths()
         compose.onNodeWithTag("calendar_day_2026-12-31").performClick()
-        compose.onNodeWithText("Keine Einträge").assertIsDisplayed()
         compose.onNodeWithTag("history_add").performClick()
         compose.onNodeWithTag("add_session_item").performClick()
         compose.onNodeWithTag("calendar_day_2026-12-11").performClick()
@@ -203,5 +202,30 @@ class HistoryScreenTest {
         compose.onNodeWithTag("calendar_day_2026-12-10").performClick()
         assertAtTop("2026-12-10")
         assertEquals(0f, top("history_list").value, 1f)
+    }
+
+    @Test
+    fun `every day is listed, with a filter only days with entries`() {
+        showTwoMonths()
+        // Neighbours without entries, across the turn of the year
+        compose.onNodeWithTag("calendar_day_2026-12-31").performClick()
+        assertAtTop("2026-12-31")
+        compose.onNodeWithTag("history_day_2026-12-30").assertIsDisplayed()
+        compose.onNodeWithTag("history_list").performTouchInput {
+            swipeDown(startY = top + 5, endY = top + 5 + 150.dp.toPx(), durationMillis = 1000)
+        }
+        compose.onNodeWithTag("calendar_title").assertTextEquals("Januar 2027")
+
+        // Far outside of the recorded time
+        compose.onNodeWithTag("calendar_today").performClick()
+        repeat(14) { compose.onNodeWithTag("calendar_previous").performClick() }
+        compose.onNodeWithTag("calendar_title").assertTextEquals("Oktober 2025")
+        assertAtTop("2025-10-01")
+
+        compose.onNodeWithTag("calendar_today").performClick()
+        compose.onNodeWithTag("history_filter_WORK").performClick()
+        assertAtTop("2026-12-29")
+        compose.onNodeWithTag("history_day_2026-12-28").assertIsDisplayed()
+        compose.onNodeWithTag("history_day_2026-12-30").assertDoesNotExist()
     }
 }
