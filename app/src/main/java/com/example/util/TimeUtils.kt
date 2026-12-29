@@ -1,5 +1,6 @@
 package com.example.util
 
+import com.example.data.model.CommuteDistance
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.RoundingMode
@@ -164,8 +165,10 @@ object TimeUtils {
         return (results[0] / 1000.0)
     }
 
-    fun formatDistanceKm(distanceKm: Double?): String {
-        if (distanceKm == null) return "Keine GPS-Distanz"
-        return String.format(Locale.GERMAN, "%.1f km von Home", distanceKm)
-    }
+    /** "23,4 km", or "11,1 km Luftlinie" as long as no road distance is entered. */
+    fun formatDistance(distance: CommuteDistance): String =
+        if (distance.isRoad) "${formatKm(distance.km)} km" else String.format(Locale.GERMAN, "%.1f km Luftlinie", distance.km)
+
+    /** With as many decimals as needed, up to two. */
+    fun formatKm(km: Double): String = DecimalFormat("0.##", DecimalFormatSymbols(Locale.GERMAN)).format(km)
 }

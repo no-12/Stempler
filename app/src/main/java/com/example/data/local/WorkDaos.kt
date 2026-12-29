@@ -2,6 +2,7 @@ package com.example.data.local
 
 import androidx.room.*
 import com.example.data.model.Absence
+import com.example.data.model.RoadDistance
 import com.example.data.model.UserProfile
 import com.example.data.model.VacationAdjustment
 import com.example.data.model.WorkLocation
@@ -98,7 +99,7 @@ interface WorkLocationDao {
     suspend fun getLocationById(id: Long): WorkLocation?
 
     @Upsert
-    suspend fun saveLocation(location: WorkLocation)
+    suspend fun saveLocation(location: WorkLocation): Long // the new id, -1 for an update
 
     @Delete
     suspend fun deleteLocation(location: WorkLocation)
@@ -130,4 +131,16 @@ interface VacationAdjustmentDao {
 
     @Query("DELETE FROM vacation_adjustments WHERE year = :year")
     suspend fun deleteAdjustment(year: Int)
+}
+
+@Dao
+interface RoadDistanceDao {
+    @Query("SELECT * FROM road_distances")
+    fun observeRoadDistances(): Flow<List<RoadDistance>>
+
+    @Upsert
+    suspend fun saveRoadDistance(distance: RoadDistance)
+
+    @Query("DELETE FROM road_distances WHERE homeId = :homeId AND locationId = :locationId")
+    suspend fun deleteRoadDistance(homeId: Long, locationId: Long)
 }

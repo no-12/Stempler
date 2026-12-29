@@ -3,6 +3,7 @@ package com.example.data.repository
 import androidx.room.withTransaction
 import com.example.data.local.WorkDatabase
 import com.example.data.model.Absence
+import com.example.data.model.RoadDistance
 import com.example.data.model.UserProfile
 import com.example.data.model.VacationAdjustment
 import com.example.data.model.WorkLocation
@@ -36,6 +37,7 @@ class WorkRepository(private val db: WorkDatabase) {
     private val locationDao = db.workLocationDao()
     private val periodDao = db.workPeriodDao()
     private val adjustmentDao = db.vacationAdjustmentDao()
+    private val roadDistanceDao = db.roadDistanceDao()
 
     val allSessions: Flow<List<WorkSession>> = sessionDao.getAllSessions()
     val activeSession: Flow<WorkSession?> = sessionDao.observeActiveSession()
@@ -44,6 +46,8 @@ class WorkRepository(private val db: WorkDatabase) {
 
     /** Including archived ones, which recorded sessions may still refer to. */
     val allLocations: Flow<List<WorkLocation>> = locationDao.getAllLocations()
+
+    val roadDistances: Flow<List<RoadDistance>> = roadDistanceDao.observeRoadDistances()
 
     val schedule: Flow<WorkSchedule> = periodDao.observePeriods().filter { it.isNotEmpty() }.map { WorkSchedule(it) }
 
@@ -144,15 +148,22 @@ class WorkRepository(private val db: WorkDatabase) {
      * A new home replaces the previous one.
      * A tag stands for one location only, so it is taken away from any other one.
      * Archived locations may have any name because their label tells them apart.
+     *
+     * @param roadKm road distances by the id of the home, null deletes one
      */
-    suspend fun saveLocation(location: WorkLocation): Boolean = db.withTransaction {
+    suspend fun saveLocation(location: WorkLocation, roadKm: Map<Long, Double?> = emptyMap()): Boolean = db.withTransaction {
         if (!location.isArchived) {
             if (!isNameFree(location)) return@withTransaction false
             replaceHome(location)
         }
         locationDao.getAllLocationsList().filter { it.id != location.id }.findByTag(location.tagUid)
             ?.let { locationDao.saveLocation(it.copy(tagUid = "")) }
-        locationDao.saveLocation(location)
+        val newId = locationDao.saveLocation(location)
+        val id = if (location.id == 0L) newId else location.id
+        roadKm.forEach { (homeId, km) ->
+            if (km == null) roadDistanceDao.deleteRoadDistance(homeId, id)
+            else roadDistanceDao.saveRoadDistance(RoadDistance(homeId, id, km))
+        }
         locationDao.getAllLocationsList().currentHome()?.let { sessionDao.fillUnknownHome(it.id) }
         true
     }

@@ -9,6 +9,7 @@ import androidx.room.TypeConverters
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.FederalState
+import com.example.data.model.RoadDistance
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.VacationAdjustment
@@ -41,9 +42,9 @@ class Converters {
 
 @Database(
     entities = [WorkSession::class, Absence::class, UserProfile::class, WorkLocation::class,
-        WorkPeriod::class, VacationAdjustment::class
+        WorkPeriod::class, VacationAdjustment::class, RoadDistance::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -54,6 +55,7 @@ abstract class WorkDatabase : RoomDatabase() {
     abstract fun workLocationDao(): WorkLocationDao
     abstract fun workPeriodDao(): WorkPeriodDao
     abstract fun vacationAdjustmentDao(): VacationAdjustmentDao
+    abstract fun roadDistanceDao(): RoadDistanceDao
 
     companion object {
         @Volatile
@@ -70,7 +72,7 @@ abstract class WorkDatabase : RoomDatabase() {
         internal fun buildDatabase(context: Context, name: String): WorkDatabase =
             Room.databaseBuilder(context.applicationContext, WorkDatabase::class.java, name)
                 .addMigrations(*MIGRATIONS_TO_V4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
-                    MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13
+                    MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14
                 )
                 .build()
     }

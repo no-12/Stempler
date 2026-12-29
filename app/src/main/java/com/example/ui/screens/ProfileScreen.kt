@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.TransportOptions
+import com.example.data.model.RoadDistance
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
@@ -39,11 +40,12 @@ fun ProfileScreen(
     onDeletePeriod: (WorkPeriod) -> Unit,
     onSaveVacationAdjustment: (year: Int, days: Double) -> Unit,
     locations: List<WorkLocation>,
+    roadDistances: List<RoadDistance>,
     currentDeviceCoords: Pair<Double, Double>?,
     onLocateDevice: suspend () -> Pair<Double, Double>?,
     onDefaultTransportationChange: (String) -> Unit,
     onRemoveTag: () -> Unit,
-    onSaveLocation: (WorkLocation) -> Unit,
+    onSaveLocation: (WorkLocation, roadKm: Map<Long, Double?>) -> Unit,
     onDeleteLocation: (WorkLocation) -> Unit,
     onRestoreLocation: (WorkLocation) -> Unit,
     learningTagFor: TagTarget?,
@@ -66,6 +68,7 @@ fun ProfileScreen(
         item {
             LocationsCard(
                 locations = locations,
+                roadDistances = roadDistances,
                 tagReader = LocationTagReader(
                     isReading = learningTagFor == TagTarget.EditedLocation,
                     readUid = learnedTagUid,

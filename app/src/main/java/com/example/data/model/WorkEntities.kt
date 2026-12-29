@@ -73,12 +73,39 @@ fun List<WorkLocation>.distanceToHomeKm(location: WorkLocation): Double? {
 
 fun List<WorkLocation>.currentHome(): WorkLocation? = firstOrNull { it.isHome && !it.isArchived }
 
-/** Distance between the location and the home of [session], null at home or if a position is missing. */
-fun List<WorkLocation>.distanceKm(session: WorkSession): Double? {
+/**
+ * Shortest road connection (one way) between a home and a workplace, entered by the user for the tax return.
+ * It belongs to both, so that recorded sessions stay right after moving.
+ */
+@Entity(
+    tableName = "road_distances",
+    primaryKeys = ["homeId", "locationId"],
+    foreignKeys = [
+        ForeignKey(entity = WorkLocation::class, parentColumns = ["id"], childColumns = ["homeId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = WorkLocation::class, parentColumns = ["id"], childColumns = ["locationId"], onDelete = ForeignKey.CASCADE)
+    ],
+    indices = [Index("locationId")]
+)
+data class RoadDistance(
+    val homeId: Long,
+    val locationId: Long,
+    val km: Double
+)
+
+/** @property isRoad false for the straight line, which is only used until a road distance is entered. */
+data class CommuteDistance(val km: Double, val isRoad: Boolean)
+
+fun WorkLocation.commuteDistance(home: WorkLocation, roads: List<RoadDistance>): CommuteDistance? =
+    roads.firstOrNull { it.homeId == home.id && it.locationId == id }?.let { CommuteDistance(it.km, isRoad = true) }
+        ?: distanceKmTo(home)?.let { CommuteDistance(it, isRoad = false) }
+
+/** Distance between the location and the home of [session], null at home or if nothing is known. */
+fun List<WorkLocation>.commuteDistance(session: WorkSession, roads: List<RoadDistance>): CommuteDistance? {
     val location = firstOrNull { it.id == session.locationId }?.takeIf { !it.isHome } ?: return null
-    return firstOrNull { it.id == session.homeId }?.let { location.distanceKmTo(it) }
+    return firstOrNull { it.id == session.homeId }?.let { location.commuteDistance(it, roads) }
 }
 
+/** Straight line. */
 fun WorkLocation.distanceKmTo(other: WorkLocation): Double? =
     TimeUtils.calculateDistanceKm(latitude, longitude, other.latitude, other.longitude)
 

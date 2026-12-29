@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.Absence
 import com.example.data.model.UserProfile
+import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.ui.components.AbsenceCard
@@ -123,6 +124,7 @@ fun HistoryScreen(
     absences: List<Absence>,
     today: String,
     locations: List<WorkLocation>,
+    roadDistances: List<RoadDistance>,
     profile: UserProfile,
     schedule: WorkSchedule,
     onUpdateSession: (WorkSession) -> Unit,
@@ -142,6 +144,7 @@ fun HistoryScreen(
         absences = absences,
         today = today,
         locations = locations,
+        roadDistances = roadDistances,
         schedule = schedule,
         onAddSession = { newSessionDate = it },
         onEditSession = { sessionToEdit = it },
@@ -244,6 +247,7 @@ internal fun HistoryContent(
     absences: List<Absence>,
     today: String,
     locations: List<WorkLocation>,
+    roadDistances: List<RoadDistance>,
     schedule: WorkSchedule,
     onAddSession: (date: String) -> Unit,
     onEditSession: (WorkSession) -> Unit,
@@ -340,6 +344,7 @@ internal fun HistoryContent(
                         WorkSessionCard(
                             session = session,
                             locations = locations,
+                            roadDistances = roadDistances,
                             roundingMode = schedule.roundingAt(session.date),
                             onEdit = onEditSession,
                             onDelete = onDeleteSession

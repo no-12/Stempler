@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextReplacement
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.FederalState
+import com.example.data.model.RoadDistance
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
@@ -50,6 +51,8 @@ class ProfileScreenTest {
     private var learningTagFor by mutableStateOf<TagTarget?>(null)
     private var learnedTagUid by mutableStateOf<String?>(null)
     private var savedLocation: WorkLocation? = null
+    private var roadDistances = emptyList<RoadDistance>()
+    private var savedRoadKm: Map<Long, Double?>? = null
     private var deletedLocation: WorkLocation? = null
 
     private fun showProfile() = compose.setContent {
@@ -62,11 +65,15 @@ class ProfileScreenTest {
             onDeletePeriod = { deletedPeriod = it },
             onSaveVacationAdjustment = { year, days -> adjustments = mapOf(year to days) },
             locations = locations,
+            roadDistances = roadDistances,
             currentDeviceCoords = null,
             onDefaultTransportationChange = { profile = profile.copy(defaultTransportation = it) },
             onRemoveTag = { profile = profile.copy(registeredTagUid = "") },
             onLocateDevice = { null },
-            onSaveLocation = { savedLocation = it },
+            onSaveLocation = { location, roadKm ->
+                savedLocation = location
+                savedRoadKm = roadKm
+            },
             onDeleteLocation = { deletedLocation = it },
             onRestoreLocation = { locations = listOf(it.copy(isArchived = false)) },
             learningTagFor = learningTagFor,
@@ -185,7 +192,7 @@ class ProfileScreenTest {
         val office = WorkLocation(5, "Office", 50.1, 8.0, tagUid = "AA:BB")
         locations = listOf(WorkLocation(4, "Home", 50.0, 8.0, isHome = true, tagUid = "CC"), office)
         showProfile()
-        compose.onNodeWithText("11,1 km von Home").assertExists()
+        compose.onNodeWithText("11,1 km Luftlinie von Home").assertExists()
         scrollTo("location_5").performClick()
         compose.onNodeWithTag("location_name").performTextReplacement("home")
         compose.onNodeWithTag("save_location").assertIsNotEnabled()
@@ -261,5 +268,34 @@ class ProfileScreenTest {
         assertEquals(office.copy(name = "Altbau", isArchived = true), savedLocation)
         scrollTo("restore_location_2").performClick()
         compose.onNodeWithTag("location_2").assertExists()
+    }
+
+    @Test
+    fun `road distances are entered per home`() {
+        locations = listOf(
+            WorkLocation(1, "Alt", 50.0, 8.0, isHome = true, isArchived = true),
+            WorkLocation(2, "Home", 50.05, 8.0, isHome = true),
+            WorkLocation(3, "Office", 50.1, 8.0)
+        )
+        roadDistances = listOf(RoadDistance(homeId = 1, locationId = 3, km = 14.5))
+        showProfile()
+        scrollTo("location_3")
+        compose.onNodeWithText("5,6 km Luftlinie von Home").assertExists()
+        compose.onNodeWithTag("location_3").performClick()
+        compose.onNodeWithText("14,5").assertExists()
+        compose.onNodeWithTag("road_km_2").performScrollTo().performTextReplacement("x")
+        compose.onNodeWithTag("save_location").assertIsNotEnabled()
+        compose.onNodeWithTag("road_km_2").performTextReplacement("5")
+        compose.onNodeWithText("Kürzer als die 5,6 km Luftlinie, bitte prüfen").assertExists()
+        compose.onNodeWithTag("road_km_2").performTextReplacement("7,25")
+        compose.onNodeWithTag("road_km_1").performScrollTo().performTextReplacement("")
+        compose.onNodeWithTag("save_location").performClick()
+        assertEquals(mapOf(1L to null, 2L to 7.25), savedRoadKm)
+
+        // The home itself has none
+        scrollTo("location_2").performClick()
+        compose.onNodeWithTag("road_km_2").assertDoesNotExist()
+        compose.onNodeWithTag("save_location").performClick()
+        assertEquals(emptyMap<Long, Double?>(), savedRoadKm)
     }
 }

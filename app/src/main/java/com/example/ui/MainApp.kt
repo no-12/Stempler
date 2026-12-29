@@ -42,6 +42,7 @@ fun MainApp(
     val allSessions by viewModel.allSessions.collectAsStateWithLifecycle()
     val allAbsences by viewModel.allAbsences.collectAsStateWithLifecycle()
     val allLocations by viewModel.allLocations.collectAsStateWithLifecycle()
+    val roadDistances by viewModel.roadDistances.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val schedule by viewModel.schedule.collectAsStateWithLifecycle()
     val vacationAdjustments by viewModel.vacationAdjustments.collectAsStateWithLifecycle()
@@ -160,6 +161,7 @@ fun MainApp(
                         profile = profile,
                         period = schedule.settingsAt(todayDateStr),
                         locations = allLocations,
+                        roadDistances = roadDistances,
                         today = todayDateStr,
                         todaySessions = todaySessions,
                         suggestedLocationId = suggestedLocationId,
@@ -180,6 +182,7 @@ fun MainApp(
                         absences = allAbsences,
                         today = todayDateStr,
                         locations = allLocations,
+                        roadDistances = roadDistances,
                         profile = profile,
                         schedule = schedule,
                         onUpdateSession = { updated -> viewModel.updateSession(updated) },
@@ -212,11 +215,12 @@ fun MainApp(
                         onDeletePeriod = { viewModel.deletePeriod(it) },
                         onSaveVacationAdjustment = { year, days -> viewModel.saveVacationAdjustment(year, days) },
                         locations = allLocations,
+                        roadDistances = roadDistances,
                         currentDeviceCoords = deviceCoordinates,
                         onDefaultTransportationChange = { viewModel.setDefaultTransportation(it) },
                         onRemoveTag = { viewModel.removeTag() },
                         onLocateDevice = { viewModel.locateDevice() },
-                        onSaveLocation = { viewModel.saveLocation(it) },
+                        onSaveLocation = { location, roadKm -> viewModel.saveLocation(location, roadKm) },
                         onDeleteLocation = { loc -> viewModel.deleteLocation(loc) },
                         onRestoreLocation = { loc -> viewModel.restoreLocation(loc) },
                         learningTagFor = learningTagFor,

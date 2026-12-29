@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
+import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
@@ -65,6 +66,7 @@ fun TimeTrackingScreen(
     profile: UserProfile,
     period: WorkPeriod, // settings of today
     locations: List<WorkLocation>,
+    roadDistances: List<RoadDistance>,
     today: String,
     todaySessions: List<WorkSession>,
     suggestedLocationId: Long?,
@@ -425,6 +427,7 @@ fun TimeTrackingScreen(
                 WorkSessionCard(
                     session = session,
                     locations = locations,
+                    roadDistances = roadDistances,
                     roundingMode = period.roundingMode,
                     onEdit = { sessionToEdit = it },
                     onDelete = { sessionToDelete = it }
