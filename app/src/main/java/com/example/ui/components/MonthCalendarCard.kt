@@ -8,10 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BeachAccess
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -33,7 +31,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
@@ -75,9 +75,21 @@ private fun CalendarDay.details(): List<String> = buildList {
     if (isEmpty()) add("Keine Einträge")
 }
 
+/** Height that shrinks from [expanded] to [compact]; [collapse] is only read during layout. */
+internal fun Modifier.collapsingHeight(expanded: Dp, compact: Dp, collapse: () -> Float): Modifier =
+    layout { measurable, constraints ->
+        val height = lerp(expanded, compact, collapse()).roundToPx()
+        val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+        layout(placeable.width, height) { placeable.place(0, 0) }
+    }
+
+internal val DAY_HEIGHT = 40.dp
+internal val COMPACT_DAY_HEIGHT = 28.dp
+
 /**
- * Month overview of work days, absences and public holidays.
- * New entries are added for the selected day.
+ * Overview of the month of [selectedDate] with work days, absences and public holidays.
+ *
+ * @param collapse 0 = normal, 1 = compact
  */
 @Composable
 fun MonthCalendarCard(
@@ -85,28 +97,15 @@ fun MonthCalendarCard(
     absences: List<Absence>,
     profile: UserProfile,
     today: String,
-    onAddSession: (date: String) -> Unit,
-    onAddAbsence: (date: String) -> Unit,
-    modifier: Modifier = Modifier
+    selectedDate: String,
+    onSelect: (date: String) -> Unit,
+    onMonthChange: (year: Int, month: Int) -> Unit,
+    modifier: Modifier = Modifier,
+    collapse: () -> Float = { 0f }
 ) {
-    var year by rememberSaveable { mutableIntStateOf(today.substring(0, 4).toInt()) }
-    var month by rememberSaveable { mutableIntStateOf(today.substring(5, 7).toInt()) }
+    val year = selectedDate.substring(0, 4).toInt()
+    val month = selectedDate.substring(5, 7).toInt()
     var showLegend by rememberSaveable { mutableStateOf(false) }
-    var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
-
-    fun moveBy(months: Int) {
-        val index = year * 12 + (month - 1) + months
-        year = index / 12
-        month = index % 12 + 1
-        selectedDate = null
-    }
-
-    fun showToday() {
-        year = today.substring(0, 4).toInt()
-        month = today.substring(5, 7).toInt()
-        selectedDate = today
-    }
-
     val days = remember(sessions, absences, profile, year, month) {
         WorkBalance.calendarMonth(sessions, absences, profile, year, month)
     }
@@ -117,26 +116,15 @@ fun MonthCalendarCard(
                 year = year,
                 month = month,
                 showLegend = showLegend,
-                onMove = ::moveBy,
-                onToday = ::showToday,
+                onMove = { months ->
+                    val index = year * 12 + (month - 1) + months
+                    onMonthChange(index / 12, index % 12 + 1)
+                },
+                onToday = { onSelect(today) },
                 onToggleLegend = { showLegend = !showLegend }
             )
             if (showLegend) Legend()
-            MonthGrid(
-                days = days,
-                today = today,
-                selectedDate = selectedDate,
-                onSelect = { selectedDate = if (selectedDate == it) null else it }
-            )
-            days.firstOrNull { it.date == selectedDate }?.let { day ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    DayDetails(day, modifier = Modifier.weight(1f))
-                    AddEntryButton(
-                        onAddSession = { onAddSession(day.date) },
-                        onAddAbsence = { onAddAbsence(day.date) }
-                    )
-                }
-            }
+            MonthGrid(days, today, selectedDate, onSelect, collapse)
         }
     }
 }
@@ -185,9 +173,11 @@ private fun CalendarHeader(
 private fun MonthGrid(
     days: List<CalendarDay>,
     today: String,
-    selectedDate: String?,
-    onSelect: (String) -> Unit
+    selectedDate: String,
+    onSelect: (String) -> Unit,
+    collapse: () -> Float
 ) {
+    val isCompact by remember(collapse) { derivedStateOf { collapse() > 0.3f } }
     Row(Modifier.fillMaxWidth()) {
         listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEach {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -212,8 +202,11 @@ private fun MonthGrid(
                             day = day,
                             isToday = day.date == today,
                             isSelected = day.date == selectedDate,
+                            isCompact = isCompact,
                             onClick = { onSelect(day.date) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .collapsingHeight(DAY_HEIGHT, COMPACT_DAY_HEIGHT, collapse)
                         )
                     }
                 }
@@ -227,6 +220,7 @@ private fun DayCell(
     day: CalendarDay,
     isToday: Boolean,
     isSelected: Boolean,
+    isCompact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier
 ) {
@@ -237,7 +231,6 @@ private fun DayCell(
 
     Box(
         modifier = modifier
-            .height(40.dp)
             .clickable(onClick = onClick)
             .testTag("calendar_day_${day.date}")
             .clearAndSetSemantics {
@@ -258,66 +251,38 @@ private fun DayCell(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        val number = @Composable {
             Text(
                 day.date.takeLast(2).trimStart('0'),
                 fontSize = 14.sp,
                 lineHeight = 16.sp,
                 fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
             )
+        }
+        val letters = @Composable {
             if (marks.isNotEmpty()) {
                 Text(
                     marks.joinToString("+") { it.letter },
                     fontSize = 10.sp,
                     lineHeight = 12.sp,
+                    letterSpacing = 0.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun DayDetails(day: CalendarDay, modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = 4.dp).testTag("calendar_details")) {
-        Text(
-            // The year is already shown in the header
-            "${TimeUtils.getDayOfWeekDisplay(day.date)}, " +
-                TimeUtils.formatDateDisplay(day.date).removeSuffix(" ${day.date.take(4)}"),
-            style = MaterialTheme.typography.labelLarge
-        )
-        day.details().forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-    }
-}
-
-@Composable
-private fun AddEntryButton(onAddSession: () -> Unit, onAddAbsence: () -> Unit) {
-    var showMenu by remember { mutableStateOf(false) }
-    Box {
-        Button(onClick = { showMenu = true }, modifier = Modifier.testTag("calendar_add")) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Eintragen")
-        }
-        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-            DropdownMenuItem(
-                text = { Text("Arbeitszeit") },
-                leadingIcon = { Icon(Icons.Default.Timer, contentDescription = null) },
-                onClick = {
-                    showMenu = false
-                    onAddSession()
-                },
-                modifier = Modifier.testTag("add_session_item")
-            )
-            DropdownMenuItem(
-                text = { Text("Urlaub, Krankheit, Sonderurlaub") },
-                leadingIcon = { Icon(Icons.Default.BeachAccess, contentDescription = null) },
-                onClick = {
-                    showMenu = false
-                    onAddAbsence()
-                },
-                modifier = Modifier.testTag("add_absence_item")
-            )
+        if (isCompact) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                number()
+                letters()
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                number()
+                letters()
+            }
         }
     }
 }
