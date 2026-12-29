@@ -1,31 +1,38 @@
 package com.example.data.repository
 
-import com.example.data.local.AbsenceDao
-import com.example.data.local.UserProfileDao
-import com.example.data.local.WorkLocationDao
-import com.example.data.local.WorkSessionDao
+import androidx.room.withTransaction
+import com.example.data.local.WorkDatabase
 import com.example.data.model.Absence
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
+import com.example.util.TimeUtils
 import kotlinx.coroutines.flow.Flow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class WorkRepository(
-    private val sessionDao: WorkSessionDao,
-    private val absenceDao: AbsenceDao,
-    private val profileDao: UserProfileDao,
-    private val locationDao: WorkLocationDao
-) {
+/** Outcome of an RFID / NFC tag scan. */
+sealed interface TagScanResult {
+    data class Started(val session: WorkSession) : TagScanResult
+    data object Resumed : TagScanResult
+    data object Stopped : TagScanResult
+    data object UnknownTag : TagScanResult
+}
+
+class WorkRepository(private val db: WorkDatabase) {
+    private val sessionDao = db.workSessionDao()
+    private val absenceDao = db.absenceDao()
+    private val profileDao = db.userProfileDao()
+    private val locationDao = db.workLocationDao()
+
     val allSessions: Flow<List<WorkSession>> = sessionDao.getAllSessions()
     val activeSession: Flow<WorkSession?> = sessionDao.observeActiveSession()
     val profile: Flow<UserProfile?> = profileDao.observeProfile()
     val allAbsences: Flow<List<Absence>> = absenceDao.getAllAbsences()
     val allLocations: Flow<List<WorkLocation>> = locationDao.getAllLocations()
 
-    suspend fun ensureDefaultLocationsAndProfile(): UserProfile {
+    suspend fun ensureDefaultLocationsAndProfile(): UserProfile = db.withTransaction {
         // Ensure default profile
         val prof = profileDao.getProfile() ?: run {
             val defaultProfile = UserProfile()
@@ -40,7 +47,7 @@ class WorkRepository(
             locationDao.insertLocation(WorkLocation(name = "Office"))
         }
 
-        return prof
+        prof
     }
 
     fun getSessionsForMonth(monthPrefix: String): Flow<List<WorkSession>> =
@@ -55,8 +62,6 @@ class WorkRepository(
     suspend fun saveProfile(profile: UserProfile) {
         profileDao.insertOrUpdateProfile(profile)
     }
-
-    suspend fun getActiveSessionDirect(): WorkSession? = sessionDao.getActiveSession()
 
     suspend fun getAllLocationsDirect(): List<WorkLocation> {
         val list = locationDao.getAllLocationsList()
@@ -81,7 +86,14 @@ class WorkRepository(
         locationDao.deleteLocation(location)
     }
 
-    suspend fun startWork(workplace: String, tagUid: String? = null, transportation: String? = null): WorkSession {
+    /** Starts a session, or returns null if one is already running. */
+    suspend fun startWork(
+        workplace: String,
+        tagUid: String? = null,
+        transportation: String? = null
+    ): WorkSession? = db.withTransaction {
+        if (sessionDao.getActiveSession() != null) return@withTransaction null
+
         val now = System.currentTimeMillis()
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val dateStr = dateFormat.format(Date(now))
@@ -98,8 +110,44 @@ class WorkRepository(
             triggeredByTagUid = tagUid
         )
         val id = sessionDao.insertSession(session)
-        return session.copy(id = id)
+        session.copy(id = id)
     }
+
+    /**
+     * Clocks in, ends the pause or clocks out, depending on the state stored in the database.
+     * Must not rely on cached UI state: a scan can cold-start the app before any state is loaded.
+     */
+    suspend fun handleTagScan(
+        tagUid: String,
+        suggestWorkplace: (List<WorkLocation>) -> String
+    ): TagScanResult = db.withTransaction {
+        val profile = getProfileDirect()
+        val registeredUid = normalizeTagUid(profile.registeredTagUid)
+        if (registeredUid.isNotEmpty() && registeredUid != normalizeTagUid(tagUid)) {
+            return@withTransaction TagScanResult.UnknownTag
+        }
+
+        val active = sessionDao.getActiveSession()
+        when {
+            active == null -> {
+                val place = suggestWorkplace(getAllLocationsDirect())
+                val transport = if (TimeUtils.isHomeWorkplace(place)) null else profile.defaultTransportation
+                TagScanResult.Started(checkNotNull(startWork(place, tagUid, transport)))
+            }
+            active.currentPauseStartMillis != null -> {
+                resumeWork(active)
+                TagScanResult.Resumed
+            }
+            else -> {
+                stopWork(active)
+                TagScanResult.Stopped
+            }
+        }
+    }
+
+    /** Makes "04:5b:3a", "04-5B-3A" and "045B3A" comparable. */
+    private fun normalizeTagUid(uid: String): String =
+        uid.filter { it.isLetterOrDigit() }.uppercase(Locale.ROOT)
 
     suspend fun pauseWork(session: WorkSession) {
         if (session.currentPauseStartMillis != null) return

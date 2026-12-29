@@ -15,10 +15,10 @@ interface WorkSessionDao {
     @Query("SELECT * FROM work_sessions WHERE date = :date ORDER BY startTimeMillis ASC")
     fun getSessionsForDate(date: String): Flow<List<WorkSession>>
 
-    @Query("SELECT * FROM work_sessions WHERE endTimeMillis IS NULL LIMIT 1")
+    @Query("SELECT * FROM work_sessions WHERE endTimeMillis IS NULL ORDER BY startTimeMillis DESC LIMIT 1")
     suspend fun getActiveSession(): WorkSession?
 
-    @Query("SELECT * FROM work_sessions WHERE endTimeMillis IS NULL LIMIT 1")
+    @Query("SELECT * FROM work_sessions WHERE endTimeMillis IS NULL ORDER BY startTimeMillis DESC LIMIT 1")
     fun observeActiveSession(): Flow<WorkSession?>
 
     @Query("SELECT * FROM work_sessions WHERE date LIKE :monthPrefix || '%' ORDER BY date ASC, startTimeMillis ASC")

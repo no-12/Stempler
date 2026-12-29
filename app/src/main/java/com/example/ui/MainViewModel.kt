@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.app.Application
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.lifecycle.AndroidViewModel
@@ -12,6 +13,7 @@ import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
+import com.example.data.repository.TagScanResult
 import com.example.data.repository.WorkRepository
 import com.example.location.LocationHelper
 import com.example.util.TimeUtils
@@ -61,12 +63,7 @@ data class YearOverviewData(
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = WorkDatabase.getDatabase(application)
-    private val repository = WorkRepository(
-        db.workSessionDao(),
-        db.absenceDao(),
-        db.userProfileDao(),
-        db.workLocationDao()
-    )
+    private val repository = WorkRepository(db)
     val locationHelper = LocationHelper(application)
 
     val activeSession: StateFlow<WorkSession?> = repository.activeSession
@@ -98,6 +95,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Event notifications for RFID scans / UI toasts
     private val _notificationMessage = MutableSharedFlow<String>()
     val notificationMessage: SharedFlow<String> = _notificationMessage.asSharedFlow()
+
+    private var lastScannedUid: String? = null
+    private var lastScanMillis = 0L
 
     // Overview filter: Year & Month
     private val currentCalendar = Calendar.getInstance()
@@ -147,8 +147,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startWork(workplace: String, tagUid: String? = null, transportation: String? = null) {
         viewModelScope.launch {
-            if (activeSession.value == null) {
-                repository.startWork(workplace, tagUid, transportation)
+            if (repository.startWork(workplace, tagUid, transportation) != null) {
                 vibrateFeedback()
                 val transportInfo = if (!transportation.isNullOrBlank()) " (${TimeUtils.getTransportEmoji(transportation)} $transportation)" else ""
                 _notificationMessage.emit("Arbeitszeit gestartet an: $workplace$transportInfo")
@@ -188,23 +187,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Automatically suggests workplace from coordinates and configured locations.
      */
     fun handleRfidScan(tagUid: String) {
+        // Holding a tag to the phone can report it several times in a row
+        val now = SystemClock.elapsedRealtime()
+        if (tagUid == lastScannedUid && now - lastScanMillis < SCAN_DEBOUNCE_MILLIS) return
+        lastScannedUid = tagUid
+        lastScanMillis = now
+
         viewModelScope.launch {
-            vibrateFeedback()
-            val current = activeSession.value
-            if (current == null) {
-                val locations = repository.getAllLocationsDirect()
-                val place = locationHelper.suggestWorkplace(locations)
-                val transport = if (!TimeUtils.isHomeWorkplace(place)) profile.value.defaultTransportation else null
-                repository.startWork(place, tagUid, transport)
-                val transportInfo = if (transport != null) " (${TimeUtils.getTransportEmoji(transport)} $transport)" else ""
-                _notificationMessage.emit("RFID-Tag erkannt: $tagUid\nEingestempelt ($place$transportInfo)")
-            } else if (current.currentPauseStartMillis != null) {
-                repository.resumeWork(current)
-                _notificationMessage.emit("RFID-Tag erkannt: $tagUid\nPause beendet")
-            } else {
-                repository.stopWork(current)
-                _notificationMessage.emit("RFID-Tag erkannt: $tagUid\nAusgestempelt und Feierabend!")
+            val result = repository.handleTagScan(tagUid, locationHelper::suggestWorkplace)
+            if (result != TagScanResult.UnknownTag) vibrateFeedback()
+            val message = when (result) {
+                is TagScanResult.Started -> {
+                    val transport = result.session.transportation
+                    val transportInfo = if (transport != null) " (${TimeUtils.getTransportEmoji(transport)} $transport)" else ""
+                    "RFID-Tag erkannt: $tagUid\nEingestempelt (${result.session.workplace}$transportInfo)"
+                }
+                TagScanResult.Resumed -> "RFID-Tag erkannt: $tagUid\nPause beendet"
+                TagScanResult.Stopped -> "RFID-Tag erkannt: $tagUid\nAusgestempelt und Feierabend!"
+                TagScanResult.UnknownTag -> "Unbekannter RFID-Tag: $tagUid\nNicht gestempelt"
             }
+            _notificationMessage.emit(message)
         }
     }
 
@@ -525,5 +527,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: Exception) {
             // Non-fatal
         }
+    }
+
+    private companion object {
+        const val SCAN_DEBOUNCE_MILLIS = 3000L
     }
 }

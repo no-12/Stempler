@@ -1,0 +1,58 @@
+package com.example
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.local.WorkDatabase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class WorkDatabaseMigrationTest {
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    @Test
+    fun `version 1 data survives the update`() = runBlocking {
+        val file = context.getDatabasePath("migration_test").apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            old.execSQL("CREATE TABLE work_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, date TEXT NOT NULL, startTimeMillis INTEGER NOT NULL, endTimeMillis INTEGER, pauseDurationMinutes INTEGER NOT NULL, currentPauseStartMillis INTEGER, workplace TEXT NOT NULL, notes TEXT NOT NULL, triggeredByTagUid TEXT)")
+            old.execSQL("CREATE TABLE absences (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, startDate TEXT NOT NULL, endDate TEXT NOT NULL, type TEXT NOT NULL, isHalfDay INTEGER NOT NULL, notes TEXT NOT NULL)")
+            old.execSQL("CREATE TABLE user_profile (id INTEGER NOT NULL, dailyTargetHours REAL NOT NULL, workDaysPerWeek INTEGER NOT NULL, regularWorkDaysCsv TEXT NOT NULL, primaryWorkplace TEXT NOT NULL, roundingMode TEXT NOT NULL, registeredTagUid TEXT NOT NULL, yearlyVacationAllowance INTEGER NOT NULL, officeLatitude REAL, officeLongitude REAL, homeLatitude REAL, homeLongitude REAL, PRIMARY KEY(id))")
+            old.execSQL("INSERT INTO work_sessions VALUES (7, '2026-10-14', 1000, 2000, 30, NULL, 'Büro', 'Notiz', 'AA:BB')")
+            old.execSQL("INSERT INTO absences VALUES (3, '2026-10-01', '2026-10-02', 'KRANKHEIT', 0, 'Attest')")
+            old.execSQL("INSERT INTO user_profile VALUES (1, 7.5, 5, '1,2,3', 'Büro', 'FIVE_MIN', 'AA:BB', 28, 50.1, 8.6, 50.2, 8.7)")
+            old.version = 1
+        }
+
+        val db = WorkDatabase.buildDatabase(context, "migration_test")
+        try {
+            val session = db.workSessionDao().getAllSessions().first().single()
+            assertEquals(7L, session.id)
+            assertEquals("Büro", session.workplace)
+            assertEquals("Notiz", session.notes)
+            assertEquals(30, session.pauseDurationMinutes)
+            assertNull(session.transportation)
+
+            assertEquals("Attest", db.absenceDao().getAllAbsences().first().single().notes)
+
+            val profile = db.userProfileDao().getProfile()!!
+            assertEquals(7.5, profile.dailyTargetHours, 0.0)
+            assertEquals("AA:BB", profile.registeredTagUid)
+            assertEquals(28, profile.yearlyVacationAllowance)
+
+            val locations = db.workLocationDao().getAllLocationsList()
+            assertEquals(listOf("Home", "Office"), locations.map { it.name })
+            assertEquals(50.2, locations.first().latitude!!, 0.0)
+        } finally {
+            db.close()
+        }
+    }
+}
