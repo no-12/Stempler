@@ -3,7 +3,6 @@ package com.example
 import android.app.PendingIntent
 import android.content.Intent
 import android.nfc.NfcAdapter
-import android.nfc.Tag
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import com.example.ui.MainApp
 import com.example.ui.MainViewModel
 import com.example.ui.theme.MyApplicationTheme
+import com.example.util.scannedTagUid
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -93,24 +93,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleNfcIntent(intent: Intent?) {
-        if (intent == null) return
-        val action = intent.action
-        if (NfcAdapter.ACTION_NDEF_DISCOVERED == action ||
-            NfcAdapter.ACTION_TAG_DISCOVERED == action ||
-            NfcAdapter.ACTION_TECH_DISCOVERED == action
-        ) {
-            val tag: Tag? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(NfcAdapter.EXTRA_TAG, Tag::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra(NfcAdapter.EXTRA_TAG)
-            }
-
-            val tagBytes = tag?.id ?: intent.getByteArrayExtra(NfcAdapter.EXTRA_ID)
-            if (tagBytes != null && tagBytes.isNotEmpty()) {
-                val hexUid = tagBytes.joinToString(":") { "%02X".format(it) }
-                viewModel.handleRfidScan(hexUid)
-            }
-        }
+        intent?.scannedTagUid()?.let { viewModel.handleRfidScan(it) }
     }
 }

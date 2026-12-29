@@ -28,7 +28,10 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], qualifiers = "w360dp-h640dp")
 class MainAppTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val freshDatabase = FreshDatabaseRule()
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun barHeight() = compose.onNodeWithTag("main_top_bar").getUnclippedBoundsInRoot().let { it.bottom - it.top }
