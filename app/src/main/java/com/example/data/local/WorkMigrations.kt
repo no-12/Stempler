@@ -328,3 +328,11 @@ internal val MIGRATION_11_12 = object : Migration(11, 12) {
         db.execSQL("CREATE INDEX `index_work_sessions_homeId` ON `work_sessions` (`homeId`)")
     }
 }
+
+/** Leftover vacation is carried over until the end of March, the usual rule in Germany. */
+internal val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `work_periods` ADD COLUMN `leftoverExpiry` TEXT")
+        db.execSQL("UPDATE `work_periods` SET `leftoverExpiry` = '03-31'")
+    }
+}

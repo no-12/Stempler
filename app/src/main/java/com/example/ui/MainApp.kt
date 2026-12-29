@@ -19,6 +19,7 @@ import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.StatisticsScreen
 import com.example.ui.screens.TimeTrackingScreen
+import com.example.util.VacationAccounts
 import kotlinx.coroutines.flow.collectLatest
 
 enum class AppScreen(val title: String) {
@@ -56,6 +57,11 @@ fun MainApp(
     val todayDateStr = rememberToday()
     val todaySessions = remember(allSessions, todayDateStr) {
         allSessions.filter { it.date == todayDateStr }
+    }
+
+    val vacationAccounts = remember(schedule, vacationAdjustments, allAbsences, allSessions, todayDateStr) {
+        val firstDay = (allSessions.map { it.date } + allAbsences.map { it.startDate }).minOrNull()
+        VacationAccounts(schedule, vacationAdjustments, allAbsences, firstDay?.take(4)?.toIntOrNull(), todayDateStr)
     }
 
     // Listen to snackbar notifications from ViewModel
@@ -190,7 +196,7 @@ fun MainApp(
                         locations = allLocations,
                         absences = allAbsences,
                         schedule = schedule,
-                        vacationAdjustments = vacationAdjustments,
+                        vacationAccounts = vacationAccounts,
                         selectedYear = selectedYear,
                         selectedMonth = selectedMonth,
                         onPeriodChange = { y, m -> viewModel.setSelectedPeriod(y, m) }
@@ -200,7 +206,7 @@ fun MainApp(
                     ProfileScreen(
                         profile = profile,
                         schedule = schedule,
-                        vacationAdjustments = vacationAdjustments,
+                        vacationAccounts = vacationAccounts,
                         today = todayDateStr,
                         onSavePeriod = { viewModel.savePeriod(it) },
                         onDeletePeriod = { viewModel.deletePeriod(it) },

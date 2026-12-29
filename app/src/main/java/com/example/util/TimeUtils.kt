@@ -37,6 +37,9 @@ object TimeUtils {
         }
     }
 
+    /** Day and month, e.g. "31.03." */
+    fun formatDayAndMonth(date: String): String = "${date.takeLast(2)}.${date.takeLast(5).take(2)}."
+
     fun formatShortDate(dateStr: String): String {
         return try {
             val parser = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)

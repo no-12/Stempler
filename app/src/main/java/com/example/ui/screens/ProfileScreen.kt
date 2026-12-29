@@ -25,6 +25,7 @@ import com.example.ui.components.LocationsCard
 import com.example.ui.components.VacationCard
 import com.example.ui.components.WorkPeriodsCard
 import com.example.util.TimeUtils
+import com.example.util.VacationAccounts
 import com.example.util.WorkSchedule
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -32,7 +33,7 @@ import com.example.util.WorkSchedule
 fun ProfileScreen(
     profile: UserProfile,
     schedule: WorkSchedule,
-    vacationAdjustments: Map<Int, Double>, // year to days
+    vacationAccounts: VacationAccounts,
     today: String,
     onSavePeriod: (WorkPeriod) -> Unit,
     onDeletePeriod: (WorkPeriod) -> Unit,
@@ -86,8 +87,7 @@ fun ProfileScreen(
 
         item {
             VacationCard(
-                schedule = schedule,
-                adjustments = vacationAdjustments,
+                accounts = vacationAccounts,
                 initialYear = today.take(4).toInt(),
                 onSaveAdjustment = onSaveVacationAdjustment
             )
