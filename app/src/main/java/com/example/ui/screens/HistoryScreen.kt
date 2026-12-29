@@ -127,7 +127,7 @@ fun HistoryScreen(
     schedule: WorkSchedule,
     onUpdateSession: (WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
-    onManualAdd: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, locationId: Long, transportation: String?, notes: String) -> Unit,
+    onManualAdd: (WorkSession) -> Unit,
     onAddAbsence: (Absence) -> Unit,
     onDeleteAbsence: (Absence) -> Unit
 ) {
@@ -181,8 +181,8 @@ fun HistoryScreen(
             defaultTransportation = profile.defaultTransportation,
             locations = locations,
             onDismiss = { newSessionDate = null },
-            onSave = { startDate, start, end, pause, place, transport, notes ->
-                onManualAdd(startDate, start, end, pause, place, transport, notes)
+            onSave = {
+                onManualAdd(it)
                 newSessionDate = null
             }
         )

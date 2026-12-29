@@ -162,9 +162,7 @@ fun MainApp(
                         onResumeWork = { viewModel.resumeWork() },
                         onStopWork = { viewModel.stopWork() },
                         onSimulateRfid = { uid -> viewModel.handleRfidScan(uid) },
-                        onManualAdd = { date, start, end, pause, place, transport, notes ->
-                            viewModel.addManualSession(date, start, end, pause, place, transport, notes)
-                        },
+                        onManualAdd = { viewModel.addManualSession(it) },
                         onUpdateSession = { updated -> viewModel.updateSession(updated) },
                         onDeleteSession = { id -> viewModel.deleteSession(id) },
                         onRefreshLocation = { viewModel.refreshSuggestedLocation() }
@@ -180,9 +178,7 @@ fun MainApp(
                         schedule = schedule,
                         onUpdateSession = { updated -> viewModel.updateSession(updated) },
                         onDeleteSession = { id -> viewModel.deleteSession(id) },
-                        onManualAdd = { date, start, end, pause, place, transport, notes ->
-                            viewModel.addManualSession(date, start, end, pause, place, transport, notes)
-                        },
+                        onManualAdd = { viewModel.addManualSession(it) },
                         onAddAbsence = { abs -> viewModel.addAbsence(abs) },
                         onDeleteAbsence = { abs -> viewModel.deleteAbsence(abs) }
                     )

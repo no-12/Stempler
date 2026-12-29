@@ -139,4 +139,27 @@ class DialogsTest {
         compose.onNodeWithTag("save_edit_session_button").performClick()
         assertEquals(3L, saved?.locationId)
     }
+
+    @Test
+    fun `home of an entry can be changed, also to a previous one`() {
+        val session = WorkSession(1, "1970-01-01", 0, 8 * 3_600_000L, locationId = 1, homeId = 3)
+        var saved: WorkSession? = null
+        val locations = listOf(
+            WorkLocation(1, "Office"),
+            WorkLocation(2, "Home", isHome = true, isArchived = true),
+            WorkLocation(3, "Home", isHome = true)
+        )
+        compose.setContent { EditSessionDialog(session, locations, onDismiss = {}, onSave = { saved = it }) }
+        compose.onNodeWithTag("save_edit_session_button").performClick()
+        assertEquals(session, saved)
+        compose.onNodeWithTag("edit_home_Home (archiviert)").performScrollTo().performClick()
+        compose.onNodeWithTag("save_edit_session_button").performClick()
+        assertEquals(session.copy(homeId = 2), saved)
+
+        // A day at the previous home
+        compose.onNodeWithTag("edit_chip_Home (archiviert)").performScrollTo().performClick()
+        compose.onNodeWithTag("edit_home_Home").assertDoesNotExist()
+        compose.onNodeWithTag("save_edit_session_button").performClick()
+        assertEquals(2L to null, saved?.let { it.locationId to it.homeId })
+    }
 }
