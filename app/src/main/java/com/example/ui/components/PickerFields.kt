@@ -47,6 +47,22 @@ fun DateField(
     }
 }
 
+/** Optional end date: null means the same day as [startDate], also when the start date is picked. */
+@Composable
+fun EndDateField(
+    label: String,
+    startDate: String,
+    endDate: String?,
+    onEndDateChange: (String?) -> Unit,
+    modifier: Modifier = Modifier
+) = DateField(
+    label = label,
+    date = endDate ?: startDate,
+    onDateChange = { date -> onEndDateChange(date.takeIf { it != startDate }) },
+    modifier = modifier,
+    displayText = if (endDate == null) "Wie Startdatum" else TimeUtils.formatShortDate(endDate)
+)
+
 /** Time input via picker. [time] is "HH:mm" or null if not set yet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

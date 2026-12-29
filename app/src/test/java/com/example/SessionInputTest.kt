@@ -11,7 +11,7 @@ import org.junit.Test
 
 class SessionInputTest {
 
-    private val day = SessionInput("2026-06-01", "08:00", "2026-06-01", "16:30", "30")
+    private val day = SessionInput("2026-06-01", "08:00", null, "16:30", "30")
 
     private fun netMinutes(session: WorkSession) = TimeUtils.calculateNetMinutes(session)
 
@@ -20,6 +20,10 @@ class SessionInputTest {
         assertNull(day.validate())
         assertEquals("2026-06-01", day.toSession().date)
         assertEquals(480, netMinutes(day.toSession()))
+        // An empty end date means the start date and stays empty when editing
+        assertEquals(day.toSession(), day.copy(endDate = "2026-06-01").toSession())
+        assertEquals(day, SessionInput.from(day.toSession()))
+        assertNull(SessionInput.from(day.toSession().copy(endTimeMillis = null)).endDate)
     }
 
     @Test
@@ -49,7 +53,7 @@ class SessionInputTest {
     fun `setting an end during a pause also ends the pause`() {
         val start = day.toSession()
         val paused = start.copy(endTimeMillis = null, currentPauseStartMillis = start.startTimeMillis + 4 * 3_600_000L)
-        val ended = SessionInput.from(paused).copy(endDate = "2026-06-01", endTime = "13:00").applyTo(paused)
+        val ended = SessionInput.from(paused).copy(endTime = "13:00").applyTo(paused)
         assertNull(ended.currentPauseStartMillis)
         assertEquals(90, ended.pauseDurationMinutes)
         assertEquals(210, netMinutes(ended))

@@ -65,7 +65,7 @@ fun ManualSessionDialog(
         saveTag = "save_manual_session_button",
         saveLabel = "Eintragen",
         initialInput = remember {
-            SessionInput(initialDate, "08:00", initialDate, "16:30", "30")
+            SessionInput(initialDate, "08:00", null, "16:30", "30")
         },
         initialWorkplace = initialWorkplace,
         initialTransportation = defaultTransportation,
@@ -128,9 +128,8 @@ private fun SessionFormDialog(
                         label = "Datum",
                         date = input.date,
                         onDateChange = { date ->
-                            // Keep the end on the same day unless the user chose another one
-                            val endDate = if (input.endDate == input.date) date else input.endDate
-                            input = input.copy(date = date, endDate = endDate)
+                            // ISO dates can be compared as text
+                            input = input.copy(date = date, endDate = input.endDate?.takeIf { it > date })
                         },
                         modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_date_input")
                     )
@@ -156,10 +155,11 @@ private fun SessionFormDialog(
                     modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_end_time_input")
                 )
                 if (input.endTime != null) {
-                    DateField(
-                        label = "Enddatum",
-                        date = input.endDate,
-                        onDateChange = { input = input.copy(endDate = it) },
+                    EndDateField(
+                        label = "Enddatum (optional)",
+                        startDate = input.date,
+                        endDate = input.endDate,
+                        onEndDateChange = { input = input.copy(endDate = it) },
                         modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_end_date_input")
                     )
                 }

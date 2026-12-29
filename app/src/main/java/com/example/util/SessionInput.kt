@@ -6,12 +6,13 @@ import java.util.Locale
 
 /**
  * What the user entered for a session. Dates ("yyyy-MM-dd") and times ("HH:mm") come from pickers
- * and are well-formed; [endTime] is null while the session is still running.
+ * and are well-formed; [endTime] is null while the session is still running, [endDate] is null if
+ * the session ends on the day it started.
  */
 data class SessionInput(
     val date: String,
     val startTime: String,
-    val endDate: String,
+    val endDate: String?,
     val endTime: String?,
     val pauseMinutes: String
 ) {
@@ -59,7 +60,7 @@ data class SessionInput(
 
     private fun startMillis(): Long = toMillis(date, startTime)
 
-    private fun endMillis(): Long? = endTime?.let { toMillis(endDate, it) }
+    private fun endMillis(): Long? = endTime?.let { toMillis(endDate ?: date, it) }
 
     companion object {
         fun from(session: WorkSession): SessionInput {
@@ -68,7 +69,7 @@ data class SessionInput(
             return SessionInput(
                 date = start.first,
                 startTime = start.second,
-                endDate = end?.first ?: WorkBalance.today(),
+                endDate = end?.first?.takeIf { it != start.first },
                 endTime = end?.second,
                 pauseMinutes = session.pauseDurationMinutes.toString()
             )
