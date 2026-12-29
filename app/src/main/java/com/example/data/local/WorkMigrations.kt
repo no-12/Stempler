@@ -1,0 +1,124 @@
+package com.example.data.local
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+/**
+ * Migrations to schema version 4.
+ *
+ * The exact schemas of versions 2 and 3 were never recorded, so the migration inspects which
+ * columns actually exist and carries over everything that version 4 still knows.
+ *
+ * For every future version, add a dedicated [Migration] based on the exported files in app/schemas.
+ */
+val MIGRATIONS_TO_V4: Array<Migration> = arrayOf(1, 2, 3).map { from ->
+    object : Migration(from, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) = migrateToV4(db)
+    }
+}.toTypedArray()
+
+/** @property fallback SQL literal used where the old table has no value, null for nullable columns. */
+private class Column(val name: String, val type: String, val fallback: String?)
+
+private const val ID_AUTOINCREMENT = "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL"
+
+private fun migrateToV4(db: SupportSQLiteDatabase) {
+    val hadLocations = columnsOf(db, "work_locations").isNotEmpty()
+
+    rebuildTable(
+        db, "work_sessions", ID_AUTOINCREMENT,
+        listOf(
+            Column("date", "TEXT", "''"),
+            Column("startTimeMillis", "INTEGER", "0"),
+            Column("endTimeMillis", "INTEGER", null),
+            Column("pauseDurationMinutes", "INTEGER", "0"),
+            Column("currentPauseStartMillis", "INTEGER", null),
+            Column("workplace", "TEXT", "'Office'"),
+            Column("transportation", "TEXT", null),
+            Column("notes", "TEXT", "''"),
+            Column("triggeredByTagUid", "TEXT", null)
+        )
+    )
+    rebuildTable(
+        db, "absences", ID_AUTOINCREMENT,
+        listOf(
+            Column("startDate", "TEXT", "''"),
+            Column("endDate", "TEXT", "''"),
+            Column("type", "TEXT", "'URLAUB'"),
+            Column("isHalfDay", "INTEGER", "0"),
+            Column("notes", "TEXT", "''")
+        )
+    )
+    rebuildTable(
+        db, "work_locations", ID_AUTOINCREMENT,
+        listOf(
+            Column("name", "TEXT", "''"),
+            Column("latitude", "REAL", null),
+            Column("longitude", "REAL", null)
+        )
+    )
+
+    // Version 1 kept the two fixed locations as columns of the profile.
+    val profileColumns = columnsOf(db, "user_profile")
+    if (!hadLocations) {
+        listOf("Home" to "home", "Office" to "office").forEach { (name, prefix) ->
+            if ("${prefix}Latitude" in profileColumns && "${prefix}Longitude" in profileColumns) {
+                db.execSQL(
+                    "INSERT INTO `work_locations` (`name`, `latitude`, `longitude`) " +
+                        "SELECT '$name', `${prefix}Latitude`, `${prefix}Longitude` FROM `user_profile` WHERE `id` = 1"
+                )
+            }
+        }
+    }
+
+    rebuildTable(
+        db, "user_profile", "`id` INTEGER NOT NULL",
+        listOf(
+            Column("dailyTargetHours", "REAL", "8.0"),
+            Column("workDaysPerWeek", "INTEGER", "5"),
+            Column("regularWorkDaysCsv", "TEXT", "'1,2,3,4,5'"),
+            Column("defaultTransportation", "TEXT", "'Auto'"),
+            Column("roundingMode", "TEXT", "'FIFTEEN_MIN'"),
+            Column("registeredTagUid", "TEXT", "''"),
+            Column("yearlyVacationAllowance", "INTEGER", "30")
+        ),
+        tableConstraint = ", PRIMARY KEY(`id`)"
+    )
+}
+
+private fun rebuildTable(
+    db: SupportSQLiteDatabase,
+    table: String,
+    idDefinition: String,
+    columns: List<Column>,
+    tableConstraint: String = ""
+) {
+    val existing = columnsOf(db, table)
+    val old = "${table}_old"
+    if (existing.isNotEmpty()) db.execSQL("ALTER TABLE `$table` RENAME TO `$old`")
+
+    val definitions = columns.joinToString(", ") {
+        "`${it.name}` ${it.type}" + if (it.fallback != null) " NOT NULL" else ""
+    }
+    db.execSQL("CREATE TABLE `$table` ($idDefinition, $definitions$tableConstraint)")
+
+    if (existing.isNotEmpty()) {
+        val targets = columns.joinToString(", ") { "`${it.name}`" }
+        val sources = columns.joinToString(", ") {
+            when {
+                it.name !in existing -> it.fallback ?: "NULL"
+                it.fallback != null -> "COALESCE(`${it.name}`, ${it.fallback})"
+                else -> "`${it.name}`"
+            }
+        }
+        db.execSQL("INSERT INTO `$table` (`id`, $targets) SELECT `id`, $sources FROM `$old`")
+        db.execSQL("DROP TABLE `$old`")
+    }
+}
+
+/** Column names of [table], empty if the table does not exist. */
+private fun columnsOf(db: SupportSQLiteDatabase, table: String): Set<String> =
+    db.query("PRAGMA table_info(`$table`)").use { cursor ->
+        val nameIndex = cursor.getColumnIndexOrThrow("name")
+        buildSet { while (cursor.moveToNext()) add(cursor.getString(nameIndex)) }
+    }

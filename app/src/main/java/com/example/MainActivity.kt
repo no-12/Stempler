@@ -38,7 +38,12 @@ class MainActivity : ComponentActivity() {
         nfcPendingIntent = PendingIntent.getActivity(this, 0, intent, flags)
 
         // Process tag if app was opened via NFC tag scan from background / launcher
-        handleNfcIntent(getIntent())
+        // Only for a genuinely new launch: after rotation, process restore or a start from
+        // "recents" Android delivers the old scan intent again, which must not stamp twice.
+        val fromHistory = getIntent().flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromHistory) {
+            handleNfcIntent(getIntent())
+        }
 
         setContent {
             MyApplicationTheme {
@@ -65,7 +70,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
         handleNfcIntent(intent)
     }
 

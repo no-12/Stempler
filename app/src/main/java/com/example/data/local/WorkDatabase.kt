@@ -32,7 +32,7 @@ class Converters {
 @Database(
     entities = [WorkSession::class, Absence::class, UserProfile::class, WorkLocation::class],
     version = 4,
-    exportSchema = false
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class WorkDatabase : RoomDatabase() {
@@ -47,16 +47,15 @@ abstract class WorkDatabase : RoomDatabase() {
 
         fun getDatabase(context: Context): WorkDatabase {
             return INSTANCE ?: synchronized(this) {
-                val instance = Room.databaseBuilder(
-                    context.applicationContext,
-                    WorkDatabase::class.java,
-                    "zeiterfassung_db"
-                )
-                .fallbackToDestructiveMigration()
-                .build()
-                INSTANCE = instance
-                instance
+                INSTANCE ?: buildDatabase(context, "zeiterfassung_db").also { INSTANCE = it }
             }
         }
+
+        // No destructive fallback: a missing migration must fail loudly instead of
+        // silently deleting all recorded working times.
+        internal fun buildDatabase(context: Context, name: String): WorkDatabase =
+            Room.databaseBuilder(context.applicationContext, WorkDatabase::class.java, name)
+                .addMigrations(*MIGRATIONS_TO_V4)
+                .build()
     }
 }
