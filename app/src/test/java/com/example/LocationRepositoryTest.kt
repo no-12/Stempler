@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.WorkDatabase
+import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.data.repository.WorkRepository
 import kotlinx.coroutines.flow.first
@@ -32,6 +33,8 @@ class LocationRepositoryTest {
     fun tearDown() = db.close()
 
     private suspend fun location(name: String) = repository.getActiveLocations().single { it.name == name }
+    private suspend fun move(id: Long, latitude: Double) =
+        repository.saveLocation(repository.getActiveLocations().single { it.id == id }.copy(latitude = latitude, longitude = 8.0))
     private suspend fun names() = repository.getActiveLocations().map { it.name }
     private suspend fun sessions() = repository.allSessions.first().sortedBy { it.id }
     private suspend fun record(locationId: Long) =
@@ -40,9 +43,9 @@ class LocationRepositoryTest {
     @Test
     fun `used locations are archived and unused ones deleted`() = runBlocking {
         val office = location("Office")
-        repository.assignTag(office.id, "AA:BB")
+        repository.saveLocation(office.copy(tagUid = "AA:BB"))
         record(office.id)
-        repository.insertLocation("Kunde", null, null, isHome = false)
+        repository.saveLocation(WorkLocation(name = "Kunde"))
         assertFalse(repository.deleteLocation(location("Kunde")))
         assertTrue(repository.deleteLocation(office))
         assertEquals(listOf("Home"), names())
@@ -51,10 +54,10 @@ class LocationRepositoryTest {
         assertEquals(office.id, sessions().single().locationId)
 
         // The name can be used for the new office, the old one then cannot return under it
-        assertTrue(repository.insertLocation("office", null, null, isHome = false))
+        assertTrue(repository.saveLocation(WorkLocation(name = "office")))
         assertFalse(repository.restoreLocation(office))
-        assertFalse(repository.renameLocation(location("Home").id, "Office"))
-        assertTrue(repository.renameLocation(location("office").id, "Neubau"))
+        assertFalse(repository.saveLocation(location("Home").copy(name = "Office")))
+        assertTrue(repository.saveLocation(location("office").copy(name = "Neubau")))
         assertTrue(repository.restoreLocation(office))
         assertEquals(setOf("Home", "Neubau", "Office"), names().toSet())
     }
@@ -65,14 +68,14 @@ class LocationRepositoryTest {
         val office = location("Office").id
         record(office)
         record(home)
-        repository.updateCoordinates(office, 50.1, 8.0)
+        move(office, 50.1)
         assertNull(sessions()[0].distanceKm)
         // The first known position also completes earlier sessions
-        repository.updateCoordinates(home, 50.0, 8.0)
+        move(home, 50.0)
         assertEquals(11.1, sessions()[0].distanceKm!!, 0.1)
         assertNull(sessions()[1].distanceKm)
 
-        repository.updateCoordinates(home, 50.05, 8.0)
+        move(home, 50.05)
         record(office)
         assertEquals(listOf(11.1, null, 5.6), sessions().map { s -> s.distanceKm?.let { Math.round(it * 10) / 10.0 } })
 

@@ -83,9 +83,6 @@ interface UserProfileDao {
 
 @Dao
 interface WorkLocationDao {
-    @Query("UPDATE work_locations SET name = :name WHERE id = :id")
-    suspend fun rename(id: Long, name: String)
-
     /** The tag is removed because it must not stamp any more and can be used for another location. */
     @Query("UPDATE work_locations SET isArchived = 1, tagUid = '' WHERE id = :id")
     suspend fun archive(id: Long)
@@ -102,15 +99,8 @@ interface WorkLocationDao {
     @Query("SELECT * FROM work_locations WHERE id = :id LIMIT 1")
     suspend fun getLocationById(id: Long): WorkLocation?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertLocation(location: WorkLocation): Long
-
-    // Single columns: a tag can be read while the position is still being determined
-    @Query("UPDATE work_locations SET latitude = :latitude, longitude = :longitude WHERE id = :id")
-    suspend fun updateCoordinates(id: Long, latitude: Double, longitude: Double)
-
-    @Query("UPDATE work_locations SET tagUid = :tagUid WHERE id = :id")
-    suspend fun updateTag(id: Long, tagUid: String)
+    @Upsert
+    suspend fun saveLocation(location: WorkLocation)
 
     @Delete
     suspend fun deleteLocation(location: WorkLocation)

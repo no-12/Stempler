@@ -8,8 +8,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,39 +39,28 @@ fun WorkPeriodsCard(
     var deleting by remember { mutableStateOf<WorkPeriod?>(null) }
     val current = schedule.periodAt(today)
 
-    Card(modifier = Modifier.fillMaxWidth().testTag("work_periods_card"), shape = RoundedCornerShape(16.dp)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Arbeitszeit",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                FilledTonalButton(
-                    // Id 0 = new; most settings usually stay the same
-                    onClick = { editing = schedule.periods.last().copy(id = 0, validFrom = today) },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier.testTag("add_period_button")
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Neu")
-                }
-            }
-            Text(
-                text = "Ändert sich etwas, lege einen neuen Zeitraum an. Frühere Tage rechnen dann weiter mit den alten Werten. Zum Korrigieren auf einen Zeitraum tippen.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+    SettingsListCard(
+        title = "Arbeitszeit",
+        hint = "Ändert sich etwas, lege einen neuen Zeitraum an. Frühere Tage rechnen dann weiter mit den alten Werten. Zum Korrigieren auf einen Zeitraum tippen.",
+        // Id 0 = new; most settings usually stay the same
+        onAdd = { editing = schedule.periods.last().copy(id = 0, validFrom = today) },
+        testTag = "work_periods_card",
+        addTestTag = "add_period_button"
+    ) {
+        schedule.periods.asReversed().forEach { period ->
+            val days = TimeUtils.formatWorkDaysSummary(TimeUtils.parseWorkDaysCsv(period.regularWorkDaysCsv))
+            SettingsRow(
+                title = period.startLabel(),
+                badge = "Aktuell".takeIf { period == current },
+                summary = "${formatHours(period.dailyTargetHours)} Std. / Tag, $days",
+                details = "${period.yearlyVacationAllowance} Urlaubstage / Jahr • ${period.roundingMode.displayName} • " +
+                    (period.federalState?.displayName ?: "bundesweite Feiertage"),
+                onEdit = { editing = period },
+                onDelete = { deleting = period }.takeIf { schedule.periods.size > 1 },
+                deleteDescription = "Zeitraum löschen",
+                testTag = "period_${period.id}",
+                deleteTestTag = "delete_period_${period.id}"
             )
-            schedule.periods.asReversed().forEach { period ->
-                PeriodRow(
-                    period = period,
-                    isCurrent = period == current,
-                    onEdit = { editing = period },
-                    onDelete = { deleting = period }.takeIf { schedule.periods.size > 1 }
-                )
-            }
         }
     }
 
@@ -92,69 +79,16 @@ fun WorkPeriodsCard(
 
     deleting?.let { period ->
         val replacement = if (period == schedule.periods.first()) "danach" else "davor"
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Zeitraum löschen?") },
-            text = { Text("Für diese Tage gelten dann die Werte des Zeitraums $replacement. Überstunden und Urlaub werden neu berechnet.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDelete(period)
-                        deleting = null
-                    },
-                    modifier = Modifier.testTag("confirm_delete_period")
-                ) { Text("Löschen", color = MaterialTheme.colorScheme.error) }
+        DeleteSettingDialog(
+            title = "Zeitraum löschen?",
+            text = "Für diese Tage gelten dann die Werte des Zeitraums $replacement. Überstunden und Urlaub werden neu berechnet.",
+            onConfirm = {
+                onDelete(period)
+                deleting = null
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Abbrechen") } }
+            onDismiss = { deleting = null },
+            confirmTestTag = "confirm_delete_period"
         )
-    }
-}
-
-@Composable
-private fun PeriodRow(period: WorkPeriod, isCurrent: Boolean, onEdit: () -> Unit, onDelete: (() -> Unit)?) {
-    Surface(
-        onClick = onEdit,
-        shape = RoundedCornerShape(12.dp),
-        color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-        else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-        modifier = Modifier.fillMaxWidth().testTag("period_${period.id}")
-    ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(period.startLabel(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    if (isCurrent) {
-                        Badge(containerColor = MaterialTheme.colorScheme.primary) {
-                            Text("Aktuell", color = MaterialTheme.colorScheme.onPrimary)
-                        }
-                    }
-                }
-                val days = TimeUtils.formatWorkDaysSummary(TimeUtils.parseWorkDaysCsv(period.regularWorkDaysCsv))
-                Text(
-                    "${formatHours(period.dailyTargetHours)} Std. / Tag, $days",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    "${period.yearlyVacationAllowance} Urlaubstage / Jahr • ${period.roundingMode.displayName} • " +
-                        (period.federalState?.displayName ?: "bundesweite Feiertage"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (onDelete != null) {
-                IconButton(onClick = onDelete, modifier = Modifier.testTag("delete_period_${period.id}")) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = "Zeitraum löschen",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        }
     }
 }
 

@@ -83,11 +83,12 @@ class TagScanTest {
 
     private suspend fun location(name: String) = repository.getActiveLocations().single { it.name == name }
     private suspend fun locationId(name: String) = location(name).id
+    private suspend fun assignTag(name: String, uid: String) = repository.saveLocation(location(name).copy(tagUid = uid))
     private suspend fun tags() = repository.getActiveLocations().associate { it.name to it.tagUid }
 
     @Test
     fun `tag of a location decides the workplace instead of the position`() = runBlocking {
-        repository.assignTag(locationId("Home"), "AA:BB")
+        assignTag("Home", "AA:BB")
         val started = scan("aabb") as TagScanResult.Started
         assertTrue(started.isPlaceFixedByTag)
         assertEquals("Home", started.location.name)
@@ -98,7 +99,7 @@ class TagScanTest {
         assertEquals(TagScanResult.UnknownTag, scan("04:5B"))
 
         // The tag of another location clocks out as well and keeps the workplace
-        repository.assignTag(locationId("Office"), "CC:DD")
+        assignTag("Office", "CC:DD")
         assertEquals(TagScanResult.Stopped, scan("CC:DD"))
         assertEquals(locationId("Home"), sessions().single().locationId)
     }
@@ -106,7 +107,7 @@ class TagScanTest {
     @Test
     fun `tag without a fixed place keeps working next to location tags`() = runBlocking {
         registerTag()
-        repository.assignTag(locationId("Home"), "AA:BB")
+        assignTag("Home", "AA:BB")
         val started = scan("04:5B") as TagScanResult.Started
         assertFalse(started.isPlaceFixedByTag)
         assertEquals("Office", started.location.name)
@@ -114,16 +115,11 @@ class TagScanTest {
 
     @Test
     fun `a tag belongs to one location only`() = runBlocking {
-        assertNull(repository.assignTag(locationId("Home"), "AA:BB"))
-        assertEquals("Home", repository.assignTag(locationId("Office"), "AA:BB")?.name)
-        assertEquals(mapOf("Home" to "", "Office" to "AA:BB"), tags())
-        // Reading the same tag again is no change, and the position does not touch it
-        assertNull(repository.assignTag(locationId("Office"), "AA:BB"))
-        repository.updateCoordinates(locationId("Office"), 50.0, 8.0)
-        assertEquals("AA:BB", tags()["Office"])
-
+        assignTag("Home", "AA:BB")
+        assignTag("Office", "aabb")
+        assertEquals(mapOf("Home" to "", "Office" to "aabb"), tags())
         assertTrue(repository.hasRegisteredTag.first())
-        repository.removeTag(locationId("Office"))
+        assignTag("Office", "")
         assertFalse(repository.hasRegisteredTag.first())
         assertEquals(TagScanResult.UnknownTag, scan("AA:BB"))
     }
