@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.collectLatest
 
 enum class AppScreen(val title: String) {
     TIMER("Stempeluhr"),
-    HISTORY("Historie & Abwesenheiten"),
+    HISTORY("Historie"),
     STATS("Übersicht"),
     PROFILE("Profil")
 }
