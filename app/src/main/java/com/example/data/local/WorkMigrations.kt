@@ -2,6 +2,8 @@ package com.example.data.local
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.data.model.WorkLocation
+import com.example.data.model.distanceToHomeKm
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
 
@@ -210,5 +212,60 @@ internal val MIGRATION_7_8 = object : Migration(7, 8) {
             ),
             tableConstraint = ", PRIMARY KEY(`id`)"
         )
+    }
+}
+
+/**
+ * Sessions refer to their location by id instead of by name and keep the distance to home.
+ * Names without a location, e.g. of deleted ones, get an archived location.
+ */
+internal val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `work_locations` ADD COLUMN `isArchived` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL(
+            "INSERT INTO `work_locations` (`name`, `isHome`, `tagUid`, `isArchived`) SELECT DISTINCT `workplace`, 0, '', 1 " +
+                "FROM `work_sessions` WHERE `workplace` NOT IN (SELECT `name` FROM `work_locations`)"
+        )
+        readStrings(db, "work_locations", "name").filterValues { TimeUtils.isHomeWorkplace(it) }.keys.forEach {
+            db.execSQL("UPDATE `work_locations` SET `isHome` = 1 WHERE `isArchived` = 1 AND `id` = $it")
+        }
+
+        db.execSQL("ALTER TABLE `work_sessions` RENAME TO `work_sessions_old`")
+        db.execSQL(
+            "CREATE TABLE `work_sessions` ($ID_AUTOINCREMENT, `date` TEXT NOT NULL, `startTimeMillis` INTEGER NOT NULL, " +
+                "`endTimeMillis` INTEGER, `pauseDurationMinutes` INTEGER NOT NULL, `currentPauseStartMillis` INTEGER, " +
+                "`locationId` INTEGER NOT NULL, `distanceKm` REAL, `transportation` TEXT, `notes` TEXT NOT NULL, " +
+                "`triggeredByTagUid` TEXT, FOREIGN KEY(`locationId`) REFERENCES `work_locations`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE NO ACTION )"
+        )
+        val unchanged = "`id`, `date`, `startTimeMillis`, `endTimeMillis`, `pauseDurationMinutes`, " +
+            "`currentPauseStartMillis`, `transportation`, `notes`, `triggeredByTagUid`"
+        db.execSQL(
+            "INSERT INTO `work_sessions` ($unchanged, `locationId`) SELECT $unchanged, " +
+                "(SELECT MIN(l.`id`) FROM `work_locations` l WHERE l.`name` = `workplace`) FROM `work_sessions_old`"
+        )
+        db.execSQL("DROP TABLE `work_sessions_old`")
+        db.execSQL("CREATE INDEX `index_work_sessions_locationId` ON `work_sessions` (`locationId`)")
+
+        val locations = db.query("SELECT `id`, `name`, `latitude`, `longitude`, `isHome`, `isArchived` FROM `work_locations` ORDER BY `id`")
+            .use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(
+                        WorkLocation(
+                            id = cursor.getLong(0),
+                            name = cursor.getString(1),
+                            latitude = if (cursor.isNull(2)) null else cursor.getDouble(2),
+                            longitude = if (cursor.isNull(3)) null else cursor.getDouble(3),
+                            isHome = cursor.getInt(4) == 1,
+                            isArchived = cursor.getInt(5) == 1
+                        )
+                    )
+                }
+            }
+        locations.forEach { location ->
+            locations.distanceToHomeKm(location)?.let {
+                db.execSQL("UPDATE `work_sessions` SET `distanceKm` = ? WHERE `locationId` = ?", arrayOf<Any>(it, location.id))
+            }
+        }
     }
 }

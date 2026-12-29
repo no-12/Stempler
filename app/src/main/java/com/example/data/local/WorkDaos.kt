@@ -29,6 +29,15 @@ interface WorkSessionDao {
     @Query("SELECT * FROM work_sessions WHERE date LIKE :yearPrefix || '%' ORDER BY date ASC, startTimeMillis ASC")
     fun getSessionsForYear(yearPrefix: String): Flow<List<WorkSession>>
 
+    @Query("SELECT * FROM work_sessions WHERE id = :id")
+    suspend fun getSession(id: Long): WorkSession?
+
+    @Query("SELECT EXISTS(SELECT 1 FROM work_sessions WHERE locationId = :locationId)")
+    suspend fun isLocationUsed(locationId: Long): Boolean
+
+    @Query("UPDATE work_sessions SET distanceKm = :distanceKm WHERE locationId = :locationId AND distanceKm IS NULL")
+    suspend fun fillUnknownDistance(locationId: Long, distanceKm: Double)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: WorkSession): Long
 
@@ -74,6 +83,16 @@ interface UserProfileDao {
 
 @Dao
 interface WorkLocationDao {
+    @Query("UPDATE work_locations SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    /** The tag is removed because it must not stamp any more and can be used for another location. */
+    @Query("UPDATE work_locations SET isArchived = 1, tagUid = '' WHERE id = :id")
+    suspend fun archive(id: Long)
+
+    @Query("UPDATE work_locations SET isArchived = 0 WHERE id = :id")
+    suspend fun restore(id: Long)
+
     @Query("SELECT * FROM work_locations ORDER BY id ASC")
     fun getAllLocations(): Flow<List<WorkLocation>>
 

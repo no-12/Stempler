@@ -35,7 +35,7 @@ class DialogsTest {
 
     @Test
     fun `invalid pause is reported and not saved, unknown transport stays unknown`() {
-        val session = WorkSession(id = 1, date = "1970-01-01", startTimeMillis = 0, endTimeMillis = 8 * 3_600_000L)
+        val session = WorkSession(id = 1, date = "1970-01-01", startTimeMillis = 0, endTimeMillis = 8 * 3_600_000L, locationId = 1)
         var saved: WorkSession? = null
         compose.setContent {
             EditSessionDialog(session, listOf(WorkLocation(1, "Office")), onDismiss = {}, onSave = { saved = it })
@@ -52,7 +52,7 @@ class DialogsTest {
 
     @Test
     fun `date and time are changed with pickers`() {
-        val session = WorkSession(id = 1, date = "1970-01-01", startTimeMillis = 0, endTimeMillis = 8 * 3_600_000L)
+        val session = WorkSession(id = 1, date = "1970-01-01", startTimeMillis = 0, endTimeMillis = 8 * 3_600_000L, locationId = 1)
         var saved: WorkSession? = null
         compose.setContent {
             EditSessionDialog(session, listOf(WorkLocation(1, "Office")), onDismiss = {}, onSave = { saved = it })
@@ -124,4 +124,19 @@ class DialogsTest {
     }
 
     private fun tiles(zoom: Int) = listOf("$zoom/0/0")
+
+    @Test
+    fun `only active locations and the one of the session can be selected`() {
+        val session = WorkSession(1, "1970-01-01", 0, 8 * 3_600_000L, locationId = 1)
+        var saved: WorkSession? = null
+        val locations = listOf(
+            WorkLocation(1, "Office", isArchived = true), WorkLocation(2, "Alt", isArchived = true), WorkLocation(3, "Neu")
+        )
+        compose.setContent { EditSessionDialog(session, locations, onDismiss = {}, onSave = { saved = it }) }
+        compose.onNodeWithText("Office (archiviert)").assertExists()
+        compose.onNodeWithTag("edit_chip_Alt").assertDoesNotExist()
+        compose.onNodeWithTag("edit_chip_Neu").performScrollTo().performClick()
+        compose.onNodeWithTag("save_edit_session_button").performClick()
+        assertEquals(3L, saved?.locationId)
+    }
 }

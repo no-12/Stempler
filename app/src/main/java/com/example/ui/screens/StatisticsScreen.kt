@@ -338,7 +338,7 @@ fun StatisticsScreen(
 
         // Workplace Distribution ("Wo wurde wie oft gearbeitet?")
         item {
-            val distribution = if (isYearlyView) yearData.workplaceDistribution else monthData.workplaceDistribution
+            val distribution = if (isYearlyView) yearData.locationDistribution else monthData.locationDistribution
             val totalSessionsCount = distribution.values.sum().coerceAtLeast(1)
 
             Card(
@@ -362,7 +362,8 @@ fun StatisticsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
-                        distribution.entries.sortedByDescending { it.value }.forEach { (place, count) ->
+                        distribution.entries.sortedByDescending { it.value }.forEach { (locationId, count) ->
+                            val location = locations.firstOrNull { it.id == locationId }
                             val fraction = count.toFloat() / totalSessionsCount.toFloat()
                             val percentage = (fraction * 100).toInt()
 
@@ -374,7 +375,7 @@ fun StatisticsScreen(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            imageVector = if (TimeUtils.isHomeWorkplace(place, locations)) {
+                                            imageVector = if (location?.isHome == true) {
                                                 Icons.Default.Home
                                             } else {
                                                 Icons.Default.Business
@@ -385,7 +386,7 @@ fun StatisticsScreen(
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = place,
+                                            text = location?.label.orEmpty(),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -513,8 +514,9 @@ fun StatisticsScreen(
                             appendLine("Urlaubstage: ${monthData.vacationDaysCount} Tage")
                         }
                         appendLine("\nArbeitsstätten-Verteilung:")
-                        val dist = if (isYearlyView) yearData.workplaceDistribution else monthData.workplaceDistribution
-                        dist.forEach { (place, count) ->
+                        val dist = if (isYearlyView) yearData.locationDistribution else monthData.locationDistribution
+                        dist.forEach { (locationId, count) ->
+                            val place = locations.firstOrNull { it.id == locationId }?.label.orEmpty()
                             appendLine("• $place: $count Tage")
                         }
                     }

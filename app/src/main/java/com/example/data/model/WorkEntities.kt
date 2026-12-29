@@ -1,7 +1,10 @@
 package com.example.data.model
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.util.TimeUtils
 import java.util.Locale
 
 /**
@@ -17,7 +20,12 @@ object TransportOptions {
 /**
  * Represents a single work shift/session.
  */
-@Entity(tableName = "work_sessions")
+@Entity(
+    tableName = "work_sessions",
+    // Used locations are archived instead of deleted, so every session keeps its location
+    foreignKeys = [ForeignKey(entity = WorkLocation::class, parentColumns = ["id"], childColumns = ["locationId"])],
+    indices = [Index("locationId")]
+)
 data class WorkSession(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -26,7 +34,8 @@ data class WorkSession(
     val endTimeMillis: Long? = null, // null if currently ongoing
     val pauseDurationMinutes: Int = 0, // accumulated completed pauses
     val currentPauseStartMillis: Long? = null, // non-null if currently on pause
-    val workplace: String = "Office", // e.g. "Office", "Home", etc.
+    val locationId: Long,
+    val distanceKm: Double? = null, // to home at the time of recording, null at home or if unknown
     val transportation: String? = null, // "Auto", "Fahrrad", "Öffentliche Verkehrsmittel" (only when not from home)
     val notes: String = "",
     val triggeredByTagUid: String? = null // RFID/NFC tag UID if stamped via RFID
@@ -45,8 +54,19 @@ data class WorkLocation(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val isHome: Boolean = false, // no commute; reference point for distances
-    val tagUid: String = "" // scanning this tag clocks in at this location, empty = no tag
-)
+    val tagUid: String = "", // scanning this tag clocks in at this location, empty = no tag
+    val isArchived: Boolean = false // only kept for recorded sessions, no longer selectable
+) {
+    /** Tells an archived location apart from an active one with the same name. */
+    val label: String get() = if (isArchived) "$name (archiviert)" else name
+}
+
+/** Distance between [location] and the current home, null at home or if a position is missing. */
+fun List<WorkLocation>.distanceToHomeKm(location: WorkLocation): Double? {
+    if (location.isHome) return null
+    val home = firstOrNull { it.isHome && !it.isArchived } ?: return null
+    return TimeUtils.calculateDistanceKm(location.latitude, location.longitude, home.latitude, home.longitude)
+}
 
 enum class AbsenceType(val displayName: String) {
     URLAUB("Urlaub"),

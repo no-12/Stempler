@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
@@ -34,6 +35,7 @@ import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.data.model.findByTag
+import com.example.data.model.distanceToHomeKm
 import com.example.data.model.normalizeTagUid
 import com.example.ui.TagTarget
 import com.example.ui.components.LocationMapPickerDialog
@@ -59,7 +61,9 @@ fun ProfileScreen(
     onAddLocation: (name: String, assignGps: Boolean, isHome: Boolean) -> Unit,
     onAssignGpsLocation: (WorkLocation) -> Unit,
     onUpdateLocationCoordinates: (WorkLocation, Double, Double) -> Unit,
+    onRenameLocation: (WorkLocation, String) -> Unit,
     onDeleteLocation: (WorkLocation) -> Unit,
+    onRestoreLocation: (WorkLocation) -> Unit,
     learningTagFor: TagTarget?,
     learnedTagUid: String?,
     onStartLearningTag: (TagTarget) -> Unit,
@@ -85,19 +89,10 @@ fun ProfileScreen(
     var locationForMapPicker by remember { mutableStateOf<WorkLocation?>(null) }
 
     // Home location has special status as reference point for distance calculation
-    val homeLocation = remember(locations) {
-        locations.firstOrNull { it.isHome }
-    }
-
-    val daysOfWeek = listOf(
-        1 to "Montag",
-        2 to "Dienstag",
-        3 to "Mittwoch",
-        4 to "Donnerstag",
-        5 to "Freitag",
-        6 to "Samstag",
-        7 to "Sonntag"
-    )
+    val (archivedLocations, activeLocations) = locations.partition { it.isArchived }
+    val homeLocation = activeLocations.firstOrNull { it.isHome }
+    var locationToRename by remember { mutableStateOf<WorkLocation?>(null) }
+    var showArchived by remember { mutableStateOf(false) }
 
     // Continues with the requested action as soon as the user grants any location access
     var afterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -173,14 +168,9 @@ fun ProfileScreen(
 
                     // Locations List
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        locations.forEach { loc ->
+                        activeLocations.forEach { loc ->
                             val isHome = loc.isHome
-                            val distanceToHomeKm = if (!isHome) {
-                                TimeUtils.calculateDistanceKm(
-                                    loc.latitude, loc.longitude,
-                                    homeLocation?.latitude, homeLocation?.longitude
-                                )
-                            } else null
+                            val distanceToHomeKm = activeLocations.distanceToHomeKm(loc)
 
                             Card(
                                 modifier = Modifier.fillMaxWidth().testTag("location_item_${loc.id}"),
@@ -205,6 +195,7 @@ fun ProfileScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Row(
+                                            modifier = Modifier.weight(1f),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
@@ -217,7 +208,8 @@ fun ProfileScreen(
                                             Text(
                                                 text = loc.name,
                                                 style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.weight(1f, fill = false)
                                             )
                                             if (isHome) {
                                                 Badge(containerColor = MaterialTheme.colorScheme.primary) {
@@ -233,8 +225,19 @@ fun ProfileScreen(
                                             }
                                         }
 
+                                        IconButton(
+                                            onClick = { locationToRename = loc },
+                                            modifier = Modifier.size(32.dp).testTag("rename_loc_btn_${loc.id}")
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Edit,
+                                                contentDescription = "${loc.name} umbenennen",
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+
                                         // Delete action (the last home cannot be deleted)
-                                        if ((!isHome || locations.count { it.isHome } > 1) && locations.size > 1) {
+                                        if ((!isHome || activeLocations.count { it.isHome } > 1) && activeLocations.size > 1) {
                                             IconButton(
                                                 onClick = { onDeleteLocation(loc) },
                                                 modifier = Modifier.size(32.dp).testTag("delete_loc_btn_${loc.id}")
@@ -306,6 +309,29 @@ fun ProfileScreen(
                                         onRemove = { onRemoveTag(loc) }
                                     )
                                 }
+                            }
+                        }
+                    }
+
+                    if (archivedLocations.isNotEmpty()) {
+                        TextButton(
+                            onClick = { showArchived = !showArchived },
+                            modifier = Modifier.testTag("toggle_archived_locations")
+                        ) {
+                            Text("${archivedLocations.size} archiviert – ${if (showArchived) "ausblenden" else "anzeigen"}")
+                        }
+                        if (showArchived) archivedLocations.forEach { loc ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    loc.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f).padding(start = 12.dp)
+                                )
+                                TextButton(
+                                    onClick = { onRestoreLocation(loc) },
+                                    modifier = Modifier.testTag("restore_loc_btn_${loc.id}")
+                                ) { Text("Wiederherstellen") }
                             }
                         }
                     }
@@ -509,6 +535,35 @@ fun ProfileScreen(
                     Text("Abbrechen")
                 }
             }
+        )
+    }
+
+    locationToRename?.let { location ->
+        var name by remember { mutableStateOf(location.name) }
+        AlertDialog(
+            onDismissRequest = { locationToRename = null },
+            title = { Text("Location umbenennen") },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name") },
+                    supportingText = { Text("Gilt auch für alle vorhandenen Einträge. Ist es ein anderer Ort, lege ihn neu an.") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("rename_location_input")
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRenameLocation(location, name)
+                        locationToRename = null
+                    },
+                    enabled = name.isNotBlank() && name.trim() != location.name,
+                    modifier = Modifier.testTag("confirm_rename_location")
+                ) { Text("Speichern") }
+            },
+            dismissButton = { TextButton(onClick = { locationToRename = null }) { Text("Abbrechen") } }
         )
     }
 

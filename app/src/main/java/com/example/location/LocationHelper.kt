@@ -84,10 +84,10 @@ class LocationHelper(private val context: Context) {
         private const val MAX_DISTANCE_METERS = 500f
 
         /**
-         * Name of the closest saved location near [position]. Falls back to the first location that
+         * The closest saved location near [position]. Falls back to the first location that
          * is not home if the position is unknown or no saved location is nearby.
          */
-        fun suggestWorkplace(locations: List<WorkLocation>, position: Location?): String {
+        fun suggestLocation(locations: List<WorkLocation>, position: Location?): WorkLocation {
             val nearest = position?.let {
                 locations.mapNotNull { location ->
                     val latitude = location.latitude ?: return@mapNotNull null
@@ -100,7 +100,7 @@ class LocationHelper(private val context: Context) {
                     .minByOrNull { (_, distance) -> distance }
                     ?.first
             }
-            return (nearest ?: locations.firstOrNull { !it.isHome } ?: locations.firstOrNull())?.name ?: "Office"
+            return nearest ?: locations.firstOrNull { !it.isHome } ?: locations.first()
         }
     }
 }

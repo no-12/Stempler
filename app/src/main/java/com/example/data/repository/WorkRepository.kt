@@ -8,10 +8,10 @@ import com.example.data.model.VacationAdjustment
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
+import com.example.data.model.distanceToHomeKm
 import com.example.data.model.findByTag
 import com.example.data.model.normalizeTagUid
 import com.example.data.model.registeredTags
-import com.example.util.TimeUtils
 import com.example.util.WorkBalance
 import com.example.util.WorkSchedule
 import kotlinx.coroutines.flow.Flow
@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.map
 
 /** Outcome of an RFID / NFC tag scan. */
 sealed interface TagScanResult {
-    data class Started(val session: WorkSession, val isPlaceFixedByTag: Boolean) : TagScanResult
+    data class Started(val session: WorkSession, val location: WorkLocation, val isPlaceFixedByTag: Boolean) : TagScanResult
     data object Resumed : TagScanResult
     data object Stopped : TagScanResult
     data object UnknownTag : TagScanResult
@@ -41,6 +41,8 @@ class WorkRepository(private val db: WorkDatabase) {
     val activeSession: Flow<WorkSession?> = sessionDao.observeActiveSession()
     val profile: Flow<UserProfile?> = profileDao.observeProfile()
     val allAbsences: Flow<List<Absence>> = absenceDao.getAllAbsences()
+
+    /** Including archived ones, which recorded sessions may still refer to. */
     val allLocations: Flow<List<WorkLocation>> = locationDao.getAllLocations()
 
     val schedule: Flow<WorkSchedule> = periodDao.observePeriods().filter { it.isNotEmpty() }.map { WorkSchedule(it) }
@@ -65,8 +67,7 @@ class WorkRepository(private val db: WorkDatabase) {
         if (periodDao.getPeriods().isEmpty()) periodDao.savePeriod(WorkPeriod())
 
         // Ensure default locations (Home and Office) as requested
-        val existingLocations = locationDao.getAllLocationsList()
-        if (existingLocations.isEmpty()) {
+        if (locationDao.getAllLocationsList().none { !it.isArchived }) {
             locationDao.insertLocation(WorkLocation(name = "Home", isHome = true))
             locationDao.insertLocation(WorkLocation(name = "Office"))
         }
@@ -114,23 +115,50 @@ class WorkRepository(private val db: WorkDatabase) {
         else adjustmentDao.saveAdjustment(VacationAdjustment(year, days))
     }
 
-    suspend fun getAllLocationsDirect(): List<WorkLocation> {
-        val list = locationDao.getAllLocationsList()
-        if (list.isEmpty()) {
-            ensureDefaultLocationsAndProfile()
-            return locationDao.getAllLocationsList()
-        }
-        return list
+    /** All locations that can be selected, never empty. */
+    suspend fun getActiveLocations(): List<WorkLocation> {
+        ensureDefaultLocationsAndProfile()
+        return locationDao.getAllLocationsList().filter { !it.isArchived }
     }
 
-    suspend fun insertLocation(name: String, lat: Double?, lng: Double?, isHome: Boolean): Long {
-        return locationDao.insertLocation(
-            WorkLocation(name = name, latitude = lat, longitude = lng, isHome = isHome)
-        )
+    /** Names are unique among the active locations. */
+    private suspend fun isNameFree(name: String, exceptId: Long = 0): Boolean =
+        getActiveLocations().none { it.id != exceptId && it.name.equals(name, ignoreCase = true) }
+
+    /** Returns false if another location already has this name. */
+    suspend fun insertLocation(name: String, lat: Double?, lng: Double?, isHome: Boolean): Boolean = db.withTransaction {
+        if (!isNameFree(name)) return@withTransaction false
+        locationDao.insertLocation(WorkLocation(name = name, latitude = lat, longitude = lng, isHome = isHome))
+        fillUnknownDistances()
+        true
     }
 
-    suspend fun updateCoordinates(locationId: Long, latitude: Double, longitude: Double) {
+    /** Returns false if another location already has this name. */
+    suspend fun renameLocation(locationId: Long, name: String): Boolean = db.withTransaction {
+        isNameFree(name, exceptId = locationId).also { if (it) locationDao.rename(locationId, name) }
+    }
+
+    /** Returns false if another location took over the name in the meantime. */
+    suspend fun restoreLocation(location: WorkLocation): Boolean = db.withTransaction {
+        isNameFree(location.name).also { if (it) locationDao.restore(location.id) }
+    }
+
+    /** Recorded distances stay as they are, so that they are still right after moving. */
+    suspend fun updateCoordinates(locationId: Long, latitude: Double, longitude: Double) = db.withTransaction {
         locationDao.updateCoordinates(locationId, latitude, longitude)
+        fillUnknownDistances()
+    }
+
+    private suspend fun fillUnknownDistances() {
+        val locations = locationDao.getAllLocationsList()
+        locations.forEach { location ->
+            locations.distanceToHomeKm(location)?.let { sessionDao.fillUnknownDistance(location.id, it) }
+        }
+    }
+
+    private suspend fun WorkSession.withCurrentDistance(): WorkSession {
+        val locations = locationDao.getAllLocationsList()
+        return copy(distanceKm = locations.firstOrNull { it.id == locationId }?.let { locations.distanceToHomeKm(it) })
     }
 
     /**
@@ -148,13 +176,16 @@ class WorkRepository(private val db: WorkDatabase) {
         locationDao.updateTag(locationId, "")
     }
 
-    suspend fun deleteLocation(location: WorkLocation) {
-        locationDao.deleteLocation(location)
+    /** Deletes the location, or archives it if sessions refer to it. Returns whether it was archived. */
+    suspend fun deleteLocation(location: WorkLocation): Boolean = db.withTransaction {
+        val isUsed = sessionDao.isLocationUsed(location.id)
+        if (isUsed) locationDao.archive(location.id) else locationDao.deleteLocation(location)
+        isUsed
     }
 
     /** Starts a session, or returns null if one is already running. */
     suspend fun startWork(
-        workplace: String,
+        locationId: Long,
         tagUid: String? = null,
         transportation: String? = null
     ): WorkSession? = db.withTransaction {
@@ -168,42 +199,43 @@ class WorkRepository(private val db: WorkDatabase) {
             endTimeMillis = null,
             pauseDurationMinutes = 0,
             currentPauseStartMillis = null,
-            workplace = workplace,
+            locationId = locationId,
             transportation = transportation,
             notes = "",
             triggeredByTagUid = tagUid
-        )
+        ).withCurrentDistance()
         val id = sessionDao.insertSession(session)
         session.copy(id = id)
     }
 
     suspend fun isRegisteredTag(tagUid: String): Boolean =
-        isRegistered(tagUid, getProfileDirect(), getAllLocationsDirect())
+        isRegistered(tagUid, getProfileDirect(), getActiveLocations())
 
     private fun isRegistered(tagUid: String, profile: UserProfile, locations: List<WorkLocation>): Boolean =
         registeredTags(profile, locations).any { normalizeTagUid(it) == normalizeTagUid(tagUid) }
 
     /**
      * Clocks in, ends the pause or clocks out, depending on the state stored in the database.
-     * The tag of a location also decides the workplace, but only when clocking in.
+     * The tag of a location also decides the location, but only when clocking in.
      * Must not rely on cached UI state: a scan can cold-start the app before any state is loaded.
      */
     suspend fun handleTagScan(
         tagUid: String,
-        suggestWorkplace: (List<WorkLocation>) -> String
+        suggestLocation: (List<WorkLocation>) -> WorkLocation
     ): TagScanResult = db.withTransaction {
         val profile = getProfileDirect()
-        val locations = getAllLocationsDirect()
+        val locations = getActiveLocations()
         if (!isRegistered(tagUid, profile, locations)) return@withTransaction TagScanResult.UnknownTag
         val tagLocation = locations.findByTag(tagUid)
 
         val active = sessionDao.getActiveSession()
         when {
             active == null -> {
-                val place = tagLocation?.name ?: suggestWorkplace(locations)
-                val transport = if (TimeUtils.isHomeWorkplace(place, locations)) null else profile.defaultTransportation
+                val place = tagLocation ?: suggestLocation(locations)
+                val transport = if (place.isHome) null else profile.defaultTransportation
                 TagScanResult.Started(
-                    checkNotNull(startWork(place, tagUid, transport)),
+                    checkNotNull(startWork(place.id, tagUid, transport)),
+                    location = place,
                     isPlaceFixedByTag = tagLocation != null
                 )
             }
@@ -219,17 +251,16 @@ class WorkRepository(private val db: WorkDatabase) {
     }
 
     /**
-     * Corrects the workplace of a session that was started before the position was known.
-     * Does nothing if the session ended or its workplace was changed in the meantime.
+     * Corrects the location of a session that was started before the position was known.
+     * Does nothing if the session ended or its location was changed in the meantime.
      */
-    suspend fun correctWorkplace(started: WorkSession, workplace: String): Boolean = db.withTransaction {
+    suspend fun correctLocation(started: WorkSession, location: WorkLocation): Boolean = db.withTransaction {
         val active = sessionDao.getActiveSession()
-        if (active?.id != started.id || active.workplace != started.workplace || active.workplace == workplace) {
+        if (active?.id != started.id || active.locationId != started.locationId || active.locationId == location.id) {
             return@withTransaction false
         }
-        val isHome = TimeUtils.isHomeWorkplace(workplace, getAllLocationsDirect())
-        val transport = if (isHome) null else active.transportation ?: getProfileDirect().defaultTransportation
-        sessionDao.updateSession(active.copy(workplace = workplace, transportation = transport))
+        val transport = if (location.isHome) null else active.transportation ?: getProfileDirect().defaultTransportation
+        sessionDao.updateSession(active.copy(locationId = location.id, transportation = transport).withCurrentDistance())
         true
     }
 
@@ -268,10 +299,12 @@ class WorkRepository(private val db: WorkDatabase) {
     }
 
     suspend fun insertManualSession(session: WorkSession): Long =
-        sessionDao.insertSession(session)
+        sessionDao.insertSession(session.withCurrentDistance())
 
-    suspend fun updateSession(session: WorkSession) =
-        sessionDao.updateSession(session)
+    suspend fun updateSession(session: WorkSession) = db.withTransaction {
+        val hasMoved = sessionDao.getSession(session.id)?.locationId != session.locationId
+        sessionDao.updateSession(if (hasMoved) session.withCurrentDistance() else session)
+    }
 
     suspend fun deleteSession(id: Long) =
         sessionDao.deleteSessionById(id)

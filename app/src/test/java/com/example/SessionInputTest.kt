@@ -18,12 +18,12 @@ class SessionInputTest {
     @Test
     fun `valid input becomes a session`() {
         assertNull(day.validate())
-        assertEquals("2026-06-01", day.toSession().date)
-        assertEquals(480, netMinutes(day.toSession()))
+        assertEquals("2026-06-01", day.toSession(locationId = 1).date)
+        assertEquals(480, netMinutes(day.toSession(locationId = 1)))
         // An empty end date means the start date and stays empty when editing
-        assertEquals(day.toSession(), day.copy(endDate = "2026-06-01").toSession())
-        assertEquals(day, SessionInput.from(day.toSession()))
-        assertNull(SessionInput.from(day.toSession().copy(endTimeMillis = null)).endDate)
+        assertEquals(day.toSession(locationId = 1), day.copy(endDate = "2026-06-01").toSession(locationId = 1))
+        assertEquals(day, SessionInput.from(day.toSession(locationId = 1)))
+        assertNull(SessionInput.from(day.toSession(locationId = 1).copy(endTimeMillis = null)).endDate)
     }
 
     @Test
@@ -32,12 +32,12 @@ class SessionInputTest {
         assertNotNull(sameDay.validate())
         val nextDay = sameDay.copy(endDate = "2026-06-02")
         assertNull(nextDay.validate())
-        assertEquals(450, netMinutes(nextDay.toSession()))
+        assertEquals(450, netMinutes(nextDay.toSession(locationId = 1)))
     }
 
     @Test
     fun `editing something else keeps a session over several days unchanged`() {
-        val session = day.copy(endDate = "2026-06-02").toSession().let {
+        val session = day.copy(endDate = "2026-06-02").toSession(locationId = 1).let {
             it.copy(id = 7, startTimeMillis = it.startTimeMillis + 42_000)
         }
         assertEquals(session, SessionInput.from(session).applyTo(session))
@@ -51,7 +51,7 @@ class SessionInputTest {
 
     @Test
     fun `setting an end during a pause also ends the pause`() {
-        val start = day.toSession()
+        val start = day.toSession(locationId = 1)
         val paused = start.copy(endTimeMillis = null, currentPauseStartMillis = start.startTimeMillis + 4 * 3_600_000L)
         val ended = SessionInput.from(paused).copy(endTime = "13:00").applyTo(paused)
         assertNull(ended.currentPauseStartMillis)
@@ -61,7 +61,7 @@ class SessionInputTest {
 
     @Test
     fun `already stored sessions with an open pause no longer shrink`() {
-        val start = day.toSession()
+        val start = day.toSession(locationId = 1)
         val broken = start.copy(currentPauseStartMillis = start.endTimeMillis!! - 3_600_000L)
         assertEquals(420, netMinutes(broken))
     }

@@ -7,6 +7,7 @@ import com.example.data.local.WorkDatabase
 import com.example.data.model.FederalState
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkPeriod
+import com.example.data.model.WorkSession
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -23,6 +24,15 @@ import java.io.File
 class WorkDatabaseMigrationTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    private fun createTables(old: SQLiteDatabase, version: Int) {
+        val schema = JSONObject(File("schemas/com.example.data.local.WorkDatabase/$version.json").readText())
+        val entities = schema.getJSONObject("database").getJSONArray("entities")
+        for (i in 0 until entities.length()) {
+            val entity = entities.getJSONObject(i)
+            old.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName")))
+        }
+    }
 
     @Test
     fun `version 1 data survives the update`() = runBlocking {
@@ -41,7 +51,9 @@ class WorkDatabaseMigrationTest {
         try {
             val session = db.workSessionDao().getAllSessions().first().single()
             assertEquals(7L, session.id)
-            assertEquals("Büro", session.workplace)
+            // Its location never existed, so it is kept as an archived one
+            val used = db.workLocationDao().getLocationById(session.locationId)!!
+            assertEquals("Büro" to true, used.name to used.isArchived)
             assertEquals("Notiz", session.notes)
             assertEquals(30, session.pauseDurationMinutes)
             assertNull(session.transportation)
@@ -58,9 +70,9 @@ class WorkDatabaseMigrationTest {
             assertEquals(withState, db.workPeriodDao().getPeriods().single())
 
             val locations = db.workLocationDao().getAllLocationsList()
-            assertEquals(listOf("Home", "Office"), locations.map { it.name })
+            assertEquals(listOf("Home", "Office", "Büro"), locations.map { it.name })
             assertEquals(50.2, locations.first().latitude!!, 0.0)
-            assertEquals(listOf(true, false), locations.map { it.isHome })
+            assertEquals(listOf(true, false, false), locations.map { it.isHome })
         } finally {
             db.close()
         }
@@ -70,12 +82,7 @@ class WorkDatabaseMigrationTest {
     fun `version 5 is repaired and home locations are marked`() = runBlocking {
         val file = context.getDatabasePath("migration_test_5").apply { parentFile!!.mkdirs() }
         SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
-            val schema = JSONObject(File("schemas/com.example.data.local.WorkDatabase/5.json").readText())
-            val entities = schema.getJSONObject("database").getJSONArray("entities")
-            for (i in 0 until entities.length()) {
-                val entity = entities.getJSONObject(i)
-                old.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName")))
-            }
+            createTables(old, 5)
             old.execSQL("INSERT INTO work_sessions (id, date, startTimeMillis, endTimeMillis, pauseDurationMinutes, workplace, transportation, notes) VALUES (1, '2026-1-5', 1000, 2000, -60, 'Office', 'Fahrrad', '')")
             old.execSQL("INSERT INTO absences VALUES (1, '2026-6-1', '2026-06-02', 'URLAUB', 0, '')")
             old.execSQL("INSERT INTO work_locations VALUES (1, 'Home-Office', 50.0, 8.0), (2, 'Office', NULL, NULL)")
@@ -98,6 +105,39 @@ class WorkDatabaseMigrationTest {
             assertEquals("AA", profile.registeredTagUid)
             val period = db.workPeriodDao().getPeriods().single()
             assertEquals(WorkPeriod(period.id, null, 6.0, "1,2,3", RoundingMode.EXACT, FederalState.BY, 20), period)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `sessions of version 8 are linked to their location`() = runBlocking {
+        val file = context.getDatabasePath("migration_test_8").apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            createTables(old, 8)
+            old.execSQL("INSERT INTO work_locations VALUES (4, 'Daheim', 50.0, 8.0, 1, ''), (5, 'Office', 50.1, 8.0, 0, 'AA')")
+            listOf("Office", "Daheim", "Kunde", "Office", "Home Office").forEachIndexed { i, name ->
+                old.execSQL("INSERT INTO work_sessions VALUES (${i + 1}, '2026-10-14', 1000, 2000, 5, NULL, '$name', 'Auto', 'N$i', 'T$i')")
+            }
+            old.version = 8
+        }
+
+        val db = WorkDatabase.buildDatabase(context, "migration_test_8")
+        try {
+            val locations = db.workLocationDao().getAllLocationsList().associateBy { it.id }
+            val sessions = db.workSessionDao().getAllSessions().first().sortedBy { it.id }
+            val places = sessions.map { locations.getValue(it.locationId) }
+            assertEquals(listOf("Office", "Daheim", "Kunde", "Office", "Home Office"), places.map { it.name })
+            assertEquals(listOf(5L, 4L), places.take(2).map { it.id })
+            assertEquals(listOf(false, false, true, false, true), places.map { it.isArchived })
+            assertEquals(listOf(false, true, false, false, true), places.map { it.isHome })
+            assertEquals("AA", places[0].tagUid)
+            assertEquals(11.1, sessions[0].distanceKm!!, 0.1)
+            assertEquals(listOf(null, null), sessions.subList(1, 3).map { it.distanceKm })
+            assertEquals(
+                WorkSession(4, "2026-10-14", 1000, 2000, 5, null, 5, sessions[0].distanceKm, "Auto", "N3", "T3"),
+                sessions[3]
+            )
         } finally {
             db.close()
         }

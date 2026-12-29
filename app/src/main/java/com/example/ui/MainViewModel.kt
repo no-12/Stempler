@@ -54,7 +54,7 @@ data class MonthOverviewData(
     val balanceUntil: String?, // last day included in target and overtime
     val sickDaysCount: Double,
     val vacationDaysCount: Double,
-    val workplaceDistribution: Map<String, Int>, // Workplace -> days count
+    val locationDistribution: Map<Long, Int>, // location id to days
     val sessionsInMonth: List<WorkSession>
 )
 
@@ -67,7 +67,7 @@ data class YearOverviewData(
     val balanceUntil: String?,
     val totalSickDays: Double,
     val totalVacationDays: Double,
-    val workplaceDistribution: Map<String, Int>
+    val locationDistribution: Map<Long, Int>
 )
 
 /** What a tag is being read for. */
@@ -111,9 +111,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _liveDurationSeconds = MutableStateFlow(0L)
     val liveDurationSeconds: StateFlow<Long> = _liveDurationSeconds.asStateFlow()
 
-    // Suggested workplace based on GPS coordinates and locations
-    private val _suggestedWorkplace = MutableStateFlow("Office")
-    val suggestedWorkplace: StateFlow<String> = _suggestedWorkplace.asStateFlow()
+    // Suggested by the position
+    private val _suggestedLocationId = MutableStateFlow<Long?>(null)
+    val suggestedLocationId: StateFlow<Long?> = _suggestedLocationId.asStateFlow()
 
     // Last determined position (latitude, longitude)
     private val _deviceCoordinates = MutableStateFlow<Pair<Double, Double>?>(null)
@@ -155,7 +155,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // Initialize default profile and default locations (Home, Office)
         viewModelScope.launch {
             repository.ensureDefaultLocationsAndProfile()
-            refreshSuggestedWorkplace()
+            refreshSuggestedLocation()
         }
 
         viewModelScope.launch {
@@ -189,27 +189,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _selectedMonth.value = month
     }
 
-    fun refreshSuggestedWorkplace() {
+    fun refreshSuggestedLocation() {
         suggestionJob?.cancel()
         suggestionJob = viewModelScope.launch {
-            val locations = repository.getAllLocationsDirect()
+            val locations = repository.getActiveLocations()
             // Determining the position can take a while, never suggest a deleted location meanwhile
-            if (locations.none { it.name == _suggestedWorkplace.value }) {
-                _suggestedWorkplace.value = LocationHelper.suggestWorkplace(locations, null)
+            if (locations.none { it.id == _suggestedLocationId.value }) {
+                _suggestedLocationId.value = LocationHelper.suggestLocation(locations, null).id
             }
-            _suggestedWorkplace.value = LocationHelper.suggestWorkplace(locations, determineLocation())
+            _suggestedLocationId.value = LocationHelper.suggestLocation(locations, determineLocation()).id
         }
     }
 
     private suspend fun determineLocation(): Location? =
         locationHelper.currentLocation()?.also { _deviceCoordinates.value = it.latitude to it.longitude }
 
-    fun startWork(workplace: String, tagUid: String? = null, transportation: String? = null) {
+    fun startWork(location: WorkLocation, tagUid: String? = null, transportation: String? = null) {
         viewModelScope.launch {
-            if (repository.startWork(workplace, tagUid, transportation) != null) {
+            if (repository.startWork(location.id, tagUid, transportation) != null) {
                 vibrateFeedback()
                 val transportInfo = if (!transportation.isNullOrBlank()) " (${TimeUtils.getTransportEmoji(transportation)} $transportation)" else ""
-                _notificationMessage.emit("Arbeitszeit gestartet an: $workplace$transportInfo")
+                _notificationMessage.emit("Arbeitszeit gestartet an: ${location.name}$transportInfo")
             }
         }
     }
@@ -243,7 +243,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Handles an incoming RFID / NFC tag scan.
-     * Automatically suggests workplace from coordinates and configured locations.
+     * Automatically suggests the location from coordinates and configured locations.
      */
     fun handleRfidScan(tagUid: String) {
         // Holding a tag to the phone can report it several times in a row
@@ -261,13 +261,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             val result = repository.handleTagScan(tagUid) { locations ->
-                LocationHelper.suggestWorkplace(locations, locationHelper.recentLocation())
+                LocationHelper.suggestLocation(locations, locationHelper.recentLocation())
             }
             val message = when (result) {
                 is TagScanResult.Started -> {
                     val transport = result.session.transportation
                     val transportInfo = if (transport != null) " (${TimeUtils.getTransportEmoji(transport)} $transport)" else ""
-                    "RFID-Tag erkannt: $tagUid\nEingestempelt (${result.session.workplace}$transportInfo)"
+                    "RFID-Tag erkannt: $tagUid\nEingestempelt (${result.location.name}$transportInfo)"
                 }
                 TagScanResult.Resumed -> "RFID-Tag erkannt: $tagUid\nPause beendet"
                 TagScanResult.Stopped -> "RFID-Tag erkannt: $tagUid\nAusgestempelt und Feierabend!"
@@ -279,9 +279,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // The stamp must not wait for the position, so an unknown one is looked up afterwards
             if (result is TagScanResult.Started && !result.isPlaceFixedByTag) {
                 val position = determineLocation() ?: return@launch
-                val place = LocationHelper.suggestWorkplace(repository.getAllLocationsDirect(), position)
-                if (repository.correctWorkplace(result.session, place)) {
-                    _notificationMessage.emit("Arbeitsort per Standort angepasst: $place")
+                val place = LocationHelper.suggestLocation(repository.getActiveLocations(), position)
+                if (repository.correctLocation(result.session, place)) {
+                    _notificationMessage.emit("Arbeitsort per Standort angepasst: ${place.name}")
                 }
             }
         }
@@ -351,7 +351,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         startMillis: Long,
         endMillis: Long,
         pauseMinutes: Int,
-        workplace: String,
+        locationId: Long,
         transportation: String?,
         notes: String
     ) {
@@ -361,7 +361,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 startTimeMillis = startMillis,
                 endTimeMillis = endMillis,
                 pauseDurationMinutes = pauseMinutes,
-                workplace = workplace,
+                locationId = locationId,
                 transportation = transportation,
                 notes = notes
             )
@@ -373,7 +373,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun saveProfile(updated: UserProfile) {
         viewModelScope.launch {
             repository.saveProfile(updated)
-            refreshSuggestedWorkplace()
+            refreshSuggestedLocation()
             _notificationMessage.emit("Profil gespeichert")
         }
     }
@@ -404,19 +404,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun addLocation(name: String, assignCurrentCoordinates: Boolean, isHome: Boolean) {
         viewModelScope.launch {
-            // Sessions refer to their location by name
-            if (repository.getAllLocationsDirect().any { it.name.equals(name.trim(), ignoreCase = true) }) {
+            val position = if (assignCurrentCoordinates) determineLocation() else null
+            if (!repository.insertLocation(name.trim(), position?.latitude, position?.longitude, isHome)) {
                 _notificationMessage.emit("Location '${name.trim()}' gibt es bereits")
                 return@launch
             }
-            val position = if (assignCurrentCoordinates) determineLocation() else null
-            repository.insertLocation(
-                name = name.trim(),
-                lat = position?.latitude,
-                lng = position?.longitude,
-                isHome = isHome
-            )
-            refreshSuggestedWorkplace()
+            refreshSuggestedLocation()
             val hint = if (assignCurrentCoordinates && position == null) " – Standort konnte nicht ermittelt werden" else ""
             _notificationMessage.emit("Location '${name.trim()}' hinzugefügt$hint")
         }
@@ -424,18 +417,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteLocation(location: WorkLocation) {
         viewModelScope.launch {
-            if (location.isHome && allLocations.value.count { it.isHome } <= 1) {
+            val active = repository.getActiveLocations()
+            if (location.isHome && active.count { it.isHome } <= 1) {
                 _notificationMessage.emit("Home hat einen Sonderstatus als Referenz-Standort und kann nicht gelöscht werden.")
                 return@launch
             }
-            val list = allLocations.value
-            if (list.size <= 1) {
+            if (active.size <= 1) {
                 _notificationMessage.emit("Mindestens eine Location muss erhalten bleiben.")
                 return@launch
             }
-            repository.deleteLocation(location)
-            refreshSuggestedWorkplace()
-            _notificationMessage.emit("Location '${location.name}' entfernt")
+            val isArchived = repository.deleteLocation(location)
+            refreshSuggestedLocation()
+            _notificationMessage.emit(
+                if (isArchived) "'${location.name}' archiviert, vorhandene Einträge behalten den Ort"
+                else "Location '${location.name}' entfernt"
+            )
+        }
+    }
+
+    fun renameLocation(location: WorkLocation, name: String) {
+        viewModelScope.launch {
+            _notificationMessage.emit(
+                if (repository.renameLocation(location.id, name.trim())) "'${location.name}' heißt jetzt '${name.trim()}'"
+                else "Location '${name.trim()}' gibt es bereits"
+            )
+        }
+    }
+
+    fun restoreLocation(location: WorkLocation) {
+        viewModelScope.launch {
+            _notificationMessage.emit(
+                if (repository.restoreLocation(location)) "'${location.name}' ist wieder auswählbar"
+                else "Location '${location.name}' gibt es bereits"
+            )
         }
     }
 
@@ -447,7 +461,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             repository.updateCoordinates(location.id, position.latitude, position.longitude)
-            refreshSuggestedWorkplace()
+            refreshSuggestedLocation()
             _notificationMessage.emit("Standort für '${location.name}' aktualisiert")
         }
     }
@@ -455,7 +469,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateLocationCoordinates(location: WorkLocation, lat: Double, lng: Double) {
         viewModelScope.launch {
             repository.updateCoordinates(location.id, lat, lng)
-            refreshSuggestedWorkplace()
+            refreshSuggestedLocation()
             _notificationMessage.emit("Koordinaten für '${location.name}' auf der Karte gespeichert")
         }
     }
@@ -517,7 +531,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             balanceUntil = balance.countedUntil,
             sickDaysCount = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, schedule, from, to),
             vacationDaysCount = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, schedule, from, to),
-            workplaceDistribution = daysPerWorkplace(sessionsInMonth),
+            locationDistribution = daysPerLocation(sessionsInMonth),
             sessionsInMonth = sessionsInMonth
         )
     }
@@ -553,12 +567,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             balanceUntil = balance.countedUntil,
             totalSickDays = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, schedule, from, to),
             totalVacationDays = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, schedule, from, to),
-            workplaceDistribution = daysPerWorkplace(sessionsInYear)
+            locationDistribution = daysPerLocation(sessionsInYear)
         )
     }
 
-    private fun daysPerWorkplace(sessions: List<WorkSession>): Map<String, Int> =
-        sessions.groupBy { it.workplace }.mapValues { (_, entries) -> entries.distinctBy { it.date }.size }
+    private fun daysPerLocation(sessions: List<WorkSession>): Map<Long, Int> =
+        sessions.groupBy { it.locationId }.mapValues { (_, entries) -> entries.distinctBy { it.date }.size }
 
     @Suppress("DEPRECATION")
     private fun vibrateFeedback() {

@@ -133,11 +133,7 @@ object TimeUtils {
         else days.joinToString(", ") { names.getValue(it) }
     }
 
-    /** Whether [workplace] is a home location, i.e. needs no commute. */
-    fun isHomeWorkplace(workplace: String, locations: List<WorkLocation>): Boolean =
-        locations.firstOrNull { it.name == workplace }?.isHome ?: isHomeWorkplace(workplace)
-
-    /** Guess by name, for recorded sessions whose location no longer exists. */
+    /** Guess by name, only for migrating data that did not mark home locations yet. */
     fun isHomeWorkplace(workplace: String): Boolean {
         val name = workplace.lowercase(Locale.GERMAN).filter { it.isLetterOrDigit() }
         return name == "home" || name.contains("homeoffice") || name.contains("zuhause")

@@ -20,7 +20,7 @@ class WorkBalanceTest {
     private val june = WorkBalance.monthRange(2026, 6)
 
     private fun work(date: String, hours: Int) =
-        WorkSession(date = date, startTimeMillis = 0, endTimeMillis = hours * 3_600_000L)
+        WorkSession(date = date, startTimeMillis = 0, endTimeMillis = hours * 3_600_000L, locationId = 1)
 
     private fun absence(start: String, end: String, type: AbsenceType = AbsenceType.URLAUB, half: Boolean = false) =
         Absence(startDate = start, endDate = end, type = type, isHalfDay = half)
@@ -196,7 +196,7 @@ class WorkBalanceTest {
         // Order of the list must not matter
         val schedule = WorkSchedule(listOf(partTimeFromJune10th, fullTimeUntilJune9th))
         fun minutes(date: String, minutes: Int) =
-            WorkSession(date = date, startTimeMillis = 0, endTimeMillis = minutes * 60_000L)
+            WorkSession(date = date, startTimeMillis = 0, endTimeMillis = minutes * 60_000L, locationId = 1)
 
         val sessions = listOf(minutes("2026-06-09", 490), minutes("2026-06-10", 370))
         // Tuesday: 8 hours, exact. Wednesday: 6 hours, rounded. Thursday to Sunday: free.
@@ -254,7 +254,7 @@ class WorkBalanceTest {
     @Test
     fun `summing up odd targets leaves no rest`() {
         val schedule = WorkSchedule(listOf(WorkPeriod(dailyTargetHours = 7.7, roundingMode = RoundingMode.EXACT)))
-        val sessions = (1..5).map { WorkSession(date = "2026-06-0$it", startTimeMillis = 0, endTimeMillis = 462 * 60_000L) }
+        val sessions = (1..5).map { WorkSession(date = "2026-06-0$it", startTimeMillis = 0, endTimeMillis = 462 * 60_000L, locationId = 1) }
         assertEquals("0,00 h", TimeUtils.formatDecimalHours(balance(sessions, today = "2026-06-06", schedule = schedule).overtimeHours))
     }
 }
