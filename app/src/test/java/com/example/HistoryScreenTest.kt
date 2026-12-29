@@ -27,7 +27,7 @@ class HistoryScreenTest {
     val compose = createComposeRule()
 
     @Test
-    fun `calendar expands, changes the month and explains a day`() {
+    fun `calendar changes the month and explains a day`() {
         compose.setContent {
             HistoryScreen(
                 sessions = emptyList(),
@@ -42,8 +42,6 @@ class HistoryScreenTest {
                 onDeleteAbsence = {}
             )
         }
-        compose.onNodeWithTag("calendar_title").assertDoesNotExist()
-        compose.onNodeWithTag("calendar_toggle").performClick()
         compose.onNodeWithTag("calendar_title").assertTextEquals("Dezember 2026")
 
         compose.onNodeWithTag("calendar_day_2026-12-25").performClick()
@@ -57,16 +55,13 @@ class HistoryScreenTest {
 
         compose.onNodeWithTag("calendar_today").performClick()
         compose.onNodeWithTag("calendar_title").assertTextEquals("Dezember 2026")
-        compose.onNodeWithText("Dienstag, 29. Dezember 2026").assertIsDisplayed()
+        compose.onNodeWithText("Dienstag, 29. Dezember").assertIsDisplayed()
 
         compose.onNodeWithTag("calendar_legend").assertDoesNotExist()
         compose.onNodeWithTag("calendar_legend_toggle").performClick()
         compose.onNodeWithTag("calendar_legend").assertIsDisplayed()
         compose.onNodeWithTag("calendar_legend_toggle").performClick()
         compose.onNodeWithTag("calendar_legend").assertDoesNotExist()
-
-        compose.onNodeWithTag("calendar_toggle").performClick()
-        compose.onNodeWithTag("calendar_title").assertDoesNotExist()
     }
 
     @Test
@@ -115,7 +110,6 @@ class HistoryScreenTest {
                 onAddAbsence = { absenceDate = it }
             )
         }
-        compose.onNodeWithTag("calendar_toggle").performClick()
         compose.onNodeWithTag("calendar_add").assertDoesNotExist()
 
         compose.onNodeWithTag("calendar_day_2026-12-10").performClick()

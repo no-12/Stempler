@@ -75,8 +75,8 @@ fun HistoryScreen(
         modifier = Modifier
             .fillMaxSize()
             .testTag("history_screen"),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item(key = "calendar") {
             MonthCalendarCard(
@@ -225,24 +225,15 @@ private fun DayHeader(dateStr: String, dateSessions: List<WorkSession>, profile:
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
-            Text(
-                text = TimeUtils.formatDateDisplay(dateStr),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            val dow = TimeUtils.getDayOfWeekDisplay(dateStr)
-            if (dow.isNotBlank()) {
-                Text(
-                    text = dow,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
+        Text(
+            text = "${TimeUtils.getDayOfWeekDisplay(dateStr).take(2)}, ${TimeUtils.formatDateDisplay(dateStr)}",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
+        )
         if (dateSessions.isNotEmpty()) {
             Text(
-                text = "Tag: ${TimeUtils.formatDuration(dayNetExact)} | ${TimeUtils.formatDecimalHours(dayNetRounded / 60.0)}",
+                text = "${TimeUtils.formatDuration(dayNetExact)} | ${TimeUtils.formatDecimalHours(dayNetRounded / 60.0)}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold
