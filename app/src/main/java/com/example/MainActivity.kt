@@ -13,15 +13,19 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
 import com.example.ui.MainApp
 import com.example.ui.MainViewModel
 import com.example.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
     private var nfcAdapter: NfcAdapter? = null
     private var nfcPendingIntent: PendingIntent? = null
+    private var isInForeground = false
+    private var isDispatchEnabled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,6 +40,10 @@ class MainActivity : ComponentActivity() {
         }
         val intent = Intent(this, javaClass).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         nfcPendingIntent = PendingIntent.getActivity(this, 0, intent, flags)
+
+        lifecycleScope.launch {
+            viewModel.isNfcNeeded.collect { updateForegroundDispatch() }
+        }
 
         // Process tag if app was opened via NFC tag scan from background / launcher
         // Only for a genuinely new launch: after rotation, process restore or a start from
@@ -56,16 +64,27 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Enable foreground NFC dispatch when app is open
-        nfcPendingIntent?.let { pendingIntent ->
-            nfcAdapter?.enableForegroundDispatch(this, pendingIntent, null, null)
-        }
+        isInForeground = true
+        updateForegroundDispatch()
     }
 
     override fun onPause() {
         super.onPause()
-        // Disable foreground dispatch when leaving app
-        nfcAdapter?.disableForegroundDispatch(this)
+        // Must happen before the activity is paused completely
+        isInForeground = false
+        updateForegroundDispatch()
+    }
+
+    /** Receives tags directly while the app is open, but only if it has any use for them. */
+    private fun updateForegroundDispatch() {
+        val wanted = isInForeground && viewModel.isNfcNeeded.value
+        if (wanted == isDispatchEnabled) return
+        isDispatchEnabled = wanted
+        if (wanted) {
+            nfcAdapter?.enableForegroundDispatch(this, nfcPendingIntent, null, null)
+        } else {
+            nfcAdapter?.disableForegroundDispatch(this)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.app.Application
 import android.location.Location
+import android.nfc.NfcAdapter
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -14,9 +15,11 @@ import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
+import com.example.data.model.hasRegisteredTag
 import com.example.data.repository.TagScanResult
 import com.example.data.repository.WorkRepository
 import com.example.location.LocationHelper
+import com.example.util.NfcScanComponent
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
 import kotlinx.coroutines.Job
@@ -29,6 +32,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -106,6 +112,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _notificationMessage = MutableSharedFlow<String>()
     val notificationMessage: SharedFlow<String> = _notificationMessage.asSharedFlow()
 
+    // While active, the next scanned tag is only read for the profile and does not stamp
+    private val _isLearningTag = MutableStateFlow(false)
+    val isLearningTag: StateFlow<Boolean> = _isLearningTag.asStateFlow()
+
+    private val _learnedTagUid = MutableStateFlow<String?>(null)
+    val learnedTagUid: StateFlow<String?> = _learnedTagUid.asStateFlow()
+
+    /** Whether the app wants to receive tags while it is in the foreground. */
+    val isNfcNeeded: StateFlow<Boolean> = combine(profile, _isLearningTag) { profile, learning ->
+        learning || profile.hasRegisteredTag
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     private var lastScannedUid: String? = null
     private var lastScanMillis = 0L
 
@@ -122,6 +140,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.ensureDefaultLocationsAndProfile()
             refreshSuggestedWorkplace()
+        }
+
+        // Uses the stored profile only, the default one before loading would switch NFC off
+        viewModelScope.launch {
+            repository.profile.filterNotNull().map { it.hasRegisteredTag }.distinctUntilChanged().collect {
+                NfcScanComponent.setEnabled(application, enabled = it)
+            }
         }
 
         // Live timer tick every 1 second
@@ -212,11 +237,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         lastScannedUid = tagUid
         lastScanMillis = now
 
+        if (_isLearningTag.value) {
+            _isLearningTag.value = false
+            _learnedTagUid.value = tagUid
+            vibrateFeedback()
+            viewModelScope.launch {
+                _notificationMessage.emit("Tag eingelesen. Zum Übernehmen bitte das Profil speichern.")
+            }
+            return
+        }
+
         viewModelScope.launch {
             val result = repository.handleTagScan(tagUid) { locations ->
                 LocationHelper.suggestWorkplace(locations, locationHelper.recentLocation())
             }
-            if (result != TagScanResult.UnknownTag) vibrateFeedback()
             val message = when (result) {
                 is TagScanResult.Started -> {
                     val transport = result.session.transportation
@@ -226,7 +260,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 TagScanResult.Resumed -> "RFID-Tag erkannt: $tagUid\nPause beendet"
                 TagScanResult.Stopped -> "RFID-Tag erkannt: $tagUid\nAusgestempelt und Feierabend!"
                 TagScanResult.UnknownTag -> "Unbekannter RFID-Tag: $tagUid\nNicht gestempelt"
+                TagScanResult.NoTagRegistered -> return@launch
             }
+            if (result != TagScanResult.UnknownTag) vibrateFeedback()
             _notificationMessage.emit(message)
 
             // The stamp must not wait for the position, so an unknown one is looked up afterwards
@@ -238,6 +274,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    fun startLearningTag() {
+        val adapter = NfcAdapter.getDefaultAdapter(getApplication())
+        val problem = when {
+            adapter == null -> "Dieses Gerät unterstützt kein NFC"
+            !adapter.isEnabled -> "Bitte zuerst NFC in den Android-Einstellungen einschalten"
+            else -> null
+        }
+        if (problem == null) {
+            _isLearningTag.value = true
+        } else {
+            viewModelScope.launch { _notificationMessage.emit(problem) }
+        }
+    }
+
+    fun stopLearningTag() {
+        _isLearningTag.value = false
+    }
+
+    fun onLearnedTagShown() {
+        _learnedTagUid.value = null
     }
 
     fun updateSession(session: WorkSession) {

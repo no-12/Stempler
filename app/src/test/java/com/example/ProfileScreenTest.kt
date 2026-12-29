@@ -1,5 +1,8 @@
 package com.example
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -27,6 +30,7 @@ class ProfileScreenTest {
     val compose = createComposeRule()
 
     private var saved: UserProfile? = null
+    private var learnedTag by mutableStateOf<String?>(null)
 
     private fun showProfile() = compose.setContent {
         ProfileScreen(
@@ -37,7 +41,12 @@ class ProfileScreenTest {
             onAddLocation = { _, _, _ -> },
             onAssignGpsLocation = {},
             onUpdateLocationCoordinates = { _, _, _ -> },
-            onDeleteLocation = {}
+            onDeleteLocation = {},
+            isLearningTag = false,
+            learnedTagUid = learnedTag,
+            onStartLearningTag = { learnedTag = "04:5B:3A" },
+            onStopLearningTag = {},
+            onLearnedTagShown = { learnedTag = null }
         )
     }
 
@@ -63,5 +72,13 @@ class ProfileScreenTest {
         scrollTo("profile_daily_hours_input").performTextReplacement("7,5")
         scrollTo("save_profile_button").performClick()
         assertEquals(7.5, saved!!.dailyTargetHours, 0.0)
+    }
+
+    @Test
+    fun `scanned tag is taken over and saved with the profile`() {
+        showProfile()
+        scrollTo("learn_tag_button").performClick()
+        scrollTo("save_profile_button").performClick()
+        assertEquals("04:5B:3A", saved?.registeredTagUid)
     }
 }

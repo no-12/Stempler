@@ -6,6 +6,7 @@ import com.example.data.model.Absence
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
+import com.example.data.model.hasRegisteredTag
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,7 @@ sealed interface TagScanResult {
     data object Resumed : TagScanResult
     data object Stopped : TagScanResult
     data object UnknownTag : TagScanResult
+    data object NoTagRegistered : TagScanResult
 }
 
 class WorkRepository(private val db: WorkDatabase) {
@@ -119,8 +121,8 @@ class WorkRepository(private val db: WorkDatabase) {
         suggestWorkplace: (List<WorkLocation>) -> String
     ): TagScanResult = db.withTransaction {
         val profile = getProfileDirect()
-        val registeredUid = normalizeTagUid(profile.registeredTagUid)
-        if (registeredUid.isNotEmpty() && registeredUid != normalizeTagUid(tagUid)) {
+        if (!profile.hasRegisteredTag) return@withTransaction TagScanResult.NoTagRegistered
+        if (normalizeTagUid(profile.registeredTagUid) != normalizeTagUid(tagUid)) {
             return@withTransaction TagScanResult.UnknownTag
         }
 
