@@ -52,7 +52,7 @@ fun SettingsListCard(
     }
 }
 
-/** Tapping the row edits the entry. [badge] also highlights it, without [onDelete] it cannot be deleted. */
+/** Tapping the row edits the entry. [badge] also highlights it, [action] is shown at the end. */
 @Composable
 fun SettingsRow(
     title: String,
@@ -60,10 +60,8 @@ fun SettingsRow(
     summary: String,
     details: String,
     onEdit: () -> Unit,
-    onDelete: (() -> Unit)?,
-    deleteDescription: String,
     testTag: String,
-    deleteTestTag: String
+    action: (@Composable () -> Unit)? = null
 ) {
     Surface(
         onClick = onEdit,
@@ -97,17 +95,20 @@ fun SettingsRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (onDelete != null) {
-                IconButton(onClick = onDelete, modifier = Modifier.testTag(deleteTestTag)) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = deleteDescription,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+            action?.invoke()
         }
+    }
+}
+
+@Composable
+fun DeleteButton(description: String, onClick: () -> Unit, testTag: String) {
+    IconButton(onClick = onClick, modifier = Modifier.testTag(testTag)) {
+        Icon(
+            Icons.Default.Delete,
+            contentDescription = description,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 

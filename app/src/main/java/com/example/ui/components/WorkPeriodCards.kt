@@ -56,10 +56,12 @@ fun WorkPeriodsCard(
                 details = "${period.yearlyVacationAllowance} Urlaubstage / Jahr • ${period.roundingMode.displayName} • " +
                     (period.federalState?.displayName ?: "bundesweite Feiertage"),
                 onEdit = { editing = period },
-                onDelete = { deleting = period }.takeIf { schedule.periods.size > 1 },
-                deleteDescription = "Zeitraum löschen",
                 testTag = "period_${period.id}",
-                deleteTestTag = "delete_period_${period.id}"
+                action = {
+                    if (schedule.periods.size > 1) {
+                        DeleteButton("Zeitraum löschen", { deleting = period }, "delete_period_${period.id}")
+                    }
+                }
             )
         }
     }
