@@ -87,4 +87,26 @@ class LocationRepositoryTest {
         repository.updateSession(sessions()[0].copy(locationId = office))
         assertEquals(5.6, sessions()[0].distanceKm!!, 0.1)
     }
+
+    @Test
+    fun `there is only one home`() = runBlocking {
+        val old = location("Home").id
+        move(old, 50.0)
+        move(location("Office").id, 50.1)
+        record(old)
+        // It may have the same name as the one it replaces, but not that of another location
+        assertFalse(repository.saveLocation(WorkLocation(name = "Office", isHome = true)))
+        assertTrue(repository.saveLocation(WorkLocation(name = "Home", latitude = 50.05, longitude = 8.0, isHome = true)))
+        val home = repository.getActiveLocations().single { it.isHome }
+        assertTrue(home.id != old)
+        assertEquals(old, sessions().single().locationId)
+        record(location("Office").id)
+        assertEquals(5.6, sessions()[1].distanceKm!!, 0.1)
+
+        // Editing it replaces nothing, restoring the old one does
+        assertTrue(repository.saveLocation(home.copy(name = "Neue Wohnung")))
+        assertEquals(home.id, repository.getActiveLocations().single { it.isHome }.id)
+        assertTrue(repository.restoreLocation(repository.allLocations.first().single { it.id == old }))
+        assertEquals(old, repository.getActiveLocations().single { it.isHome }.id)
+    }
 }

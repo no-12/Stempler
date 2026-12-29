@@ -125,17 +125,29 @@ class WorkRepository(private val db: WorkDatabase) {
         return locationDao.getAllLocationsList().filter { !it.isArchived }
     }
 
-    /** Names are unique among the active locations. */
-    private suspend fun isNameFree(name: String, exceptId: Long): Boolean =
-        getActiveLocations().none { it.id != exceptId && it.name.equals(name, ignoreCase = true) }
+    /**
+     * Names are unique among the active locations. There is only one home, so the previous one
+     * does not count if [location] replaces it.
+     */
+    private suspend fun isNameFree(location: WorkLocation): Boolean = getActiveLocations().none {
+        it.id != location.id && !(location.isHome && it.isHome) && it.name.equals(location.name, ignoreCase = true)
+    }
+
+    /** Archives the previous home if [location] is the new one. Archived, it stays the home of old sessions. */
+    private suspend fun replaceHome(location: WorkLocation) {
+        if (!location.isHome) return
+        getActiveLocations().filter { it.isHome && it.id != location.id }.forEach { locationDao.archive(it.id) }
+    }
 
     /**
      * Creates (id 0) or updates a location. Returns false if another one already has this name.
+     * A new home replaces the previous one.
      * A tag stands for one location only, so it is taken away from any other one.
      * Recorded distances stay as they are, so that they are still right after moving.
      */
     suspend fun saveLocation(location: WorkLocation): Boolean = db.withTransaction {
-        if (!isNameFree(location.name, exceptId = location.id)) return@withTransaction false
+        if (!isNameFree(location)) return@withTransaction false
+        replaceHome(location)
         locationDao.getAllLocationsList().filter { it.id != location.id }.findByTag(location.tagUid)
             ?.let { locationDao.saveLocation(it.copy(tagUid = "")) }
         locationDao.saveLocation(location)
@@ -143,9 +155,12 @@ class WorkRepository(private val db: WorkDatabase) {
         true
     }
 
-    /** Returns false if another location took over the name in the meantime. */
+    /** Returns false if another location took over the name in the meantime. A home replaces the current one. */
     suspend fun restoreLocation(location: WorkLocation): Boolean = db.withTransaction {
-        isNameFree(location.name, exceptId = location.id).also { if (it) locationDao.restore(location.id) }
+        if (!isNameFree(location)) return@withTransaction false
+        replaceHome(location)
+        locationDao.restore(location.id)
+        true
     }
 
     private suspend fun fillUnknownDistances() {

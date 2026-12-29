@@ -60,7 +60,7 @@ fun LocationsCard(
 
     SettingsListCard(
         title = "Locations & Arbeitsstätten",
-        hint = "Zieht eine Arbeitsstätte um, lege sie neu an und lösche die alte. Vorhandene Einträge behalten ihren Ort. Zum Bearbeiten auf eine Location tippen.",
+        hint = "Zieht eine Arbeitsstätte um, lege sie neu an und lösche die alte. Ziehst du um, lege ein neues Zuhause an. Vorhandene Einträge behalten ihren Ort. Zum Bearbeiten auf eine Location tippen.",
         onAdd = { editing = WorkLocation(name = "") },
         testTag = "locations_card",
         addTestTag = "add_location_button"
@@ -81,9 +81,8 @@ fun LocationsCard(
                     location.tagText()?.let { "Tag $it" } ?: "Kein Tag"
                 ).joinToString(" • "),
                 onEdit = { editing = location },
-                // The last home is needed for distances
-                onDelete = { deleting = location }
-                    .takeIf { active.size > 1 && (!location.isHome || active.count { it.isHome } > 1) },
+                // The home is needed for distances and can only be replaced
+                onDelete = { deleting = location }.takeIf { active.size > 1 && !location.isHome },
                 deleteDescription = "${location.name} löschen",
                 testTag = "location_${location.id}",
                 deleteTestTag = "delete_location_${location.id}"
@@ -100,7 +99,7 @@ fun LocationsCard(
             if (showArchived) archived.forEach { location ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        location.name,
+                        if (location.isHome) "${location.name} (Zuhause)" else location.name,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f).padding(start = 12.dp)
@@ -190,7 +189,9 @@ private fun LocationDialog(
         if (result.values.any { it }) locate() else positionError = "Ohne Berechtigung ist der Standort nicht bekannt"
     }
 
-    val isNameTaken = others.any { it.name.equals(draft.name.trim(), ignoreCase = true) }
+    val currentHome = others.firstOrNull { it.isHome }
+    // A new home replaces the current one and may take over its name
+    val isNameTaken = others.any { !(draft.isHome && it.isHome) && it.name.equals(draft.name.trim(), ignoreCase = true) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -225,6 +226,14 @@ private fun LocationDialog(
                             modifier = Modifier.testTag("location_home")
                         )
                         Text("Zuhause (keine Anreise)", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (draft.isHome && currentHome != null) {
+                        Text(
+                            "Ersetzt '${currentHome.name}'. Das bisherige Zuhause wird archiviert und verliert seinen NFC-Tag, vorhandene Einträge bleiben gleich.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("location_replaces_home")
+                        )
                     }
                 }
 
@@ -301,11 +310,10 @@ private fun LocationDialog(
     )
 
     if (showMap) {
-        val home = others.firstOrNull { it.isHome }
         LocationMapPickerDialog(
             location = draft,
             currentDeviceCoords = deviceCoordinates,
-            homeCoords = home?.latitude?.let { latitude -> home.longitude?.let { latitude to it } },
+            homeCoords = currentHome?.latitude?.let { latitude -> currentHome.longitude?.let { latitude to it } },
             onDismiss = { showMap = false },
             onSaveCoordinates = { latitude, longitude ->
                 draft = draft.copy(latitude = latitude, longitude = longitude)

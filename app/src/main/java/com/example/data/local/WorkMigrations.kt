@@ -269,3 +269,13 @@ internal val MIGRATION_8_9 = object : Migration(8, 9) {
         }
     }
 }
+
+/** There is only one home. The first one stays because distances were always calculated from it. */
+internal val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "UPDATE `work_locations` SET `isArchived` = 1, `tagUid` = '' WHERE `isHome` = 1 AND `isArchived` = 0 " +
+                "AND `id` > (SELECT MIN(`id`) FROM `work_locations` WHERE `isHome` = 1 AND `isArchived` = 0)"
+        )
+    }
+}
