@@ -30,12 +30,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Absence
-import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.ui.MainViewModel
 import com.example.ui.rememberToday
 import com.example.util.TimeUtils
+import com.example.util.WorkBalance
+import com.example.util.WorkSchedule
 import java.util.Locale
 
 @Composable
@@ -44,7 +45,8 @@ fun StatisticsScreen(
     sessions: List<WorkSession>,
     locations: List<WorkLocation>,
     absences: List<Absence>,
-    profile: UserProfile,
+    schedule: WorkSchedule,
+    vacationAdjustments: Map<Int, Double>,
     selectedYear: Int,
     selectedMonth: Int,
     onPeriodChange: (year: Int, month: Int) -> Unit
@@ -53,12 +55,18 @@ fun StatisticsScreen(
     var isYearlyView by remember { mutableStateOf(false) }
 
     val today = rememberToday()
-    val monthData = remember(today, sessions, absences, profile, selectedYear, selectedMonth) {
-        viewModel.calculateMonthlyOverview(sessions, absences, profile, selectedYear, selectedMonth)
+    val monthData = remember(today, sessions, absences, schedule, selectedYear, selectedMonth) {
+        viewModel.calculateMonthlyOverview(sessions, absences, schedule, selectedYear, selectedMonth)
     }
 
-    val yearData = remember(today, sessions, absences, profile, selectedYear) {
-        viewModel.calculateYearlyOverview(sessions, absences, profile, selectedYear)
+    val yearData = remember(today, sessions, absences, schedule, selectedYear) {
+        viewModel.calculateYearlyOverview(sessions, absences, schedule, selectedYear)
+    }
+
+    val roundingModes = remember(schedule, isYearlyView, selectedYear, selectedMonth) {
+        val (from, to) = if (isYearlyView) WorkBalance.yearRange(selectedYear)
+        else WorkBalance.monthRange(selectedYear, selectedMonth)
+        schedule.roundingModes(from, to)
     }
 
     LazyColumn(
@@ -127,7 +135,7 @@ fun StatisticsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Rundung: ${profile.roundingMode.displayName}",
+                            text = "Rundung: " + (roundingModes.singleOrNull()?.displayName ?: "je nach Zeitraum"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -315,9 +323,10 @@ fun StatisticsScreen(
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
-                            val remaining = (profile.yearlyVacationAllowance - yearData.totalVacationDays).coerceAtLeast(0.0)
+                            val entitlement = schedule.vacationEntitlement(selectedYear, vacationAdjustments[selectedYear] ?: 0.0)
+                            val remaining = (entitlement - yearData.totalVacationDays).coerceAtLeast(0.0)
                             Text(
-                                text = "Rest: ${String.format(Locale.GERMAN, "%.1f", remaining)} d",
+                                text = "Rest: ${TimeUtils.formatDays(remaining)} von ${TimeUtils.formatDays(entitlement)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

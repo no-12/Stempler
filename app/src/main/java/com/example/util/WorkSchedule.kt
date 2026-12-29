@@ -1,0 +1,48 @@
+package com.example.util
+
+import com.example.data.model.RoundingMode
+import com.example.data.model.WorkPeriod
+
+/** All [WorkPeriod]s; answers which settings applied on a certain day ("yyyy-MM-dd"). */
+data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeriod())) {
+
+    init {
+        require(unsorted.isNotEmpty()) { "At least one period is needed" }
+    }
+
+    /** Oldest first. */
+    val periods: List<WorkPeriod> = unsorted.sortedBy { it.validFrom.orEmpty() }
+
+    private val workDays = periods.associateWith { TimeUtils.parseWorkDaysCsv(it.regularWorkDaysCsv) }
+
+    /** The period [day] lies in, or null before the start of the first one. */
+    fun periodAt(day: String): WorkPeriod? = periods.lastOrNull { it.validFrom.orEmpty() <= day }
+
+    /** Like [periodAt], but days before the start use the first period, e.g. for rounding. */
+    fun settingsAt(day: String): WorkPeriod = periodAt(day) ?: periods.first()
+
+    fun roundingAt(day: String): RoundingMode = settingsAt(day).roundingMode
+
+    /** The rounding modes used in the given time, usually only one. */
+    fun roundingModes(from: String, to: String): Set<RoundingMode> =
+        (listOf(settingsAt(from)) + periods.filter { it.validFrom.orEmpty() in from..to }).map { it.roundingMode }.toSet()
+
+    fun holidayAt(day: String): String? =
+        WorkBalance.publicHolidays(day.take(4).toInt(), settingsAt(day).federalState)[day]
+
+    /** Regular work day, even if it is a public holiday. */
+    fun isRegularWorkDay(day: String): Boolean =
+        periodAt(day)?.let { WorkBalance.dayOfWeek(day) in workDays.getValue(it) } ?: false
+
+    /** Regular work day that is no public holiday; only these have target hours and use up vacation. */
+    fun isWorkDay(day: String): Boolean = isRegularWorkDay(day) && holidayAt(day) == null
+
+    /**
+     * Vacation days of a whole year. Every month adds a twelfth of the yearly allowance that applies
+     * on its first day; months before the first period do not count.
+     */
+    fun vacationEntitlement(year: Int, adjustment: Double = 0.0): Double =
+        (1..12).sumOf { month ->
+            periodAt(WorkBalance.monthRange(year, month).first)?.yearlyVacationAllowance ?: 0
+        } / 12.0 + adjustment
+}

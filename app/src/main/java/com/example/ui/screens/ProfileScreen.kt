@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Business
@@ -27,27 +26,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.example.data.model.FederalState
-import com.example.data.model.RoundingMode
 import com.example.data.model.TransportOptions
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
+import com.example.data.model.WorkPeriod
 import com.example.data.model.findByTag
 import com.example.data.model.normalizeTagUid
 import com.example.ui.TagTarget
 import com.example.ui.components.LocationMapPickerDialog
+import com.example.ui.components.VacationCard
+import com.example.ui.components.WorkPeriodsCard
 import com.example.util.TimeUtils
-import com.example.util.parseDecimal
+import com.example.util.WorkSchedule
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreen(
     profile: UserProfile,
+    schedule: WorkSchedule,
+    vacationAdjustments: Map<Int, Double>, // year to days
+    today: String,
+    onSavePeriod: (WorkPeriod) -> Unit,
+    onDeletePeriod: (WorkPeriod) -> Unit,
+    onSaveVacationAdjustment: (year: Int, days: Double) -> Unit,
     locations: List<WorkLocation>,
     currentDeviceCoords: Pair<Double, Double>?,
     onSaveProfile: (UserProfile) -> Unit,
@@ -64,18 +69,8 @@ fun ProfileScreen(
 ) {
     val context = LocalContext.current
 
-    var dailyHoursStr by remember(profile) { mutableStateOf(profile.dailyTargetHours.toString().replace('.', ',')) }
     var defaultTransportation by remember(profile) { mutableStateOf(profile.defaultTransportation) }
-    var roundingMode by remember(profile) { mutableStateOf(profile.roundingMode) }
     var registeredTagUid by remember(profile) { mutableStateOf(profile.registeredTagUid) }
-    var vacationAllowanceStr by remember(profile) { mutableStateOf(profile.yearlyVacationAllowance.toString()) }
-
-    var federalState by remember(profile) { mutableStateOf(profile.federalState) }
-
-    var selectedDays by remember(profile) {
-        mutableStateOf(TimeUtils.parseWorkDaysCsv(profile.regularWorkDaysCsv))
-    }
-
     LaunchedEffect(learnedTagUid) {
         if (learnedTagUid != null) {
             registeredTagUid = learnedTagUid
@@ -121,9 +116,6 @@ fun ProfileScreen(
             locationPermissionLauncher.launch(permissions)
         }
     }
-
-    val dailyHours = parseDecimal(dailyHoursStr)?.takeIf { it > 0 && it <= 24 }
-    val vacationAllowance = vacationAllowanceStr.trim().toIntOrNull()?.takeIf { it in 0..366 }
 
     LazyColumn(
         modifier = Modifier
@@ -321,109 +313,17 @@ fun ProfileScreen(
             }
         }
 
-        // Section: Arbeitszeit & Arbeitstage
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Arbeitszeit",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+            WorkPeriodsCard(schedule = schedule, today = today, onSave = onSavePeriod, onDelete = onDeletePeriod)
+        }
 
-                    OutlinedTextField(
-                        value = dailyHoursStr,
-                        onValueChange = { dailyHoursStr = it },
-                        label = { Text("Soll-Stunden / Tag") },
-                        singleLine = true,
-                        isError = dailyHours == null,
-                        supportingText = if (dailyHours == null) {
-                            { Text("Bitte eine Zahl bis 24 eingeben, z. B. 7,5") }
-                        } else null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth().testTag("profile_daily_hours_input")
-                    )
-
-                    ProfileDropdown(
-                        label = "Rundung",
-                        options = RoundingMode.values().toList(),
-                        selected = roundingMode,
-                        optionLabel = { it.displayName },
-                        onSelect = { roundingMode = it },
-                        testTag = "profile_rounding_dropdown",
-                        optionTestTag = { "rounding_${it.name}" }
-                    )
-
-                    Text(
-                        text = "Konkrete Arbeitstage:",
-                        style = MaterialTheme.typography.labelMedium
-                    )
-
-                    // Weekday Filter Chips
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        daysOfWeek.take(5).forEach { (id, label) ->
-                            val isSelected = selectedDays.contains(id)
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    selectedDays = if (isSelected) selectedDays - id else selectedDays + id
-                                },
-                                label = { Text(label.substring(0, 2), fontSize = 12.sp) },
-                                modifier = Modifier.testTag("chip_dow_$id")
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        daysOfWeek.drop(5).forEach { (id, label) ->
-                            val isSelected = selectedDays.contains(id)
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    selectedDays = if (isSelected) selectedDays - id else selectedDays + id
-                                },
-                                label = { Text(label.substring(0, 2), fontSize = 12.sp) },
-                                modifier = Modifier.testTag("chip_dow_$id")
-                            )
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = vacationAllowanceStr,
-                        onValueChange = { vacationAllowanceStr = it },
-                        label = { Text("Jahresurlaubsanspruch (Tage)") },
-                        singleLine = true,
-                        isError = vacationAllowance == null,
-                        supportingText = if (vacationAllowance == null) {
-                            { Text("Bitte ganze Tage eingeben, z. B. 30") }
-                        } else null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth().testTag("profile_vacation_allowance_input")
-                    )
-
-                    ProfileDropdown(
-                        label = "Bundesland (für Feiertage)",
-                        options = listOf(null) + FederalState.values(),
-                        selected = federalState,
-                        optionLabel = { it?.displayName ?: "Nur bundesweite Feiertage" },
-                        onSelect = { federalState = it },
-                        testTag = "profile_federal_state_dropdown",
-                        optionTestTag = { "federal_state_${it?.name ?: "none"}" },
-                        supportingText = "Feiertage, die nur in manchen Gemeinden gelten (z. B. Mariä Himmelfahrt in Bayern), bitte als Sonderurlaub eintragen."
-                    )
-                }
-            }
+        item {
+            VacationCard(
+                schedule = schedule,
+                adjustments = vacationAdjustments,
+                initialYear = today.take(4).toInt(),
+                onSaveAdjustment = onSaveVacationAdjustment
+            )
         }
 
         // Section: Transportmittel
@@ -519,19 +419,12 @@ fun ProfileScreen(
         item {
             Button(
                 onClick = {
-                    if (dailyHours == null || vacationAllowance == null || selectedDays.isEmpty()) return@Button
                     val updated = profile.copy(
-                        dailyTargetHours = dailyHours,
-                        regularWorkDaysCsv = selectedDays.sorted().joinToString(","),
                         defaultTransportation = defaultTransportation,
-                        roundingMode = roundingMode,
-                        registeredTagUid = registeredTagUid,
-                        yearlyVacationAllowance = vacationAllowance,
-                        federalState = federalState
+                        registeredTagUid = registeredTagUid
                     )
                     onSaveProfile(updated)
                 },
-                enabled = dailyHours != null && vacationAllowance != null && selectedDays.isNotEmpty(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -634,50 +527,6 @@ fun ProfileScreen(
                 locationForMapPicker = null
             }
         )
-    }
-}
-
-/** Read-only field that opens a menu with all options. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> ProfileDropdown(
-    label: String,
-    options: List<T>,
-    selected: T,
-    optionLabel: (T) -> String,
-    onSelect: (T) -> Unit,
-    testTag: String,
-    optionTestTag: (T) -> String,
-    supportingText: String? = null
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
-            value = optionLabel(selected),
-            onValueChange = {},
-            readOnly = true,
-            singleLine = true,
-            label = { Text(label) },
-            supportingText = supportingText?.let { { Text(it) } },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                .testTag(testTag)
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(optionLabel(option)) },
-                    onClick = {
-                        onSelect(option)
-                        expanded = false
-                    },
-                    modifier = Modifier.testTag(optionTestTag(option))
-                )
-            }
-        }
     }
 }
 

@@ -14,6 +14,7 @@ import com.example.data.model.AbsenceType
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
+import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
 import com.example.data.repository.TagScanResult
 import com.example.data.repository.WorkRepository
@@ -21,6 +22,7 @@ import com.example.location.LocationHelper
 import com.example.util.NfcScanComponent
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
+import com.example.util.WorkSchedule
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -98,6 +100,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             dbProfile ?: defaultProfile
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, UserProfile())
+
+    val schedule: StateFlow<WorkSchedule> = repository.schedule
+        .stateIn(viewModelScope, SharingStarted.Eagerly, WorkSchedule())
+
+    val vacationAdjustments: StateFlow<Map<Int, Double>> = repository.vacationAdjustments
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     // Live counter for ongoing session duration in seconds
     private val _liveDurationSeconds = MutableStateFlow(0L)
@@ -370,6 +378,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun savePeriod(period: WorkPeriod) {
+        viewModelScope.launch {
+            _notificationMessage.emit(
+                if (repository.savePeriod(period)) "Arbeitszeit gespeichert"
+                else "An diesem Tag beginnt schon ein anderer Zeitraum"
+            )
+        }
+    }
+
+    fun deletePeriod(period: WorkPeriod) {
+        viewModelScope.launch {
+            if (repository.deletePeriod(period)) _notificationMessage.emit("Zeitraum gelöscht")
+        }
+    }
+
+    fun saveVacationAdjustment(year: Int, days: Double) {
+        viewModelScope.launch {
+            repository.saveVacationAdjustment(year, days)
+            _notificationMessage.emit("Urlaubskorrektur für $year gespeichert")
+        }
+    }
+
     // --- Dynamic Locations Management ---
 
     fun addLocation(name: String, assignCurrentCoordinates: Boolean, isHome: Boolean) {
@@ -451,7 +481,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun calculateMonthlyOverview(
         sessions: List<WorkSession>,
         absences: List<Absence>,
-        prof: UserProfile,
+        schedule: WorkSchedule,
         year: Int,
         month: Int
     ): MonthOverviewData {
@@ -464,13 +494,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         sessionsInMonth.forEach { session ->
             val netMin = TimeUtils.calculateNetMinutes(session)
             totalNetMinutesExact += netMin
-            val roundedMin = TimeUtils.roundMinutes(netMin, prof.roundingMode)
+            val roundedMin = TimeUtils.roundMinutes(netMin, schedule.roundingAt(session.date))
             totalNetMinutesRounded += roundedMin
 
         }
 
         val (from, to) = WorkBalance.monthRange(year, month)
-        val balance = WorkBalance.calculate(sessions, absences, prof, from, to)
+        val balance = WorkBalance.calculate(sessions, absences, schedule, from, to)
 
         val monthName = SimpleDateFormat("MMMM", Locale.GERMAN).format(GregorianCalendar(year, month - 1, 1).time)
 
@@ -485,8 +515,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             targetHours = balance.targetHours,
             overtimeHours = balance.overtimeHours,
             balanceUntil = balance.countedUntil,
-            sickDaysCount = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, prof, from, to),
-            vacationDaysCount = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, prof, from, to),
+            sickDaysCount = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, schedule, from, to),
+            vacationDaysCount = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, schedule, from, to),
             workplaceDistribution = daysPerWorkplace(sessionsInMonth),
             sessionsInMonth = sessionsInMonth
         )
@@ -495,7 +525,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun calculateYearlyOverview(
         sessions: List<WorkSession>,
         absences: List<Absence>,
-        prof: UserProfile,
+        schedule: WorkSchedule,
         year: Int
     ): YearOverviewData {
         val yearPrefix = String.format(Locale.ROOT, "%04d", year)
@@ -507,12 +537,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         sessionsInYear.forEach { session ->
             val netMin = TimeUtils.calculateNetMinutes(session)
             totalNetMinutesExact += netMin
-            val roundedMin = TimeUtils.roundMinutes(netMin, prof.roundingMode)
+            val roundedMin = TimeUtils.roundMinutes(netMin, schedule.roundingAt(session.date))
             totalNetMinutesRounded += roundedMin
         }
 
         val (from, to) = WorkBalance.yearRange(year)
-        val balance = WorkBalance.calculate(sessions, absences, prof, from, to)
+        val balance = WorkBalance.calculate(sessions, absences, schedule, from, to)
 
         return YearOverviewData(
             year = year,
@@ -521,8 +551,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             targetHours = balance.targetHours,
             overtimeHours = balance.overtimeHours,
             balanceUntil = balance.countedUntil,
-            totalSickDays = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, prof, from, to),
-            totalVacationDays = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, prof, from, to),
+            totalSickDays = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, schedule, from, to),
+            totalVacationDays = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, schedule, from, to),
             workplaceDistribution = daysPerWorkplace(sessionsInYear)
         )
     }

@@ -4,7 +4,6 @@ import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.FederalState
 import com.example.data.model.FederalState.*
-import com.example.data.model.UserProfile
 import com.example.data.model.WorkSession
 import java.text.ParseException
 import java.text.SimpleDateFormat
@@ -51,7 +50,7 @@ object WorkBalance {
     fun calculate(
         sessions: List<WorkSession>,
         absences: List<Absence>,
-        profile: UserProfile,
+        schedule: WorkSchedule,
         from: String,
         to: String,
         today: String = today()
@@ -64,21 +63,21 @@ object WorkBalance {
             firstSession != null && it >= firstSession && (it < today || (it == today && countToday))
         }
 
-        val workDays = TimeUtils.parseWorkDaysCsv(profile.regularWorkDaysCsv)
-        val targetDays = dueDays.filter { isWorkDay(it, workDays, profile.federalState) }
+        val targetDays = dueDays.filter { schedule.isWorkDay(it) }
+        fun target(day: String) = schedule.settingsAt(day).dailyTargetHours
         val normalizedAbsences = normalize(absences)
 
-        val targetHours = targetDays.size * profile.dailyTargetHours
-        val creditedHours = targetDays.sumOf { absentFraction(it, normalizedAbsences) } * profile.dailyTargetHours
+        val targetHours = targetDays.sumOf { target(it) }
+        val creditedHours = targetDays.sumOf { absentFraction(it, normalizedAbsences) * target(it) }
         val workedMinutes = dueDays.sumOf { day ->
             sessionsByDate[day].orEmpty().sumOf {
-                TimeUtils.roundMinutes(TimeUtils.calculateNetMinutes(it), profile.roundingMode)
+                TimeUtils.roundMinutes(TimeUtils.calculateNetMinutes(it), schedule.roundingAt(day))
             }
         }
         return Balance(
             targetHours = targetHours,
             creditedHours = creditedHours,
-            overtimeHours = workedMinutes / 60.0 + creditedHours - targetHours,
+            overtimeHours = withoutRoundingNoise(workedMinutes / 60.0 + creditedHours - targetHours),
             countedUntil = dueDays.lastOrNull()
         )
     }
@@ -87,20 +86,19 @@ object WorkBalance {
     fun absenceDays(
         absences: List<Absence>,
         type: AbsenceType,
-        profile: UserProfile,
+        schedule: WorkSchedule,
         from: String,
         to: String
     ): Double {
         val ofType = normalize(absences.filter { it.type == type })
         if (ofType.isEmpty()) return 0.0
-        val workDays = TimeUtils.parseWorkDaysCsv(profile.regularWorkDaysCsv)
-        return daysBetween(from, to).filter { isWorkDay(it, workDays, profile.federalState) }.sumOf { absentFraction(it, ofType) }
+        return daysBetween(from, to).filter { schedule.isWorkDay(it) }.sumOf { absentFraction(it, ofType) }
     }
 
     /** Length of a single absence in work days. */
-    fun absenceDays(absence: Absence, profile: UserProfile): Double {
+    fun absenceDays(absence: Absence, schedule: WorkSchedule): Double {
         val (normalized) = normalize(listOf(absence)).ifEmpty { return 0.0 }
-        return absenceDays(listOf(normalized), absence.type, profile, normalized.startDate, normalized.endDate)
+        return absenceDays(listOf(normalized), absence.type, schedule, normalized.startDate, normalized.endDate)
     }
 
     fun monthRange(year: Int, month: Int): Pair<String, String> {
@@ -184,24 +182,22 @@ object WorkBalance {
     fun calendarMonth(
         sessions: List<WorkSession>,
         absences: List<Absence>,
-        profile: UserProfile,
+        schedule: WorkSchedule,
         year: Int,
         month: Int
     ): List<CalendarDay> {
         val (from, to) = monthRange(year, month)
         val sessionsByDate = sessions.groupBy { it.date }
-        val holidays = publicHolidays(year, profile.federalState)
-        val workDays = TimeUtils.parseWorkDaysCsv(profile.regularWorkDaysCsv)
         val normalizedAbsences = normalize(absences)
 
         return daysBetween(from, to).map { day ->
             CalendarDay(
                 date = day,
                 dayOfWeek = dayOfWeek(day),
-                isRegularWorkDay = dayOfWeek(day) in workDays,
-                holiday = holidays[day],
+                isRegularWorkDay = schedule.isRegularWorkDay(day),
+                holiday = schedule.holidayAt(day),
                 // As in the statistics, absences only count on work days
-                absences = if (isWorkDay(day, workDays, profile.federalState)) {
+                absences = if (schedule.isWorkDay(day)) {
                     normalizedAbsences.filter { day in it.startDate..it.endDate }
                 } else emptyList(),
                 workedMinutes = sessionsByDate[day]?.sumOf { TimeUtils.calculateNetMinutes(it) }
@@ -209,19 +205,14 @@ object WorkBalance {
         }
     }
 
-    /** Regular work day of the profile that is no public holiday; only these count for absences. */
-    fun isWorkDay(day: String, profile: UserProfile): Boolean =
-        isWorkDay(day, TimeUtils.parseWorkDaysCsv(profile.regularWorkDaysCsv), profile.federalState)
-
     /** 1 = Monday .. 7 = Sunday */
-    private fun dayOfWeek(day: String): Int {
+    internal fun dayOfWeek(day: String): Int {
         val dayOfWeek = calendarOf(day).get(Calendar.DAY_OF_WEEK)
         return if (dayOfWeek == Calendar.SUNDAY) 7 else dayOfWeek - 1
     }
 
-    private fun isWorkDay(day: String, workDays: Set<Int>, state: FederalState?): Boolean {
-        return dayOfWeek(day) in workDays && day !in publicHolidays(day.take(4).toInt(), state)
-    }
+    /** Adding up targets like 7.7 hours must not show as "-0,00". */
+    private fun withoutRoundingNoise(hours: Double): Double = Math.round(hours * 1e6) / 1e6
 
     internal fun daysBetween(from: String, to: String): List<String> {
         val calendar = calendarOf(from)

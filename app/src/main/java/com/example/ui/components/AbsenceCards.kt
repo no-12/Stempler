@@ -13,14 +13,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
-import com.example.data.model.UserProfile
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
+import com.example.util.WorkSchedule
 import java.util.Locale
 
 @Composable
-fun AbsenceCard(absence: Absence, profile: UserProfile, onDelete: () -> Unit) {
-    val effectiveDays = WorkBalance.absenceDays(absence, profile)
+fun AbsenceCard(absence: Absence, schedule: WorkSchedule, onDelete: () -> Unit) {
+    val effectiveDays = WorkBalance.absenceDays(absence, schedule)
 
     Card(
         modifier = Modifier

@@ -11,7 +11,9 @@ import com.example.data.model.AbsenceType
 import com.example.data.model.FederalState
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
+import com.example.data.model.VacationAdjustment
 import com.example.data.model.WorkLocation
+import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
 
 class Converters {
@@ -38,8 +40,10 @@ class Converters {
 }
 
 @Database(
-    entities = [WorkSession::class, Absence::class, UserProfile::class, WorkLocation::class],
-    version = 7,
+    entities = [WorkSession::class, Absence::class, UserProfile::class, WorkLocation::class,
+        WorkPeriod::class, VacationAdjustment::class
+    ],
+    version = 8,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -48,6 +52,8 @@ abstract class WorkDatabase : RoomDatabase() {
     abstract fun absenceDao(): AbsenceDao
     abstract fun userProfileDao(): UserProfileDao
     abstract fun workLocationDao(): WorkLocationDao
+    abstract fun workPeriodDao(): WorkPeriodDao
+    abstract fun vacationAdjustmentDao(): VacationAdjustmentDao
 
     companion object {
         @Volatile
@@ -63,7 +69,7 @@ abstract class WorkDatabase : RoomDatabase() {
         // silently deleting all recorded working times.
         internal fun buildDatabase(context: Context, name: String): WorkDatabase =
             Room.databaseBuilder(context.applicationContext, WorkDatabase::class.java, name)
-                .addMigrations(*MIGRATIONS_TO_V4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(*MIGRATIONS_TO_V4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .build()
     }
 }

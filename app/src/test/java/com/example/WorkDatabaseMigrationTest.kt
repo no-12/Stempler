@@ -5,6 +5,8 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.WorkDatabase
 import com.example.data.model.FederalState
+import com.example.data.model.RoundingMode
+import com.example.data.model.WorkPeriod
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -47,13 +49,13 @@ class WorkDatabaseMigrationTest {
             assertEquals("Attest", db.absenceDao().getAllAbsences().first().single().notes)
 
             val profile = db.userProfileDao().getProfile()!!
-            assertEquals(7.5, profile.dailyTargetHours, 0.0)
             assertEquals("AA:BB", profile.registeredTagUid)
-            assertEquals(28, profile.yearlyVacationAllowance)
-            assertNull(profile.federalState)
-            val withState = profile.copy(federalState = FederalState.SN)
-            db.userProfileDao().insertOrUpdateProfile(withState)
-            assertEquals(withState, db.userProfileDao().getProfile())
+            // The old settings apply to everything recorded so far
+            val period = db.workPeriodDao().getPeriods().single()
+            assertEquals(WorkPeriod(period.id, null, 7.5, "1,2,3", RoundingMode.FIVE_MIN, null, 28), period)
+            val withState = period.copy(federalState = FederalState.SN)
+            db.workPeriodDao().savePeriod(withState)
+            assertEquals(withState, db.workPeriodDao().getPeriods().single())
 
             val locations = db.workLocationDao().getAllLocationsList()
             assertEquals(listOf("Home", "Office"), locations.map { it.name })
@@ -92,9 +94,10 @@ class WorkDatabaseMigrationTest {
             assertEquals(listOf("", ""), db.workLocationDao().getAllLocationsList().map { it.tagUid })
 
             val profile = db.userProfileDao().getProfile()!!
-            assertEquals(6.0, profile.dailyTargetHours, 0.0)
-            assertEquals("1,2,3", profile.regularWorkDaysCsv)
-            assertEquals(FederalState.BY, profile.federalState)
+            assertEquals("Fahrrad", profile.defaultTransportation)
+            assertEquals("AA", profile.registeredTagUid)
+            val period = db.workPeriodDao().getPeriods().single()
+            assertEquals(WorkPeriod(period.id, null, 6.0, "1,2,3", RoundingMode.EXACT, FederalState.BY, 20), period)
         } finally {
             db.close()
         }

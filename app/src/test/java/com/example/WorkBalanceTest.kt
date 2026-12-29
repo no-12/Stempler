@@ -3,9 +3,12 @@ package com.example
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.FederalState
-import com.example.data.model.UserProfile
+import com.example.data.model.RoundingMode
+import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
+import com.example.util.TimeUtils
 import com.example.util.WorkBalance
+import com.example.util.WorkSchedule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -13,7 +16,7 @@ import org.junit.Test
 /** June 2026 starts on a Monday and contains no nationwide holiday. */
 class WorkBalanceTest {
 
-    private val fullTime = UserProfile()
+    private val fullTime = WorkSchedule()
     private val june = WorkBalance.monthRange(2026, 6)
 
     private fun work(date: String, hours: Int) =
@@ -27,8 +30,8 @@ class WorkBalanceTest {
         absences: List<Absence> = emptyList(),
         today: String,
         range: Pair<String, String> = june,
-        profile: UserProfile = fullTime
-    ) = WorkBalance.calculate(sessions, absences, profile, range.first, range.second, today)
+        schedule: WorkSchedule = fullTime
+    ) = WorkBalance.calculate(sessions, absences, schedule, range.first, range.second, today)
 
     @Test
     fun `future days are not due`() {
@@ -79,9 +82,9 @@ class WorkBalanceTest {
 
     @Test
     fun `part time absences only credit own work days`() {
-        val partTime = UserProfile(regularWorkDaysCsv = "1,2,3")
+        val partTime = WorkSchedule(listOf(WorkPeriod(regularWorkDaysCsv = "1,2,3")))
         val result = balance(
-            listOf(work("2026-06-01", 8)), listOf(absence("2026-06-02", "2026-06-07")), "2026-06-08", profile = partTime
+            listOf(work("2026-06-01", 8)), listOf(absence("2026-06-02", "2026-06-07")), "2026-06-08", schedule = partTime
         )
         assertEquals(24.0, result.targetHours, 0.0)
         assertEquals(0.0, result.overtimeHours, 0.0)
@@ -155,18 +158,18 @@ class WorkBalanceTest {
     @Test
     fun `regional holiday has no target hours`() {
         val sessions = listOf(work("2026-06-03", 8)) // Corpus Christi is June 4th
-        val bavaria = UserProfile(federalState = FederalState.BY)
-        assertEquals(0.0, balance(sessions, today = "2026-06-05", profile = bavaria).overtimeHours, 0.0)
+        val bavaria = WorkSchedule(listOf(WorkPeriod(federalState = FederalState.BY)))
+        assertEquals(0.0, balance(sessions, today = "2026-06-05", schedule = bavaria).overtimeHours, 0.0)
         assertEquals(-8.0, balance(sessions, today = "2026-06-05").overtimeHours, 0.0)
     }
 
     @Test
     fun `calendar shows work, absences on work days and holidays`() {
-        val profile = UserProfile(federalState = FederalState.BY)
+        val schedule = WorkSchedule(listOf(WorkPeriod(federalState = FederalState.BY)))
         val days = WorkBalance.calendarMonth(
             listOf(work("2026-06-01", 3), work("2026-06-01", 4)),
             listOf(absence("2026-06-02", "2026-06-08"), absence("2026-05-20", "2026-06-01", AbsenceType.KRANKHEIT, half = true)),
-            profile, 2026, 6
+            schedule, 2026, 6
         ).associateBy { it.date }
 
         assertEquals(30, days.size)
@@ -180,5 +183,78 @@ class WorkBalanceTest {
             days.values.filter { day -> day.absences.any { it.type == AbsenceType.URLAUB } }.map { it.date }
         )
         assertNull(days.getValue("2026-06-02").workedMinutes)
+    }
+
+    private val fullTimeUntilJune9th = WorkPeriod(id = 1, roundingMode = RoundingMode.EXACT)
+    private val partTimeFromJune10th = WorkPeriod(
+        id = 2, validFrom = "2026-06-10", dailyTargetHours = 6.0, regularWorkDaysCsv = "1,2,3",
+        roundingMode = RoundingMode.THIRTY_MIN, federalState = FederalState.BY, yearlyVacationAllowance = 18
+    )
+
+    @Test
+    fun `every day uses the period it lies in`() {
+        // Order of the list must not matter
+        val schedule = WorkSchedule(listOf(partTimeFromJune10th, fullTimeUntilJune9th))
+        fun minutes(date: String, minutes: Int) =
+            WorkSession(date = date, startTimeMillis = 0, endTimeMillis = minutes * 60_000L)
+
+        val sessions = listOf(minutes("2026-06-09", 490), minutes("2026-06-10", 370))
+        // Tuesday: 8 hours, exact. Wednesday: 6 hours, rounded. Thursday to Sunday: free.
+        val result = balance(sessions, today = "2026-06-15", schedule = schedule)
+        assertEquals(14.0, result.targetHours, 0.0)
+        assertEquals(10 / 60.0, result.overtimeHours, 1e-6)
+
+        // Friday the 5th still was a work day, Friday the 12th no longer is
+        val vacation = absence("2026-06-05", "2026-06-12")
+        assertEquals(4.0, WorkBalance.absenceDays(vacation, schedule), 0.0)
+        // Vacation is credited with the hours of the respective day: Mo, Tu 8 h, We 6 h
+        val credited = balance(listOf(minutes("2026-06-05", 480)), listOf(absence("2026-06-08", "2026-06-10")), "2026-06-11", schedule = schedule)
+        assertEquals(22.0, credited.creditedHours, 0.0)
+        assertEquals(0.0, credited.overtimeHours, 0.0)
+
+        // Corpus Christi on June 4th was before the move to Bavaria
+        assertNull(schedule.holidayAt("2026-06-04"))
+        assertEquals("Allerheiligen", schedule.holidayAt("2026-11-01"))
+        val calendar = WorkBalance.calendarMonth(emptyList(), emptyList(), schedule, 2026, 6).associateBy { it.date }
+        assertEquals(true, calendar.getValue("2026-06-05").isRegularWorkDay)
+        assertEquals(false, calendar.getValue("2026-06-12").isRegularWorkDay)
+
+        assertEquals(2, schedule.roundingModes("2026-06-01", "2026-06-30").size)
+        assertEquals(setOf(RoundingMode.THIRTY_MIN), schedule.roundingModes("2026-07-01", "2026-07-31"))
+    }
+
+    @Test
+    fun `nothing is due before the job started`() {
+        val schedule = WorkSchedule(listOf(WorkPeriod(validFrom = "2026-06-10")))
+        val result = balance(listOf(work("2026-06-08", 2)), today = "2026-06-11", schedule = schedule)
+        assertEquals(8.0, result.targetHours, 0.0)
+        assertEquals(-6.0, result.overtimeHours, 0.0)
+        assertEquals(0.0, WorkBalance.absenceDays(absence("2026-06-01", "2026-06-09"), schedule), 0.0)
+    }
+
+    @Test
+    fun `vacation is earned month by month`() {
+        fun entitlement(vararg periods: Pair<String?, Int>, year: Int = 2026) = WorkSchedule(
+            periods.map { (from, days) -> WorkPeriod(validFrom = from, yearlyVacationAllowance = days) }
+        ).vacationEntitlement(year)
+
+        assertEquals(30.0, entitlement(null to 30), 0.0)
+        assertEquals(27.0, entitlement(null to 30, "2026-07-01" to 24), 0.0)
+        // The period on the first of the month counts, so July still belongs to the old one
+        assertEquals(27.5, entitlement(null to 30, "2026-07-02" to 24), 1e-9)
+        assertEquals(24.0, entitlement(null to 30, "2026-07-01" to 24, year = 2027), 0.0)
+        // Start of the job during the year
+        assertEquals(7.5, entitlement("2026-10-01" to 30), 0.0)
+        assertEquals(0.0, entitlement("2026-10-01" to 30, year = 2025), 0.0)
+        assertEquals(32.0, WorkSchedule().vacationEntitlement(2026, adjustment = 2.0), 0.0)
+        assertEquals("27,5", TimeUtils.formatDays(27.5))
+        assertEquals("30", TimeUtils.formatDays(30.0))
+    }
+
+    @Test
+    fun `summing up odd targets leaves no rest`() {
+        val schedule = WorkSchedule(listOf(WorkPeriod(dailyTargetHours = 7.7, roundingMode = RoundingMode.EXACT)))
+        val sessions = (1..5).map { WorkSession(date = "2026-06-0$it", startTimeMillis = 0, endTimeMillis = 462 * 60_000L) }
+        assertEquals("0,00 h", TimeUtils.formatDecimalHours(balance(sessions, today = "2026-06-06", schedule = schedule).overtimeHours))
     }
 }

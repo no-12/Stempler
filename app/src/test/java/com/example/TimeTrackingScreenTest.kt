@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
+import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
 import com.example.ui.screens.TimeTrackingScreen
 import org.junit.Rule
@@ -32,9 +33,9 @@ class TimeTrackingScreenTest {
         compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("today_summary_card")))
 
     @Composable
-    private fun Screen(profile: UserProfile, sessions: List<WorkSession>, liveSeconds: Long = 0) = TimeTrackingScreen(
+    private fun Screen(period: WorkPeriod, sessions: List<WorkSession>, liveSeconds: Long = 0) = TimeTrackingScreen(
         activeSession = sessions.firstOrNull { it.endTimeMillis == null }, liveDurationSeconds = liveSeconds,
-        profile = profile, locations = emptyList(),
+        profile = UserProfile(), period = period, locations = emptyList(),
         today = "2026-09-22", todaySessions = sessions, suggestedWorkplace = "Office",
         onStartWork = { _, _ -> }, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onSimulateRfid = {},
         onManualAdd = { _, _, _, _, _, _, _ -> }, onUpdateSession = {}, onDeleteSession = {}, onRefreshLocation = {}
@@ -42,9 +43,9 @@ class TimeTrackingScreenTest {
 
     @Test
     fun `date, recorded time and target share one card`() {
-        var profile by mutableStateOf(UserProfile(dailyTargetHours = 7.5))
+        var period by mutableStateOf(WorkPeriod(dailyTargetHours = 7.5))
         var sessions by mutableStateOf(emptyList<WorkSession>())
-        compose.setContent { Screen(profile, sessions) }
+        compose.setContent { Screen(period, sessions) }
         summary("Erfasst").assertTextEquals("Erfasst", "0h 00m")
         summary("Soll / Tag").assertTextEquals("Soll / Tag", "7,50 h")
 
@@ -56,7 +57,7 @@ class TimeTrackingScreenTest {
         summary("Erfasst").assertTextEquals("Erfasst", "2h 10m")
         summary("Gerundet").assertTextEquals("Gerundet", "2,25 h")
 
-        profile = profile.copy(roundingMode = RoundingMode.EXACT)
+        period = period.copy(roundingMode = RoundingMode.EXACT)
         compose.onNodeWithTag("today_summary_card").assertExists()
         compose.onAllNodes(hasText("Gerundet") and hasAnyAncestor(hasTestTag("today_summary_card"))).assertCountEquals(0)
     }
@@ -67,7 +68,7 @@ class TimeTrackingScreenTest {
         // Uses the real clock: the first full minute is reached after a few seconds
         val start = System.currentTimeMillis() - 54_000
         val running = listOf(WorkSession(1, "2026-09-22", start, workplace = "Office"))
-        compose.setContent { Screen(UserProfile(), running, liveSeconds) }
+        compose.setContent { Screen(WorkPeriod(), running, liveSeconds) }
         summary("Erfasst").assertTextEquals("Erfasst", "0h 00m")
 
         Thread.sleep((start + 60_500 - System.currentTimeMillis()).coerceAtLeast(0))

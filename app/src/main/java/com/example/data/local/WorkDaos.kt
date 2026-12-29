@@ -3,7 +3,9 @@ package com.example.data.local
 import androidx.room.*
 import com.example.data.model.Absence
 import com.example.data.model.UserProfile
+import com.example.data.model.VacationAdjustment
 import com.example.data.model.WorkLocation
+import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
 import kotlinx.coroutines.flow.Flow
 
@@ -93,4 +95,32 @@ interface WorkLocationDao {
 
     @Delete
     suspend fun deleteLocation(location: WorkLocation)
+}
+
+@Dao
+interface WorkPeriodDao {
+    // NULL sorts first
+    @Query("SELECT * FROM work_periods ORDER BY validFrom ASC")
+    fun observePeriods(): Flow<List<WorkPeriod>>
+
+    @Query("SELECT * FROM work_periods ORDER BY validFrom ASC")
+    suspend fun getPeriods(): List<WorkPeriod>
+
+    @Upsert
+    suspend fun savePeriod(period: WorkPeriod)
+
+    @Delete
+    suspend fun deletePeriod(period: WorkPeriod)
+}
+
+@Dao
+interface VacationAdjustmentDao {
+    @Query("SELECT * FROM vacation_adjustments")
+    fun observeAdjustments(): Flow<List<VacationAdjustment>>
+
+    @Upsert
+    suspend fun saveAdjustment(adjustment: VacationAdjustment)
+
+    @Query("DELETE FROM vacation_adjustments WHERE year = :year")
+    suspend fun deleteAdjustment(year: Int)
 }
