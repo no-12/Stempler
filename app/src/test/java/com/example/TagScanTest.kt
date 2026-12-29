@@ -34,11 +34,13 @@ class TagScanTest {
     @After
     fun tearDown() = db.close()
 
+    private suspend fun registerTag() = repository.saveProfile(UserProfile(registeredTagUid = "04:5B"))
     private suspend fun scan(uid: String) = repository.handleTagScan(uid) { "Office" }
     private suspend fun sessions(): List<WorkSession> = repository.allSessions.first()
 
     @Test
     fun `second scan clocks out even if nothing observes the active session`() = runBlocking {
+        registerTag()
         assertTrue(scan("04:5B") is TagScanResult.Started)
         assertEquals(TagScanResult.Stopped, scan("04:5B"))
         assertNotNull(sessions().single().endTimeMillis)
@@ -46,6 +48,7 @@ class TagScanTest {
 
     @Test
     fun `scan during a pause resumes work`() = runBlocking {
+        registerTag()
         repository.startWork("Office")
         repository.pauseWork(sessions().single())
         assertEquals(TagScanResult.Resumed, scan("04:5B"))
@@ -63,6 +66,20 @@ class TagScanTest {
     }
 
     @Test
+    fun `without a registered tag every scan is ignored`() = runBlocking {
+        listOf("", " ", ":").forEach {
+            repository.saveProfile(UserProfile(registeredTagUid = it))
+            assertEquals(TagScanResult.NoTagRegistered, scan("04:5B"))
+        }
+        assertTrue(sessions().isEmpty())
+
+        // Also a session that was started by hand keeps running
+        repository.startWork("Office")
+        assertEquals(TagScanResult.NoTagRegistered, scan("04:5B"))
+        assertNull(sessions().single().endTimeMillis)
+    }
+
+    @Test
     fun `work cannot be started twice`() = runBlocking {
         assertNotNull(repository.startWork("Office"))
         assertNull(repository.startWork("Home"))
@@ -71,6 +88,7 @@ class TagScanTest {
 
     @Test
     fun `workplace is corrected once the position is known`() = runBlocking {
+        registerTag()
         val started = (scan("04:5B") as TagScanResult.Started).session
         assertEquals("Auto", started.transportation)
         assertTrue(repository.correctWorkplace(started, "Home"))

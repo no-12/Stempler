@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap
 data class CalendarDay(
     val date: String,
     val dayOfWeek: Int, // 1 = Monday .. 7 = Sunday
+    val isRegularWorkDay: Boolean, // work day in the profile, even if it is a public holiday
     val holiday: String?,
     val absences: List<Absence>,
     val workedMinutes: Int?
@@ -197,6 +198,7 @@ object WorkBalance {
             CalendarDay(
                 date = day,
                 dayOfWeek = dayOfWeek(day),
+                isRegularWorkDay = dayOfWeek(day) in workDays,
                 holiday = holidays[day],
                 // As in the statistics, absences only count on work days
                 absences = if (isWorkDay(day, workDays, profile.federalState)) {

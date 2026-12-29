@@ -85,6 +85,7 @@ internal fun Modifier.collapsingHeight(expanded: Dp, compact: Dp, collapse: () -
 
 internal val DAY_HEIGHT = 40.dp
 internal val COMPACT_DAY_HEIGHT = 28.dp
+private const val FREE_DAY_ALPHA = 0.4f
 
 /**
  * Overview of the month of [selectedDate] with work days, absences and public holidays.
@@ -179,12 +180,14 @@ private fun MonthGrid(
 ) {
     val isCompact by remember(collapse) { derivedStateOf { collapse() > 0.3f } }
     Row(Modifier.fillMaxWidth()) {
-        listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEach {
+        val workDays = days.filter { it.isRegularWorkDay }.map { it.dayOfWeek }.toSet()
+        listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEachIndexed { index, label ->
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Text(
-                    it,
+                    label,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                        .copy(alpha = if (index + 1 in workDays) 1f else FREE_DAY_ALPHA)
                 )
             }
         }
@@ -226,7 +229,10 @@ private fun DayCell(
 ) {
     val marks = day.marks()
     val shape = RoundedCornerShape(8.dp)
-    val description = "${TimeUtils.formatDateDisplay(day.date)}${if (isToday) ", heute" else ""}: " +
+    // Free days step back unless there is something to see
+    val isSubdued = !day.isRegularWorkDay && marks.isEmpty() && !isToday && !isSelected
+    val description = "${TimeUtils.formatDateDisplay(day.date)}${if (isToday) ", heute" else ""}" +
+        "${if (day.isRegularWorkDay) "" else ", kein Arbeitstag"}: " +
         day.details().joinToString()
 
     Box(
@@ -256,7 +262,8 @@ private fun DayCell(
                 day.date.takeLast(2).trimStart('0'),
                 fontSize = 14.sp,
                 lineHeight = 16.sp,
-                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                color = LocalContentColor.current.copy(alpha = if (isSubdued) FREE_DAY_ALPHA else 1f)
             )
         }
         val letters = @Composable {

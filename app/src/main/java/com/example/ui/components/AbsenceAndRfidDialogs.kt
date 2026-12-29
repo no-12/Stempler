@@ -142,7 +142,8 @@ fun RfidTestDialog(
     onDismiss: () -> Unit,
     onSimulateScan: (String) -> Unit
 ) {
-    var customUid by remember { mutableStateOf(registeredUid.ifBlank { "04:5B:3A:9F" }) }
+    val hasTag = registeredUid.isNotBlank()
+    var customUid by remember { mutableStateOf(registeredUid) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -154,9 +155,12 @@ fun RfidTestDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Die App lauscht automatisch im Hintergrund und Vordergrund auf echte NFC/RFID-Karten (Mifare, NTAG, Firmenausweise).",
+                    text = if (hasTag) {
+                        "Die App reagiert im Hintergrund und Vordergrund auf deinen hinterlegten NFC/RFID-Tag."
+                    } else "Es ist kein Tag hinterlegt, deshalb reagiert die App nicht auf NFC. Im Profil kannst du einen Tag einlesen.",
                     style = MaterialTheme.typography.bodyMedium
                 )
+                if (!hasTag) return@Column
                 Text(
                     text = "Halte deinen RFID-Chip an die Geräterückseite – die App erfasst Start, Pause oder Ende sofort ohne manuelle Klicks.",
                     style = MaterialTheme.typography.bodySmall,
@@ -180,6 +184,7 @@ fun RfidTestDialog(
         confirmButton = {
             Button(
                 onClick = { onSimulateScan(customUid) },
+                enabled = hasTag,
                 modifier = Modifier.testTag("confirm_rfid_simulation_button")
             ) {
                 Text("Tag-Scan auslösen")

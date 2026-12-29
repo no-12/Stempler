@@ -50,7 +50,12 @@ fun ProfileScreen(
     onAddLocation: (name: String, assignGps: Boolean, isHome: Boolean) -> Unit,
     onAssignGpsLocation: (WorkLocation) -> Unit,
     onUpdateLocationCoordinates: (WorkLocation, Double, Double) -> Unit,
-    onDeleteLocation: (WorkLocation) -> Unit
+    onDeleteLocation: (WorkLocation) -> Unit,
+    isLearningTag: Boolean,
+    learnedTagUid: String?,
+    onStartLearningTag: () -> Unit,
+    onStopLearningTag: () -> Unit,
+    onLearnedTagShown: () -> Unit
 ) {
     val context = LocalContext.current
 
@@ -64,6 +69,16 @@ fun ProfileScreen(
 
     var selectedDays by remember(profile) {
         mutableStateOf(TimeUtils.parseWorkDaysCsv(profile.regularWorkDaysCsv))
+    }
+
+    LaunchedEffect(learnedTagUid) {
+        if (learnedTagUid != null) {
+            registeredTagUid = learnedTagUid
+            onLearnedTagShown()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { onStopLearningTag() }
     }
 
     var showAddLocationDialog by remember { mutableStateOf(false) }
@@ -458,7 +473,7 @@ fun ProfileScreen(
                     }
 
                     Text(
-                        text = "Jeder NFC/RFID-Tag kann zum Einstempeln genutzt werden. Wenn kein Tag hinterlegt ist, reagiert die Stempeluhr auf beliebige Tags.",
+                        text = "Nur der hier hinterlegte Tag stempelt. Ist keiner hinterlegt, reagiert die App nicht auf NFC-Tags.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -470,6 +485,13 @@ fun ProfileScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("registered_tag_uid_input")
                     )
+
+                    OutlinedButton(
+                        onClick = if (isLearningTag) onStopLearningTag else onStartLearningTag,
+                        modifier = Modifier.fillMaxWidth().testTag("learn_tag_button")
+                    ) {
+                        Text(if (isLearningTag) "Tag jetzt ans Handy halten … (Abbrechen)" else "Tag einlesen")
+                    }
                 }
             }
         }

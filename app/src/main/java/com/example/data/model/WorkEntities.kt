@@ -109,3 +109,7 @@ data class UserProfile(
     // Decides which regional public holidays apply, null = nationwide holidays only
     val federalState: FederalState? = null
 )
+
+/** Without a registered tag the app ignores all NFC tags. */
+val UserProfile.hasRegisteredTag: Boolean
+    get() = registeredTagUid.any { it.isLetterOrDigit() }
