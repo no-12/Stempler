@@ -10,6 +10,8 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.WorkSession
@@ -69,19 +71,33 @@ fun MainApp(
         }
     }
 
+    // The title bar makes room while scrolling down and returns when scrolling up
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    LaunchedEffect(currentScreen) {
+        scrollBehavior.state.heightOffset = 0f
+    }
+
     Scaffold(
-        modifier = modifier.testTag("main_app_scaffold"),
+        modifier = modifier
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .testTag("main_app_scaffold"),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
                     Text(
                         text = currentScreen.title,
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier
+                            .graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction }
+                            .testTag("main_title")
                     )
                 },
+                modifier = Modifier.testTag("main_top_bar"),
+                scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface
                 )
             )
         },

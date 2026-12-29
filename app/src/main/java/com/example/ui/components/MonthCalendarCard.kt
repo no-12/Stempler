@@ -12,6 +12,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,7 +29,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Absence
@@ -82,6 +87,7 @@ fun MonthCalendarCard(
     var expanded by rememberSaveable { mutableStateOf(false) }
     var year by rememberSaveable { mutableIntStateOf(today.substring(0, 4).toInt()) }
     var month by rememberSaveable { mutableIntStateOf(today.substring(5, 7).toInt()) }
+    var showLegend by rememberSaveable { mutableStateOf(false) }
     var selectedDate by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun moveBy(months: Int) {
@@ -89,6 +95,12 @@ fun MonthCalendarCard(
         year = index / 12
         month = index % 12 + 1
         selectedDate = null
+    }
+
+    fun showToday() {
+        year = today.substring(0, 4).toInt()
+        month = today.substring(5, 7).toInt()
+        selectedDate = today
     }
 
     Card(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
@@ -100,7 +112,8 @@ fun MonthCalendarCard(
                     role = Role.Button
                 ) { expanded = !expanded }
                 .testTag("calendar_toggle")
-                .padding(16.dp),
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -111,6 +124,20 @@ fun MonthCalendarCard(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
+            if (expanded) {
+                TextButton(onClick = ::showToday, modifier = Modifier.testTag("calendar_today")) {
+                    Text("Heute")
+                }
+                IconButton(
+                    onClick = { showLegend = !showLegend },
+                    modifier = Modifier.testTag("calendar_legend_toggle")
+                ) {
+                    Icon(
+                        if (showLegend) Icons.Filled.Info else Icons.Outlined.Info,
+                        contentDescription = if (showLegend) "Legende ausblenden" else "Legende einblenden"
+                    )
+                }
+            }
             Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
         }
 
@@ -122,6 +149,7 @@ fun MonthCalendarCard(
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (showLegend) Legend()
                 MonthNavigation(year, month, onMove = ::moveBy)
                 MonthGrid(
                     days = days,
@@ -130,7 +158,6 @@ fun MonthCalendarCard(
                     onSelect = { selectedDate = if (selectedDate == it) null else it }
                 )
                 days.firstOrNull { it.date == selectedDate }?.let { DayDetails(it) }
-                Legend()
             }
         }
     }
@@ -262,28 +289,29 @@ private fun DayDetails(day: CalendarDay) {
     }
 }
 
+/** One tinted label per mark; its bold first letter is the one shown in the day cells. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Legend() {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.padding(horizontal = 4.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.testTag("calendar_legend")
     ) {
         listOf(DayMark.WORK, DayMark.VACATION, DayMark.SICK, DayMark.SPECIAL, DayMark.HOLIDAY).forEach { mark ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(18.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(mark.color()),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(mark.letter, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.width(6.dp))
-                Text(mark.label, style = MaterialTheme.typography.labelSmall)
-            }
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Black)) { append(mark.label.take(1)) }
+                    append(mark.label.drop(1))
+                },
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                letterSpacing = 0.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(mark.color())
+                    .padding(horizontal = 5.dp, vertical = 2.dp)
+            )
         }
     }
 }
