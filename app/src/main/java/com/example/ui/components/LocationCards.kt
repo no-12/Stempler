@@ -2,18 +2,25 @@ package com.example.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.data.model.CommuteDistance
+import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
-import com.example.data.model.distanceToHomeKm
+import com.example.data.model.commuteDistance
+import com.example.data.model.currentHome
+import com.example.data.model.distanceKmTo
 import com.example.data.model.findByTag
 import com.example.data.model.normalizeTagUid
 import com.example.util.TimeUtils
+import com.example.util.parseDecimal
 import java.util.Locale
 
 private fun WorkLocation.positionText(): String? =
@@ -39,10 +46,11 @@ class LocationTagReader(
 @Composable
 fun LocationsCard(
     locations: List<WorkLocation>,
+    roadDistances: List<RoadDistance>,
     tagReader: LocationTagReader,
     deviceCoordinates: Pair<Double, Double>?,
     onLocateDevice: suspend () -> Pair<Double, Double>?,
-    onSave: (WorkLocation) -> Unit,
+    onSave: (WorkLocation, roadKm: Map<Long, Double?>) -> Unit,
     onDelete: (WorkLocation) -> Unit,
     onRestore: (WorkLocation) -> Unit
 ) {
@@ -59,7 +67,7 @@ fun LocationsCard(
         addTestTag = "add_location_button"
     ) {
         active.forEach { location ->
-            LocationRow(location, active, onEdit = { editing = location }) {
+            LocationRow(location, active, roadDistances, onEdit = { editing = location }) {
                 // The home is needed for distances and can only be replaced
                 if (active.size > 1 && !location.isHome) {
                     DeleteButton("${location.name} löschen", { deleting = location }, "delete_location_${location.id}")
@@ -75,7 +83,7 @@ fun LocationsCard(
                 Text("${archived.size} archiviert – ${if (showArchived) "ausblenden" else "anzeigen"}")
             }
             if (showArchived) archived.forEach { location ->
-                LocationRow(location, active, onEdit = { editing = location }) {
+                LocationRow(location, active, roadDistances, onEdit = { editing = location }) {
                     TextButton(
                         onClick = { onRestore(location) },
                         modifier = Modifier.testTag("restore_location_${location.id}")
@@ -89,12 +97,14 @@ fun LocationsCard(
         LocationDialog(
             location = location,
             others = active.filter { it.id != location.id },
+            homes = locations.filter { it.isHome }.sortedBy { it.isArchived },
+            roadDistances = roadDistances,
             tagReader = tagReader,
             deviceCoordinates = deviceCoordinates,
             onLocateDevice = onLocateDevice,
             onDismiss = { editing = null },
-            onSave = {
-                onSave(it)
+            onSave = { changed, roadKm ->
+                onSave(changed, roadKm)
                 editing = null
             }
         )
@@ -118,17 +128,18 @@ fun LocationsCard(
 private fun LocationRow(
     location: WorkLocation,
     active: List<WorkLocation>,
+    roadDistances: List<RoadDistance>,
     onEdit: () -> Unit,
     action: @Composable () -> Unit
 ) {
-    val distance = active.distanceToHomeKm(location)
+    val distance = active.currentHome()?.takeIf { !location.isHome }?.let { location.commuteDistance(it, roadDistances) }
     SettingsRow(
         title = location.name,
         badge = "Home-Basis".takeIf { location.isHome && !location.isArchived },
         summary = when {
             location.isHome && location.isArchived -> "Früheres Zuhause"
+            distance != null -> "${TimeUtils.formatDistance(distance)} von Home"
             location.positionText() == null -> "Kein Standort"
-            distance != null -> TimeUtils.formatDistanceKm(distance)
             location.isHome -> "Standort hinterlegt"
             else -> "Standort hinterlegt, Home fehlt noch"
         },
@@ -148,12 +159,20 @@ private fun LocationRow(
 private fun LocationDialog(
     location: WorkLocation,
     others: List<WorkLocation>,
+    homes: List<WorkLocation>,
+    roadDistances: List<RoadDistance>,
     tagReader: LocationTagReader,
     deviceCoordinates: Pair<Double, Double>?,
     onLocateDevice: suspend () -> Pair<Double, Double>?,
     onDismiss: () -> Unit,
-    onSave: (WorkLocation) -> Unit
+    onSave: (WorkLocation, roadKm: Map<Long, Double?>) -> Unit
 ) {
+    // A new location cannot have been reached from a former home
+    val roadHomes = remember { homes.filter { location.id != 0L || !it.isArchived } }
+    val roadTexts = remember {
+        val known = roadDistances.filter { it.locationId == location.id }.associate { it.homeId to TimeUtils.formatKm(it.km) }
+        mutableStateMapOf<Long, String>().apply { roadHomes.forEach { put(it.id, known[it.id].orEmpty()) } }
+    }
     var draft by remember { mutableStateOf(location) }
     var showPicker by remember { mutableStateOf(false) }
     var tagError by remember { mutableStateOf<String?>(null) }
@@ -209,7 +228,7 @@ private fun LocationDialog(
                     }
                     if (draft.isHome && currentHome != null) {
                         Text(
-                            "Ersetzt '${currentHome.name}'. Das bisherige Zuhause wird archiviert und verliert seinen NFC-Tag, vorhandene Einträge bleiben gleich.",
+                            "Ersetzt '${currentHome.name}'. Das bisherige Zuhause wird archiviert und verliert seinen NFC-Tag, vorhandene Einträge bleiben gleich. Straßenstrecken ab dem neuen Zuhause trägst du bei den Arbeitsstätten ein.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.testTag("location_replaces_home")
@@ -218,18 +237,15 @@ private fun LocationDialog(
                 }
 
                 Text("Standort", style = MaterialTheme.typography.labelMedium)
-                val distance = (others + draft).distanceToHomeKm(draft)
                 Text(
-                    listOfNotNull(
-                        draft.positionText() ?: "Kein Standort",
-                        distance?.let { TimeUtils.formatDistanceKm(it) }
-                    ).joinToString(" • "),
+                    draft.positionText() ?: "Kein Standort",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.testTag("location_position")
                 )
                 if (location.id != 0L) {
                     Text(
-                        "Eine Änderung gilt auch für die Entfernung vorhandener Einträge. Nach einem Umzug lege den Ort neu an.",
+                        "Eine Änderung gilt auch für vorhandene Einträge. Nach einem Umzug lege den Ort neu an." +
+                            if (location.isHome) " Eingetragene Straßenstrecken bleiben gleich." else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -238,6 +254,23 @@ private fun LocationDialog(
                     onClick = { showPicker = true },
                     modifier = Modifier.testTag("location_set_position")
                 ) { Text(if (draft.positionText() == null) "Standort festlegen" else "Standort ändern") }
+
+                if (!draft.isHome && roadHomes.isNotEmpty()) {
+                    Text("Straßenstrecke", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        "Kürzeste Straßenverbindung, einfache Fahrt. Ohne Angabe zeigt die App die Luftlinie.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    roadHomes.forEach { home ->
+                        RoadDistanceField(
+                            home = home,
+                            text = roadTexts.getValue(home.id),
+                            straightLineKm = draft.distanceKmTo(home),
+                            onChange = { roadTexts[home.id] = it }
+                        )
+                    }
+                }
 
                 // An archived location must not stamp
                 if (!location.isArchived) {
@@ -274,8 +307,12 @@ private fun LocationDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onSave(draft.copy(name = draft.name.trim())) },
-                enabled = draft.name.isNotBlank() && !isNameTaken,
+                onClick = {
+                    val roadKm = if (draft.isHome) emptyMap() else roadTexts.mapValues { parseRoadKm(it.value) }
+                    onSave(draft.copy(name = draft.name.trim()), roadKm)
+                },
+                enabled = draft.name.isNotBlank() && !isNameTaken &&
+                    (draft.isHome || roadTexts.values.all { it.isBlank() || parseRoadKm(it) != null }),
                 modifier = Modifier.testTag("save_location")
             ) { Text("Speichern") }
         },
@@ -295,6 +332,31 @@ private fun LocationDialog(
             }
         )
     }
+}
+
+private fun parseRoadKm(text: String): Double? = parseDecimal(text)?.takeIf { it > 0 && it <= 5000 }
+
+@Composable
+private fun RoadDistanceField(home: WorkLocation, text: String, straightLineKm: Double?, onChange: (String) -> Unit) {
+    val km = parseRoadKm(text)
+    val isInvalid = text.isNotBlank() && km == null
+    val straightLine = straightLineKm?.let { TimeUtils.formatDistance(CommuteDistance(it, isRoad = false)) }
+    val hint = when {
+        isInvalid -> "Bitte Kilometer eingeben, z. B. 23,4"
+        km != null && straightLineKm != null && km < straightLineKm -> "Kürzer als die $straightLine, bitte prüfen"
+        else -> straightLine
+    }
+    OutlinedTextField(
+        value = text,
+        onValueChange = onChange,
+        label = { Text("Ab ${home.label}") },
+        suffix = { Text("km") },
+        singleLine = true,
+        isError = isInvalid,
+        supportingText = hint?.let { { Text(it) } },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = Modifier.fillMaxWidth().testTag("road_km_${home.id}")
+    )
 }
 
 @Composable

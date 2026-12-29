@@ -336,3 +336,15 @@ internal val MIGRATION_12_13 = object : Migration(12, 13) {
         db.execSQL("UPDATE `work_periods` SET `leftoverExpiry` = '03-31'")
     }
 }
+
+internal val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE `road_distances` (`homeId` INTEGER NOT NULL, `locationId` INTEGER NOT NULL, `km` REAL NOT NULL, " +
+                "PRIMARY KEY(`homeId`, `locationId`), " +
+                "FOREIGN KEY(`homeId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`locationId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        db.execSQL("CREATE INDEX `index_road_distances_locationId` ON `road_distances` (`locationId`)")
+    }
+}

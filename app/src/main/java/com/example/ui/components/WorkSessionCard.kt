@@ -14,21 +14,23 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.RoadDistance
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
-import com.example.data.model.distanceKm
+import com.example.data.model.commuteDistance
 import com.example.util.TimeUtils
-import java.util.Locale
 
 /**
  * Shared card component for displaying and editing recorded work sessions.
  * Used identically in both the punch clock view (Stempeluhr) and the history view (Historie).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkSessionCard(
     session: WorkSession,
     locations: List<WorkLocation>,
+    roadDistances: List<RoadDistance>,
     roundingMode: RoundingMode,
     onEdit: (WorkSession) -> Unit,
     onDelete: (WorkSession) -> Unit,
@@ -57,33 +59,35 @@ fun WorkSessionCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Icon(
                         imageVector = Icons.Default.LocationOn,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(16.dp).align(Alignment.CenterVertically)
                     )
                     Text(
                         text = locations.firstOrNull { it.id == session.locationId }?.name.orEmpty(),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    val distanceKm = locations.distanceKm(session)
-                    if (distanceKm != null) {
-                        Badge(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
-                            Text(
-                                text = String.format(Locale.GERMAN, "%.1f km", distanceKm),
-                                fontSize = 10.sp
-                            )
+                    locations.commuteDistance(session, roadDistances)?.let {
+                        Badge(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        ) {
+                            Text(text = TimeUtils.formatDistance(it), fontSize = 10.sp)
                         }
                     }
                     if (!session.transportation.isNullOrBlank()) {
-                        Badge(containerColor = MaterialTheme.colorScheme.secondaryContainer) {
+                        Badge(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        ) {
                             Text(
                                 text = "${TimeUtils.getTransportEmoji(session.transportation)} ${session.transportation}",
                                 fontSize = 10.sp
@@ -91,7 +95,10 @@ fun WorkSessionCard(
                         }
                     }
                     if (session.triggeredByTagUid != null) {
-                        Badge(containerColor = MaterialTheme.colorScheme.primaryContainer) {
+                        Badge(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        ) {
                             Text("RFID", fontSize = 10.sp)
                         }
                     }

@@ -8,7 +8,7 @@ import com.example.data.model.FederalState
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
-import com.example.data.model.distanceKm
+import com.example.data.model.commuteDistance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -135,7 +135,7 @@ class WorkDatabaseMigrationTest {
             assertEquals(listOf(false, true, false, false, true), places.map { it.isHome })
             assertEquals("AA", places[0].tagUid)
             assertEquals(listOf(4L, null, 4L, 4L, null), sessions.map { it.homeId })
-            assertEquals(11.1, locations.values.toList().distanceKm(sessions[0])!!, 0.1)
+            assertEquals(11.1, locations.values.toList().commuteDistance(sessions[0], db.roadDistanceDao().observeRoadDistances().first())!!.km, 0.1)
             assertEquals(
                 WorkSession(4, "2026-10-14", 1000, 2000, 5, null, 5, "Auto", "N3", "T3", homeId = 4),
                 sessions[3]

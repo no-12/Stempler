@@ -12,6 +12,7 @@ import com.example.data.local.WorkDatabase
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.RoundingMode
+import com.example.data.model.RoadDistance
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
@@ -95,6 +96,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val allLocations: StateFlow<List<WorkLocation>> = repository.allLocations
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val roadDistances: StateFlow<List<RoadDistance>> = repository.roadDistances
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val profile: StateFlow<UserProfile> = repository.profile
@@ -381,9 +385,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Current position as latitude and longitude, or null if it cannot be determined. */
     suspend fun locateDevice(): Pair<Double, Double>? = determineLocation()?.let { it.latitude to it.longitude }
 
-    fun saveLocation(location: WorkLocation) {
+    fun saveLocation(location: WorkLocation, roadKm: Map<Long, Double?>) {
         viewModelScope.launch {
-            val isSaved = repository.saveLocation(location)
+            val isSaved = repository.saveLocation(location, roadKm)
             if (isSaved) refreshSuggestedLocation()
             _notificationMessage.emit(
                 if (isSaved) "Location '${location.name}' gespeichert" else "Location '${location.name}' gibt es bereits"

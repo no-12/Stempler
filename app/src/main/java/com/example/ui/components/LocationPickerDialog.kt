@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import com.example.data.model.CommuteDistance
 import com.example.data.model.WorkLocation
 import com.example.location.AddressSearch
 import com.example.location.FoundAddress
@@ -229,7 +230,7 @@ internal fun LocationPicker(
                     }
                     val details = listOfNotNull(
                         location.name.trim().ifEmpty { null },
-                        distance?.let { TimeUtils.formatDistanceKm(it) }
+                        distance?.let { "${TimeUtils.formatDistance(CommuteDistance(it, isRoad = false))} von Home" }
                     )
                     if (details.isNotEmpty()) {
                         Text(

@@ -6,7 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.WorkDatabase
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
-import com.example.data.model.distanceKm
+import com.example.data.model.commuteDistance
 import com.example.data.repository.WorkRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -63,7 +63,7 @@ class LocationRepositoryTest {
     }
 
     private suspend fun distances() =
-        sessions().map { s -> repository.allLocations.first().distanceKm(s)?.let { Math.round(it * 10) / 10.0 } }
+        sessions().map { s -> repository.allLocations.first().commuteDistance(s, repository.roadDistances.first())?.let { Math.round(it.km * 10) / 10.0 } }
 
     @Test
     fun `distance follows the locations of the session`() = runBlocking {
@@ -82,6 +82,32 @@ class LocationRepositoryTest {
         assertEquals(listOf(null, null), sessions().map { it.homeId })
         repository.updateSession(sessions()[0].copy(locationId = office))
         assertEquals(listOf(5.6, null), distances())
+    }
+
+    @Test
+    fun `road distance belongs to home and workplace`() = runBlocking {
+        val oldHome = location("Home").id
+        val office = location("Office")
+        move(oldHome, 50.0)
+        move(office.id, 50.1)
+        record(office.id)
+        repository.saveLocation(location("Office"), mapOf(oldHome to 14.5))
+        assertEquals(listOf(14.5), distances())
+
+        // The straight line until the road distance from the new home is known
+        repository.saveLocation(WorkLocation(name = "Neu", latitude = 50.05, longitude = 8.0, isHome = true))
+        record(office.id)
+        assertEquals(listOf(14.5, 5.6), distances())
+        repository.saveLocation(location("Office"), mapOf(oldHome to 15.0, location("Neu").id to 7.0))
+        assertEquals(listOf(15.0, 7.0), distances())
+        repository.saveLocation(location("Office"), mapOf(oldHome to null))
+        assertEquals(listOf(11.1, 7.0), distances())
+
+        // New locations get theirs at once, unused ones are deleted with it
+        repository.saveLocation(WorkLocation(name = "Kunde"), mapOf(location("Neu").id to 30.0))
+        assertEquals(30.0, repository.roadDistances.first().single { it.locationId != office.id }.km, 0.0)
+        assertFalse(repository.deleteLocation(location("Kunde")))
+        assertEquals(listOf(office.id), repository.roadDistances.first().map { it.locationId })
     }
 
     @Test
