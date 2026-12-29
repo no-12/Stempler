@@ -62,6 +62,8 @@ class TagScanTest {
         repository.saveProfile(UserProfile(registeredTagUid = "045b3a"))
         assertEquals(TagScanResult.UnknownTag, scan("AA:BB:CC"))
         assertTrue(sessions().isEmpty())
+        assertFalse(repository.isRegisteredTag("AA:BB:CC"))
+        assertTrue(repository.isRegisteredTag("04:5B:3A"))
         assertTrue(scan("04:5B:3A") is TagScanResult.Started)
     }
 
@@ -69,13 +71,13 @@ class TagScanTest {
     fun `without a registered tag every scan is ignored`() = runBlocking {
         listOf("", " ", ":").forEach {
             repository.saveProfile(UserProfile(registeredTagUid = it))
-            assertEquals(TagScanResult.NoTagRegistered, scan("04:5B"))
+            assertEquals(TagScanResult.UnknownTag, scan("04:5B"))
         }
         assertTrue(sessions().isEmpty())
 
         // Also a session that was started by hand keeps running
         repository.startWork("Office")
-        assertEquals(TagScanResult.NoTagRegistered, scan("04:5B"))
+        assertEquals(TagScanResult.UnknownTag, scan("04:5B"))
         assertNull(sessions().single().endTimeMillis)
     }
 
@@ -121,7 +123,7 @@ class TagScanTest {
         assertTrue(repository.hasRegisteredTag.first())
         repository.removeTag(locationId("Office"))
         assertFalse(repository.hasRegisteredTag.first())
-        assertEquals(TagScanResult.NoTagRegistered, scan("AA:BB"))
+        assertEquals(TagScanResult.UnknownTag, scan("AA:BB"))
     }
 
     @Test

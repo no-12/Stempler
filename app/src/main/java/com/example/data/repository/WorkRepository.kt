@@ -22,7 +22,6 @@ sealed interface TagScanResult {
     data object Resumed : TagScanResult
     data object Stopped : TagScanResult
     data object UnknownTag : TagScanResult
-    data object NoTagRegistered : TagScanResult
 }
 
 class WorkRepository(private val db: WorkDatabase) {
@@ -136,6 +135,12 @@ class WorkRepository(private val db: WorkDatabase) {
         session.copy(id = id)
     }
 
+    suspend fun isRegisteredTag(tagUid: String): Boolean =
+        isRegistered(tagUid, getProfileDirect(), getAllLocationsDirect())
+
+    private fun isRegistered(tagUid: String, profile: UserProfile, locations: List<WorkLocation>): Boolean =
+        registeredTags(profile, locations).any { normalizeTagUid(it) == normalizeTagUid(tagUid) }
+
     /**
      * Clocks in, ends the pause or clocks out, depending on the state stored in the database.
      * The tag of a location also decides the workplace, but only when clocking in.
@@ -147,11 +152,8 @@ class WorkRepository(private val db: WorkDatabase) {
     ): TagScanResult = db.withTransaction {
         val profile = getProfileDirect()
         val locations = getAllLocationsDirect()
-        if (registeredTags(profile, locations).isEmpty()) return@withTransaction TagScanResult.NoTagRegistered
+        if (!isRegistered(tagUid, profile, locations)) return@withTransaction TagScanResult.UnknownTag
         val tagLocation = locations.findByTag(tagUid)
-        if (tagLocation == null && normalizeTagUid(profile.registeredTagUid) != normalizeTagUid(tagUid)) {
-            return@withTransaction TagScanResult.UnknownTag
-        }
 
         val active = sessionDao.getActiveSession()
         when {

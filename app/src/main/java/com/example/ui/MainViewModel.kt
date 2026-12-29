@@ -263,10 +263,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 TagScanResult.Resumed -> "RFID-Tag erkannt: $tagUid\nPause beendet"
                 TagScanResult.Stopped -> "RFID-Tag erkannt: $tagUid\nAusgestempelt und Feierabend!"
-                TagScanResult.UnknownTag -> "Unbekannter RFID-Tag: $tagUid\nNicht gestempelt"
-                TagScanResult.NoTagRegistered -> return@launch
+                TagScanResult.UnknownTag -> return@launch
             }
-            if (result != TagScanResult.UnknownTag) vibrateFeedback()
+            vibrateFeedback()
             _notificationMessage.emit(message)
 
             // The stamp must not wait for the position, so an unknown one is looked up afterwards
