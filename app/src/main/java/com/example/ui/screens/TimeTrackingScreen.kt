@@ -37,10 +37,12 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
@@ -78,6 +80,9 @@ fun TimeTrackingScreen(
     var chosenWorkplace by remember { mutableStateOf<String?>(null) }
     val selectedWorkplace = chosenWorkplace ?: suggestedWorkplace
     val tagUids = registeredTags(profile, locations)
+    // Calculated here because liveDurationSeconds recomposes this every second, so that a running
+    // session keeps counting. The card itself would be skipped as long as the list is the same.
+    val netMinutesToday = todaySessions.map { TimeUtils.calculateNetMinutes(it) }
     var showManualDialog by remember { mutableStateOf(false) }
     var showRfidDialog by remember { mutableStateOf(false) }
     var showTransportPrompt by remember { mutableStateOf(false) }
@@ -113,47 +118,13 @@ fun TimeTrackingScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Top Header
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                ),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        val todayStr = "${TimeUtils.getDayOfWeekDisplay(today)}, ${TimeUtils.formatDateDisplay(today)}"
-                        Text(
-                            text = todayStr,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Soll: ${profile.dailyTargetHours} Std. / Tag • ${profile.roundingMode.displayName}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(
-                        onClick = { showRfidDialog = true },
-                        modifier = Modifier.testTag("open_rfid_dialog_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Sensors,
-                            contentDescription = "RFID Test / Scan",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
+            TodaySummaryCard(
+                today = today,
+                netMinutes = netMinutesToday,
+                profile = profile,
+                onOpenRfidDialog = { showRfidDialog = true }
+            )
         }
 
         // Live Stopwatch Card
@@ -403,7 +374,7 @@ fun TimeTrackingScreen(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Nachtragen")
+                    Text("Eintragen")
                 }
             }
         }
@@ -446,51 +417,6 @@ fun TimeTrackingScreen(
                 }
             }
         } else {
-            // Calculate today totals
-            var todayMinutesExact = 0
-            var todayMinutesRounded = 0
-            todaySessions.forEach {
-                val net = TimeUtils.calculateNetMinutes(it)
-                todayMinutesExact += net
-                todayMinutesRounded += TimeUtils.roundMinutes(net, profile.roundingMode)
-            }
-
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
-                    ),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("Gesamt Heute:", style = MaterialTheme.typography.labelMedium)
-                            Text(
-                                text = "${TimeUtils.formatDuration(todayMinutesExact)} (exakt)",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("Gerundet (${profile.roundingMode.displayName}):", style = MaterialTheme.typography.labelSmall)
-                            Text(
-                                text = TimeUtils.formatDecimalHours(todayMinutesRounded / 60.0),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-            }
-
             items(todaySessions, key = { it.id }) { session ->
                 WorkSessionCard(
                     session = session,
@@ -558,6 +484,89 @@ fun TimeTrackingScreen(
                 sessionToDelete = null
             },
             onDismiss = { sessionToDelete = null }
+        )
+    }
+}
+
+/** Date, target and recorded time of today in one card. */
+@Composable
+private fun TodaySummaryCard(
+    today: String,
+    netMinutes: List<Int>, // per session
+    profile: UserProfile,
+    onOpenRfidDialog: () -> Unit
+) {
+    val isRounded = profile.roundingMode != RoundingMode.EXACT
+
+    Card(
+        modifier = Modifier.fillMaxWidth().testTag("today_summary_card"),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        ),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${TimeUtils.getDayOfWeekDisplay(today)}, ${TimeUtils.formatDateDisplay(today)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = profile.roundingMode.displayName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(
+                    onClick = onOpenRfidDialog,
+                    modifier = Modifier.testTag("open_rfid_dialog_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Sensors,
+                        contentDescription = "RFID Test / Scan",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth()) {
+                SummaryValue("Erfasst", TimeUtils.formatDuration(netMinutes.sum()), Modifier.weight(1f))
+                if (isRounded) {
+                    val rounded = netMinutes.sumOf { TimeUtils.roundMinutes(it, profile.roundingMode) }
+                    SummaryValue(
+                        "Gerundet",
+                        TimeUtils.formatDecimalHours(rounded / 60.0),
+                        Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                SummaryValue(
+                    "Soll / Tag",
+                    TimeUtils.formatDecimalHours(profile.dailyTargetHours),
+                    Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryValue(label: String, value: String, modifier: Modifier, color: Color = Color.Unspecified) {
+    Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = color
         )
     }
 }
