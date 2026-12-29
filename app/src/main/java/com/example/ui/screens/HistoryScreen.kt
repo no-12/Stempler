@@ -4,10 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BeachAccess
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.data.model.Absence
 import com.example.data.model.UserProfile
@@ -68,57 +66,48 @@ fun HistoryScreen(
     var sessionToEdit by remember { mutableStateOf<WorkSession?>(null) }
     var sessionToDelete by remember { mutableStateOf<WorkSession?>(null) }
     var absenceToDelete by remember { mutableStateOf<Absence?>(null) }
-    var showManualAddDialog by remember { mutableStateOf(false) }
-    var showAddAbsenceDialog by remember { mutableStateOf(false) }
+    var newSessionDate by remember { mutableStateOf<String?>(null) }
+    var newAbsenceDate by remember { mutableStateOf<String?>(null) }
 
-    Scaffold(
-        floatingActionButton = {
-            AddEntryButton(
-                onAddSession = { showManualAddDialog = true },
-                onAddAbsence = { showAddAbsenceDialog = true }
+    val days = remember(sessions, absences, filter) { historyDays(sessions, absences, filter) }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("history_screen"),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item(key = "calendar") {
+            MonthCalendarCard(
+                sessions = sessions,
+                absences = absences,
+                profile = profile,
+                today = today,
+                onAddSession = { newSessionDate = it },
+                onAddAbsence = { newAbsenceDate = it }
             )
         }
-    ) { padding ->
-        val days = remember(sessions, absences, filter) { historyDays(sessions, absences, filter) }
+        item(key = "filter") {
+            FilterChips(selected = filter, onSelect = { filter = it })
+        }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .testTag("history_screen"),
-            // Leaves room below the last entry for the floating button
-            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 88.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item(key = "calendar") {
-                MonthCalendarCard(
-                    sessions = sessions,
-                    absences = absences,
-                    profile = profile,
-                    today = today
+        if (days.isEmpty()) {
+            item(key = "empty") { EmptyHint(filter.emptyText) }
+        }
+        days.forEach { day ->
+            item(key = "header_${day.date}") { DayHeader(day.date, day.sessions, profile) }
+            items(day.absences, key = { "absence_${it.id}" }) { absence ->
+                AbsenceCard(absence, profile, onDelete = { absenceToDelete = absence })
+            }
+            items(day.sessions, key = { "session_${it.id}" }) { session ->
+                WorkSessionCard(
+                    session = session,
+                    locations = locations,
+                    roundingMode = profile.roundingMode,
+                    onEdit = { sessionToEdit = it },
+                    onDelete = { sessionToDelete = it }
                 )
-            }
-            item(key = "filter") {
-                FilterChips(selected = filter, onSelect = { filter = it })
-            }
-
-            if (days.isEmpty()) {
-                item(key = "empty") { EmptyHint(filter.emptyText) }
-            }
-            days.forEach { day ->
-                item(key = "header_${day.date}") { DayHeader(day.date, day.sessions, profile) }
-                items(day.absences, key = { "absence_${it.id}" }) { absence ->
-                    AbsenceCard(absence, profile, onDelete = { absenceToDelete = absence })
-                }
-                items(day.sessions, key = { "session_${it.id}" }) { session ->
-                    WorkSessionCard(
-                        session = session,
-                        locations = locations,
-                        roundingMode = profile.roundingMode,
-                        onEdit = { sessionToEdit = it },
-                        onDelete = { sessionToDelete = it }
-                    )
-                }
             }
         }
     }
@@ -145,25 +134,27 @@ fun HistoryScreen(
         )
     }
 
-    if (showManualAddDialog) {
+    newSessionDate?.let { date ->
         ManualSessionDialog(
+            initialDate = date,
             initialWorkplace = locations.firstOrNull { !it.isHome }?.name ?: locations.firstOrNull()?.name ?: "Office",
             defaultTransportation = profile.defaultTransportation,
             locations = locations,
-            onDismiss = { showManualAddDialog = false },
-            onSave = { date, start, end, pause, place, transport, notes ->
-                onManualAdd(date, start, end, pause, place, transport, notes)
-                showManualAddDialog = false
+            onDismiss = { newSessionDate = null },
+            onSave = { startDate, start, end, pause, place, transport, notes ->
+                onManualAdd(startDate, start, end, pause, place, transport, notes)
+                newSessionDate = null
             }
         )
     }
 
-    if (showAddAbsenceDialog) {
+    newAbsenceDate?.let { date ->
         AddAbsenceDialog(
-            onDismiss = { showAddAbsenceDialog = false },
+            initialDate = date,
+            onDismiss = { newAbsenceDate = null },
             onSave = {
                 onAddAbsence(it)
-                showAddAbsenceDialog = false
+                newAbsenceDate = null
             }
         )
     }
@@ -176,39 +167,6 @@ fun HistoryScreen(
             },
             onDismiss = { absenceToDelete = null }
         )
-    }
-}
-
-@Composable
-private fun AddEntryButton(onAddSession: () -> Unit, onAddAbsence: () -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        ExtendedFloatingActionButton(
-            onClick = { expanded = true },
-            icon = { Icon(Icons.Default.Add, contentDescription = null) },
-            text = { Text("Eintragen") },
-            modifier = Modifier.testTag("history_fab_add")
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text("Arbeitszeit") },
-                leadingIcon = { Icon(Icons.Default.Timer, contentDescription = null) },
-                onClick = {
-                    expanded = false
-                    onAddSession()
-                },
-                modifier = Modifier.testTag("add_session_item")
-            )
-            DropdownMenuItem(
-                text = { Text("Urlaub, Krankheit, Sonderurlaub") },
-                leadingIcon = { Icon(Icons.Default.BeachAccess, contentDescription = null) },
-                onClick = {
-                    expanded = false
-                    onAddAbsence()
-                },
-                modifier = Modifier.testTag("add_absence_item")
-            )
-        }
     }
 }
 
@@ -242,9 +200,10 @@ private fun EmptyHint(text: String) {
         )
         Text(text, style = MaterialTheme.typography.titleMedium)
         Text(
-            text = "Tippe auf 'Eintragen' oder starte die Stempeluhr.",
+            text = "Wähle oben im Kalender einen Tag und tippe auf 'Eintragen' oder starte die Stempeluhr.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
     }
 }

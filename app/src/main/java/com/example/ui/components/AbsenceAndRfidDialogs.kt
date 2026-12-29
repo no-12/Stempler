@@ -14,17 +14,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
-import com.example.util.WorkBalance
+import com.example.util.TimeUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddAbsenceDialog(
+    initialDate: String,
     onDismiss: () -> Unit,
     onSave: (Absence) -> Unit
 ) {
-    val today = WorkBalance.today()
-    var startDate by remember { mutableStateOf(today) }
-    var endDate by remember { mutableStateOf(today) }
+    var startDate by remember { mutableStateOf(initialDate) }
+    // null: the absence only lasts one day
+    var endDate by remember { mutableStateOf<String?>(null) }
     var type by remember { mutableStateOf(AbsenceType.URLAUB) }
     var isHalfDay by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf("") }
@@ -60,13 +61,14 @@ fun AddAbsenceDialog(
                     date = startDate,
                     onDateChange = {
                         startDate = it
-                        if (endDate < it) endDate = it
+                        if (endDate.orEmpty() < it) endDate = null
                     },
                     modifier = Modifier.fillMaxWidth().testTag("absence_start_date_input")
                 )
                 DateField(
-                    label = "Bis",
-                    date = endDate,
+                    label = "Bis (optional)",
+                    date = endDate ?: startDate,
+                    displayText = endDate?.let { TimeUtils.formatShortDate(it) } ?: "Nur ein Tag",
                     onDateChange = { endDate = it },
                     modifier = Modifier.fillMaxWidth().testTag("absence_end_date_input")
                 )
@@ -104,14 +106,15 @@ fun AddAbsenceDialog(
             Button(
                 onClick = {
                     // ISO dates can be compared as text
-                    if (endDate < startDate) {
+                    val lastDate = endDate ?: startDate
+                    if (lastDate < startDate) {
                         errorMessage = "Enddatum darf nicht vor Startdatum liegen"
                         return@Button
                     }
                     onSave(
                         Absence(
                             startDate = startDate,
-                            endDate = endDate,
+                            endDate = lastDate,
                             type = type,
                             isHalfDay = isHalfDay,
                             notes = notes

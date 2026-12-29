@@ -9,10 +9,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BeachAccess
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -75,13 +78,18 @@ private fun CalendarDay.details(): List<String> = buildList {
     if (isEmpty()) add("Keine Einträge")
 }
 
-/** Collapsible month overview of work days, absences and public holidays. */
+/**
+ * Collapsible month overview of work days, absences and public holidays.
+ * New entries are added for the selected day.
+ */
 @Composable
 fun MonthCalendarCard(
     sessions: List<WorkSession>,
     absences: List<Absence>,
     profile: UserProfile,
     today: String,
+    onAddSession: (date: String) -> Unit,
+    onAddAbsence: (date: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -157,7 +165,13 @@ fun MonthCalendarCard(
                     selectedDate = selectedDate,
                     onSelect = { selectedDate = if (selectedDate == it) null else it }
                 )
-                days.firstOrNull { it.date == selectedDate }?.let { DayDetails(it) }
+                days.firstOrNull { it.date == selectedDate }?.let { day ->
+                    DayDetails(day)
+                    AddEntryButton(
+                        onAddSession = { onAddSession(day.date) },
+                        onAddAbsence = { onAddAbsence(day.date) }
+                    )
+                }
             }
         }
     }
@@ -286,6 +300,38 @@ private fun DayDetails(day: CalendarDay) {
             style = MaterialTheme.typography.labelLarge
         )
         day.details().forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    }
+}
+
+@Composable
+private fun AddEntryButton(onAddSession: () -> Unit, onAddAbsence: () -> Unit) {
+    var showMenu by remember { mutableStateOf(false) }
+    Box {
+        Button(onClick = { showMenu = true }, modifier = Modifier.testTag("calendar_add")) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Eintragen")
+        }
+        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuItem(
+                text = { Text("Arbeitszeit") },
+                leadingIcon = { Icon(Icons.Default.Timer, contentDescription = null) },
+                onClick = {
+                    showMenu = false
+                    onAddSession()
+                },
+                modifier = Modifier.testTag("add_session_item")
+            )
+            DropdownMenuItem(
+                text = { Text("Urlaub, Krankheit, Sonderurlaub") },
+                leadingIcon = { Icon(Icons.Default.BeachAccess, contentDescription = null) },
+                onClick = {
+                    showMenu = false
+                    onAddAbsence()
+                },
+                modifier = Modifier.testTag("add_absence_item")
+            )
+        }
     }
 }
 
