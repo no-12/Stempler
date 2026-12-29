@@ -1,9 +1,5 @@
 package com.example.ui.components
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,16 +7,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import com.example.data.model.WorkLocation
 import com.example.data.model.distanceToHomeKm
 import com.example.data.model.findByTag
 import com.example.data.model.normalizeTagUid
 import com.example.util.TimeUtils
-import kotlinx.coroutines.launch
 import java.util.Locale
 
 private fun WorkLocation.positionText(): String? =
@@ -162,9 +155,7 @@ private fun LocationDialog(
     onSave: (WorkLocation) -> Unit
 ) {
     var draft by remember { mutableStateOf(location) }
-    var showMap by remember { mutableStateOf(false) }
-    var isLocating by remember { mutableStateOf(false) }
-    var positionError by remember { mutableStateOf<String?>(null) }
+    var showPicker by remember { mutableStateOf(false) }
     var tagError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(tagReader.readUid) {
@@ -176,24 +167,6 @@ private fun LocationDialog(
     val stopReading by rememberUpdatedState(tagReader.stop)
     DisposableEffect(Unit) {
         onDispose { stopReading() }
-    }
-
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    fun locate() {
-        scope.launch {
-            isLocating = true
-            positionError = null
-            val position = onLocateDevice()
-            if (position != null) draft = draft.copy(latitude = position.first, longitude = position.second)
-            else positionError = "Standort konnte nicht ermittelt werden (Ortung prüfen)"
-            isLocating = false
-        }
-    }
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        if (result.values.any { it }) locate() else positionError = "Ohne Berechtigung ist der Standort nicht bekannt"
     }
 
     val currentHome = others.firstOrNull { it.isHome }
@@ -261,27 +234,10 @@ private fun LocationDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                positionError?.let { ErrorText(it) }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { showMap = true },
-                        modifier = Modifier.testTag("location_map_button")
-                    ) { Text("Karte") }
-                    OutlinedButton(
-                        onClick = {
-                            val permissions = arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION
-                            )
-                            val isGranted = permissions.any {
-                                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-                            }
-                            if (isGranted) locate() else permissionLauncher.launch(permissions)
-                        },
-                        enabled = !isLocating,
-                        modifier = Modifier.testTag("location_here")
-                    ) { Text(if (isLocating) "Suche …" else "Hier zuweisen") }
-                }
+                OutlinedButton(
+                    onClick = { showPicker = true },
+                    modifier = Modifier.testTag("location_set_position")
+                ) { Text(if (draft.positionText() == null) "Standort festlegen" else "Standort ändern") }
 
                 // An archived location must not stamp
                 if (!location.isArchived) {
@@ -319,23 +275,23 @@ private fun LocationDialog(
         confirmButton = {
             Button(
                 onClick = { onSave(draft.copy(name = draft.name.trim())) },
-                enabled = draft.name.isNotBlank() && !isNameTaken && !isLocating,
+                enabled = draft.name.isNotBlank() && !isNameTaken,
                 modifier = Modifier.testTag("save_location")
             ) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
     )
 
-    if (showMap) {
-        LocationMapPickerDialog(
+    if (showPicker) {
+        LocationPickerDialog(
             location = draft,
-            currentDeviceCoords = deviceCoordinates,
-            homeCoords = currentHome?.latitude?.let { latitude -> currentHome.longitude?.let { latitude to it } },
-            onDismiss = { showMap = false },
-            onSaveCoordinates = { latitude, longitude ->
+            deviceCoordinates = deviceCoordinates,
+            homeCoordinates = currentHome?.latitude?.let { latitude -> currentHome.longitude?.let { latitude to it } },
+            onLocateDevice = onLocateDevice,
+            onDismiss = { showPicker = false },
+            onSave = { latitude, longitude ->
                 draft = draft.copy(latitude = latitude, longitude = longitude)
-                positionError = null
-                showMap = false
+                showPicker = false
             }
         )
     }
