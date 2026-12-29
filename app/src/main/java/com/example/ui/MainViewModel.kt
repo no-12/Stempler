@@ -335,25 +335,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun addManualSession(
-        date: String,
-        startMillis: Long,
-        endMillis: Long,
-        pauseMinutes: Int,
-        locationId: Long,
-        transportation: String?,
-        notes: String
-    ) {
+    fun addManualSession(session: WorkSession) {
         viewModelScope.launch {
-            val session = WorkSession(
-                date = date,
-                startTimeMillis = startMillis,
-                endTimeMillis = endMillis,
-                pauseDurationMinutes = pauseMinutes,
-                locationId = locationId,
-                transportation = transportation,
-                notes = notes
-            )
             repository.insertManualSession(session)
             _notificationMessage.emit("Arbeitszeit manuell nachgetragen")
         }

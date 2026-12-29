@@ -73,7 +73,7 @@ fun TimeTrackingScreen(
     onResumeWork: () -> Unit,
     onStopWork: () -> Unit,
     onSimulateRfid: (String) -> Unit,
-    onManualAdd: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, locationId: Long, transportation: String?, notes: String) -> Unit,
+    onManualAdd: (WorkSession) -> Unit,
     onUpdateSession: (WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
     onRefreshLocation: () -> Unit
@@ -451,8 +451,8 @@ fun TimeTrackingScreen(
             defaultTransportation = profile.defaultTransportation,
             locations = locations,
             onDismiss = { showManualDialog = false },
-            onSave = { date, start, end, pause, place, transport, notes ->
-                onManualAdd(date, start, end, pause, place, transport, notes)
+            onSave = {
+                onManualAdd(it)
                 showManualDialog = false
             }
         )

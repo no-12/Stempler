@@ -3,6 +3,8 @@ package com.example.data.local
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.model.WorkLocation
+import com.example.data.model.currentHome
+import com.example.data.model.distanceKmTo
 import com.example.data.model.distanceToHomeKm
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
@@ -247,21 +249,7 @@ internal val MIGRATION_8_9 = object : Migration(8, 9) {
         db.execSQL("DROP TABLE `work_sessions_old`")
         db.execSQL("CREATE INDEX `index_work_sessions_locationId` ON `work_sessions` (`locationId`)")
 
-        val locations = db.query("SELECT `id`, `name`, `latitude`, `longitude`, `isHome`, `isArchived` FROM `work_locations` ORDER BY `id`")
-            .use { cursor ->
-                buildList {
-                    while (cursor.moveToNext()) add(
-                        WorkLocation(
-                            id = cursor.getLong(0),
-                            name = cursor.getString(1),
-                            latitude = if (cursor.isNull(2)) null else cursor.getDouble(2),
-                            longitude = if (cursor.isNull(3)) null else cursor.getDouble(3),
-                            isHome = cursor.getInt(4) == 1,
-                            isArchived = cursor.getInt(5) == 1
-                        )
-                    )
-                }
-            }
+        val locations = readLocations(db)
         locations.forEach { location ->
             locations.distanceToHomeKm(location)?.let {
                 db.execSQL("UPDATE `work_sessions` SET `distanceKm` = ? WHERE `locationId` = ?", arrayOf<Any>(it, location.id))
@@ -279,3 +267,44 @@ internal val MIGRATION_9_10 = object : Migration(9, 10) {
         )
     }
 }
+
+/** Sessions remember the home that applied. It is recognized by the distance, otherwise it is the current one. */
+internal val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `work_sessions` ADD COLUMN `homeId` INTEGER REFERENCES `work_locations`(`id`)")
+        db.execSQL("CREATE INDEX `index_work_sessions_homeId` ON `work_sessions` (`homeId`)")
+
+        val (homes, others) = readLocations(db).partition { it.isHome }
+        others.forEach { location ->
+            homes.sortedBy { it.isArchived }.forEach { home ->
+                location.distanceKmTo(home)?.let { distance ->
+                    db.execSQL(
+                        "UPDATE `work_sessions` SET `homeId` = ? WHERE `locationId` = ? AND `homeId` IS NULL " +
+                            "AND ABS(`distanceKm` - ?) < 0.001",
+                        arrayOf<Any>(home.id, location.id, distance)
+                    )
+                }
+            }
+            homes.currentHome()?.let {
+                db.execSQL("UPDATE `work_sessions` SET `homeId` = ${it.id} WHERE `locationId` = ${location.id} AND `homeId` IS NULL")
+            }
+        }
+    }
+}
+
+/** For the schema of version 9 and later. */
+private fun readLocations(db: SupportSQLiteDatabase): List<WorkLocation> =
+    db.query("SELECT `id`, `name`, `latitude`, `longitude`, `isHome`, `isArchived` FROM `work_locations` ORDER BY `id`").use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) add(
+                WorkLocation(
+                    id = cursor.getLong(0),
+                    name = cursor.getString(1),
+                    latitude = if (cursor.isNull(2)) null else cursor.getDouble(2),
+                    longitude = if (cursor.isNull(3)) null else cursor.getDouble(3),
+                    isHome = cursor.getInt(4) == 1,
+                    isArchived = cursor.getInt(5) == 1
+                )
+            )
+        }
+    }

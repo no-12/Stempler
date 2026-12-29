@@ -102,6 +102,17 @@ class LocationRepositoryTest {
         assertEquals(old, sessions().single().locationId)
         record(location("Office").id)
         assertEquals(5.6, sessions()[1].distanceKm!!, 0.1)
+        assertEquals(home.id, sessions()[1].homeId)
+
+        // An entry from the time before moving can use the previous home
+        repository.updateSession(sessions()[1].copy(homeId = old))
+        assertEquals(11.1, sessions()[1].distanceKm!!, 0.1)
+        repository.updateSession(sessions()[1].copy(homeId = home.id))
+        assertEquals(5.6, sessions()[1].distanceKm!!, 0.1)
+        repository.insertManualSession(
+            WorkSession(date = "2026-05-01", startTimeMillis = 0, endTimeMillis = 1, locationId = location("Office").id, homeId = old)
+        )
+        assertEquals(11.1, sessions()[2].distanceKm!!, 0.1)
 
         // Editing it replaces nothing, restoring the old one does
         assertTrue(repository.saveLocation(home.copy(name = "Neue Wohnung")))

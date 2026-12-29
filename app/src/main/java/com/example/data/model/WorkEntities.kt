@@ -23,8 +23,11 @@ object TransportOptions {
 @Entity(
     tableName = "work_sessions",
     // Used locations are archived instead of deleted, so every session keeps its location
-    foreignKeys = [ForeignKey(entity = WorkLocation::class, parentColumns = ["id"], childColumns = ["locationId"])],
-    indices = [Index("locationId")]
+    foreignKeys = [
+        ForeignKey(entity = WorkLocation::class, parentColumns = ["id"], childColumns = ["locationId"]),
+        ForeignKey(entity = WorkLocation::class, parentColumns = ["id"], childColumns = ["homeId"])
+    ],
+    indices = [Index("locationId"), Index("homeId")]
 )
 data class WorkSession(
     @PrimaryKey(autoGenerate = true)
@@ -35,10 +38,11 @@ data class WorkSession(
     val pauseDurationMinutes: Int = 0, // accumulated completed pauses
     val currentPauseStartMillis: Long? = null, // non-null if currently on pause
     val locationId: Long,
-    val distanceKm: Double? = null, // to home at the time of recording, null at home or if unknown
+    val distanceKm: Double? = null, // to the home [homeId] at the time of recording, null at home or if unknown
     val transportation: String? = null, // "Auto", "Fahrrad", "Öffentliche Verkehrsmittel" (only when not from home)
     val notes: String = "",
-    val triggeredByTagUid: String? = null // RFID/NFC tag UID if stamped via RFID
+    val triggeredByTagUid: String? = null, // RFID/NFC tag UID if stamped via RFID
+    val homeId: Long? = null // the home that applied, null at home or if there was none
 )
 
 /**
@@ -64,9 +68,13 @@ data class WorkLocation(
 /** Distance between [location] and the current home, null at home or if a position is missing. */
 fun List<WorkLocation>.distanceToHomeKm(location: WorkLocation): Double? {
     if (location.isHome) return null
-    val home = firstOrNull { it.isHome && !it.isArchived } ?: return null
-    return TimeUtils.calculateDistanceKm(location.latitude, location.longitude, home.latitude, home.longitude)
+    return currentHome()?.let { location.distanceKmTo(it) }
 }
+
+fun List<WorkLocation>.currentHome(): WorkLocation? = firstOrNull { it.isHome && !it.isArchived }
+
+fun WorkLocation.distanceKmTo(other: WorkLocation): Double? =
+    TimeUtils.calculateDistanceKm(latitude, longitude, other.latitude, other.longitude)
 
 enum class AbsenceType(val displayName: String) {
     URLAUB("Urlaub"),

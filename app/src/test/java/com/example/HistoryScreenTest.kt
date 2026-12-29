@@ -48,7 +48,7 @@ class HistoryScreenTest {
                 schedule = WorkSchedule(),
                 onUpdateSession = {},
                 onDeleteSession = {},
-                onManualAdd = { _, _, _, _, _, _, _ -> },
+                onManualAdd = {},
                 onAddAbsence = {},
                 onDeleteAbsence = {}
             )
@@ -90,7 +90,7 @@ class HistoryScreenTest {
                 schedule = WorkSchedule(),
                 onUpdateSession = {},
                 onDeleteSession = {},
-                onManualAdd = { _, _, _, _, _, _, _ -> },
+                onManualAdd = {},
                 onAddAbsence = {},
                 onDeleteAbsence = { deleted = it }
             )

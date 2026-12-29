@@ -13,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.json.JSONObject
+import com.example.util.TimeUtils
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -135,7 +136,7 @@ class WorkDatabaseMigrationTest {
             assertEquals(11.1, sessions[0].distanceKm!!, 0.1)
             assertEquals(listOf(null, null), sessions.subList(1, 3).map { it.distanceKm })
             assertEquals(
-                WorkSession(4, "2026-10-14", 1000, 2000, 5, null, 5, sessions[0].distanceKm, "Auto", "N3", "T3"),
+                WorkSession(4, "2026-10-14", 1000, 2000, 5, null, 5, sessions[0].distanceKm, "Auto", "N3", "T3", homeId = 4),
                 sessions[3]
             )
         } finally {
@@ -160,6 +161,32 @@ class WorkDatabaseMigrationTest {
             val locations = db.workLocationDao().getAllLocationsList()
             assertEquals(listOf(true, false, false, true), locations.map { it.isArchived })
             assertEquals(listOf("", "AA", "BB", ""), locations.map { it.tagUid })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `sessions of version 10 get the home that matches their distance`() = runBlocking {
+        val file = context.getDatabasePath("migration_test_10").apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            createTables(old, 10)
+            listOf("1, 'Alt', 50.0, 1, 1", "2, 'Home', 50.05, 1, 0", "3, 'Office', 50.1, 0, 0").forEach {
+                old.execSQL("INSERT INTO work_locations (id, name, latitude, isHome, isArchived, longitude, tagUid) VALUES ($it, 8.0, '')")
+            }
+            fun distance(from: Double) = TimeUtils.calculateDistanceKm(50.1, 8.0, from, 8.0)
+            listOf(3 to distance(50.0), 3 to distance(50.05), 3 to 99.0, 3 to null, 1 to null).forEach { (location, km) ->
+                old.execSQL("INSERT INTO work_sessions (date, startTimeMillis, pauseDurationMinutes, locationId, distanceKm, notes) VALUES ('2026-10-14', 1000, 0, $location, $km, '')")
+            }
+            old.execSQL("CREATE INDEX `index_work_sessions_locationId` ON `work_sessions` (`locationId`)")
+            old.version = 10
+        }
+
+        val db = WorkDatabase.buildDatabase(context, "migration_test_10")
+        try {
+            val sessions = db.workSessionDao().getAllSessions().first().sortedBy { it.id }
+            assertEquals(listOf(1L, 2L, 2L, 2L, null), sessions.map { it.homeId })
+            assertEquals(99.0, sessions[2].distanceKm!!, 0.0)
         } finally {
             db.close()
         }

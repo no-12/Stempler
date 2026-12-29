@@ -8,7 +8,8 @@ import com.example.data.model.VacationAdjustment
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
-import com.example.data.model.distanceToHomeKm
+import com.example.data.model.currentHome
+import com.example.data.model.distanceKmTo
 import com.example.data.model.findByTag
 import com.example.data.model.normalizeTagUid
 import com.example.data.model.registeredTags
@@ -164,15 +165,22 @@ class WorkRepository(private val db: WorkDatabase) {
     }
 
     private suspend fun fillUnknownDistances() {
-        val locations = locationDao.getAllLocationsList()
-        locations.forEach { location ->
-            locations.distanceToHomeKm(location)?.let { sessionDao.fillUnknownDistance(location.id, it) }
+        val (homes, others) = locationDao.getAllLocationsList().partition { it.isHome }
+        homes.currentHome()?.let { sessionDao.fillUnknownHome(it.id) }
+        others.forEach { location ->
+            homes.forEach { home ->
+                location.distanceKmTo(home)?.let { sessionDao.fillUnknownDistance(location.id, home.id, it) }
+            }
         }
     }
 
-    private suspend fun WorkSession.withCurrentDistance(): WorkSession {
+    /** Calculates the distance to the home of the session, or to the current one if it has none yet. */
+    private suspend fun WorkSession.withDistance(): WorkSession {
         val locations = locationDao.getAllLocationsList()
-        return copy(distanceKm = locations.firstOrNull { it.id == locationId }?.let { locations.distanceToHomeKm(it) })
+        val location = locations.first { it.id == locationId }
+        if (location.isHome) return copy(homeId = null, distanceKm = null)
+        val home = locations.firstOrNull { it.id == homeId } ?: locations.currentHome()
+        return copy(homeId = home?.id, distanceKm = home?.let { location.distanceKmTo(it) })
     }
 
     /** Deletes the location, or archives it if sessions refer to it. Returns whether it was archived. */
@@ -202,7 +210,7 @@ class WorkRepository(private val db: WorkDatabase) {
             transportation = transportation,
             notes = "",
             triggeredByTagUid = tagUid
-        ).withCurrentDistance()
+        ).withDistance()
         val id = sessionDao.insertSession(session)
         session.copy(id = id)
     }
@@ -259,7 +267,7 @@ class WorkRepository(private val db: WorkDatabase) {
             return@withTransaction false
         }
         val transport = if (location.isHome) null else active.transportation ?: getProfileDirect().defaultTransportation
-        sessionDao.updateSession(active.copy(locationId = location.id, transportation = transport).withCurrentDistance())
+        sessionDao.updateSession(active.copy(locationId = location.id, transportation = transport).withDistance())
         true
     }
 
@@ -298,11 +306,12 @@ class WorkRepository(private val db: WorkDatabase) {
     }
 
     suspend fun insertManualSession(session: WorkSession): Long =
-        sessionDao.insertSession(session.withCurrentDistance())
+        sessionDao.insertSession(session.withDistance())
 
     suspend fun updateSession(session: WorkSession) = db.withTransaction {
-        val hasMoved = sessionDao.getSession(session.id)?.locationId != session.locationId
-        sessionDao.updateSession(if (hasMoved) session.withCurrentDistance() else session)
+        val old = sessionDao.getSession(session.id)
+        val hasMoved = old?.locationId != session.locationId || old.homeId != session.homeId
+        sessionDao.updateSession(if (hasMoved) session.withDistance() else session)
     }
 
     suspend fun deleteSession(id: Long) =
