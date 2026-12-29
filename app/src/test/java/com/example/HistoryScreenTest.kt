@@ -54,6 +54,16 @@ class HistoryScreenTest {
         compose.onNodeWithTag("calendar_day_2027-01-05").performClick()
         compose.onNodeWithTag("calendar_details").assertIsDisplayed()
 
+        compose.onNodeWithTag("calendar_today").performClick()
+        compose.onNodeWithTag("calendar_title").assertTextEquals("Dezember 2026")
+        compose.onNodeWithText("Dienstag, 29. Dezember 2026").assertIsDisplayed()
+
+        compose.onNodeWithTag("calendar_legend").assertDoesNotExist()
+        compose.onNodeWithTag("calendar_legend_toggle").performClick()
+        compose.onNodeWithTag("calendar_legend").assertIsDisplayed()
+        compose.onNodeWithTag("calendar_legend_toggle").performClick()
+        compose.onNodeWithTag("calendar_legend").assertDoesNotExist()
+
         compose.onNodeWithTag("calendar_toggle").performClick()
         compose.onNodeWithTag("calendar_title").assertDoesNotExist()
     }
