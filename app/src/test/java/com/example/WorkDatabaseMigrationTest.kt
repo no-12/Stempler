@@ -8,6 +8,7 @@ import com.example.data.model.FederalState
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
+import com.example.data.model.distanceKm
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -133,10 +134,10 @@ class WorkDatabaseMigrationTest {
             assertEquals(listOf(false, false, true, false, true), places.map { it.isArchived })
             assertEquals(listOf(false, true, false, false, true), places.map { it.isHome })
             assertEquals("AA", places[0].tagUid)
-            assertEquals(11.1, sessions[0].distanceKm!!, 0.1)
-            assertEquals(listOf(null, null), sessions.subList(1, 3).map { it.distanceKm })
+            assertEquals(listOf(4L, null, 4L, 4L, null), sessions.map { it.homeId })
+            assertEquals(11.1, locations.values.toList().distanceKm(sessions[0])!!, 0.1)
             assertEquals(
-                WorkSession(4, "2026-10-14", 1000, 2000, 5, null, 5, sessions[0].distanceKm, "Auto", "N3", "T3", homeId = 4),
+                WorkSession(4, "2026-10-14", 1000, 2000, 5, null, 5, "Auto", "N3", "T3", homeId = 4),
                 sessions[3]
             )
         } finally {
@@ -186,7 +187,7 @@ class WorkDatabaseMigrationTest {
         try {
             val sessions = db.workSessionDao().getAllSessions().first().sortedBy { it.id }
             assertEquals(listOf(1L, 2L, 2L, 2L, null), sessions.map { it.homeId })
-            assertEquals(99.0, sessions[2].distanceKm!!, 0.0)
+            assertEquals(listOf(3L, 3L, 3L, 3L, 1L), sessions.map { it.locationId })
         } finally {
             db.close()
         }

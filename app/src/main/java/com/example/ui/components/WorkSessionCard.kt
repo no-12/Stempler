@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
+import com.example.data.model.distanceKm
 import com.example.util.TimeUtils
 import java.util.Locale
 
@@ -72,10 +73,11 @@ fun WorkSessionCard(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    if (session.distanceKm != null) {
+                    val distanceKm = locations.distanceKm(session)
+                    if (distanceKm != null) {
                         Badge(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
                             Text(
-                                text = String.format(Locale.GERMAN, "%.1f km", session.distanceKm),
+                                text = String.format(Locale.GERMAN, "%.1f km", distanceKm),
                                 fontSize = 10.sp
                             )
                         }

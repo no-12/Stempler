@@ -29,14 +29,8 @@ interface WorkSessionDao {
     @Query("SELECT * FROM work_sessions WHERE date LIKE :yearPrefix || '%' ORDER BY date ASC, startTimeMillis ASC")
     fun getSessionsForYear(yearPrefix: String): Flow<List<WorkSession>>
 
-    @Query("SELECT * FROM work_sessions WHERE id = :id")
-    suspend fun getSession(id: Long): WorkSession?
-
     @Query("SELECT EXISTS(SELECT 1 FROM work_sessions WHERE locationId = :locationId OR homeId = :locationId)")
     suspend fun isLocationUsed(locationId: Long): Boolean
-
-    @Query("UPDATE work_sessions SET distanceKm = :distanceKm WHERE locationId = :locationId AND homeId = :homeId AND distanceKm IS NULL")
-    suspend fun fillUnknownDistance(locationId: Long, homeId: Long, distanceKm: Double)
 
     /** For sessions that were recorded before there was a home. */
     @Query("UPDATE work_sessions SET homeId = :homeId WHERE homeId IS NULL AND locationId NOT IN (SELECT id FROM work_locations WHERE isHome = 1)")

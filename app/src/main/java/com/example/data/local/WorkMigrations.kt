@@ -308,3 +308,23 @@ private fun readLocations(db: SupportSQLiteDatabase): List<WorkLocation> =
             )
         }
     }
+
+/** Distances are calculated from the locations instead of being stored. */
+internal val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `work_sessions` RENAME TO `work_sessions_old`")
+        db.execSQL(
+            "CREATE TABLE `work_sessions` ($ID_AUTOINCREMENT, `date` TEXT NOT NULL, `startTimeMillis` INTEGER NOT NULL, " +
+                "`endTimeMillis` INTEGER, `pauseDurationMinutes` INTEGER NOT NULL, `currentPauseStartMillis` INTEGER, " +
+                "`locationId` INTEGER NOT NULL, `transportation` TEXT, `notes` TEXT NOT NULL, `triggeredByTagUid` TEXT, `homeId` INTEGER, " +
+                "FOREIGN KEY(`locationId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , " +
+                "FOREIGN KEY(`homeId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )"
+        )
+        val columns = "`id`, `date`, `startTimeMillis`, `endTimeMillis`, `pauseDurationMinutes`, `currentPauseStartMillis`, " +
+            "`locationId`, `transportation`, `notes`, `triggeredByTagUid`, `homeId`"
+        db.execSQL("INSERT INTO `work_sessions` ($columns) SELECT $columns FROM `work_sessions_old`")
+        db.execSQL("DROP TABLE `work_sessions_old`")
+        db.execSQL("CREATE INDEX `index_work_sessions_locationId` ON `work_sessions` (`locationId`)")
+        db.execSQL("CREATE INDEX `index_work_sessions_homeId` ON `work_sessions` (`homeId`)")
+    }
+}

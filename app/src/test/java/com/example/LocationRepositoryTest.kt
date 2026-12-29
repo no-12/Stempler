@@ -6,13 +6,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.WorkDatabase
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
+import com.example.data.model.distanceKm
 import com.example.data.repository.WorkRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,30 +62,42 @@ class LocationRepositoryTest {
         assertEquals(setOf("Home", "Neubau", "Office"), names().toSet())
     }
 
+    private suspend fun distances() =
+        sessions().map { s -> repository.allLocations.first().distanceKm(s)?.let { Math.round(it * 10) / 10.0 } }
+
     @Test
-    fun `recorded distance stays after moving`() = runBlocking {
+    fun `distance follows the locations of the session`() = runBlocking {
         val home = location("Home").id
         val office = location("Office").id
         record(office)
         record(home)
         move(office, 50.1)
-        assertNull(sessions()[0].distanceKm)
-        // The first known position also completes earlier sessions
+        assertEquals(listOf(null, null), distances())
         move(home, 50.0)
-        assertEquals(11.1, sessions()[0].distanceKm!!, 0.1)
-        assertNull(sessions()[1].distanceKm)
-
+        assertEquals(listOf(11.1, null), distances())
         move(home, 50.05)
-        record(office)
-        assertEquals(listOf(11.1, null, 5.6), sessions().map { s -> s.distanceKm?.let { Math.round(it * 10) / 10.0 } })
+        assertEquals(listOf(5.6, null), distances())
 
-        // Editing keeps the distance unless the location changes
-        repository.updateSession(sessions()[0].copy(notes = "x"))
-        assertEquals(11.1, sessions()[0].distanceKm!!, 0.1)
         repository.updateSession(sessions()[0].copy(locationId = home))
-        assertNull(sessions()[0].distanceKm)
+        assertEquals(listOf(null, null), sessions().map { it.homeId })
         repository.updateSession(sessions()[0].copy(locationId = office))
-        assertEquals(5.6, sessions()[0].distanceKm!!, 0.1)
+        assertEquals(listOf(5.6, null), distances())
+    }
+
+    @Test
+    fun `archived locations can be renamed without affecting active ones`() = runBlocking {
+        val home = location("Home")
+        repository.saveLocation(home.copy(tagUid = "AA:BB"))
+        record(home.id)
+        repository.saveLocation(WorkLocation(name = "Neu", isHome = true))
+        val archived = repository.allLocations.first().single { it.id == home.id }
+        // The name of an active one is allowed as well, but then it cannot be restored
+        assertTrue(repository.saveLocation(archived.copy(name = "Office")))
+        assertFalse(repository.restoreLocation(archived.copy(name = "Office")))
+        assertTrue(repository.saveLocation(archived.copy(name = "Altbau")))
+        assertEquals(setOf("Neu", "Office"), names().toSet())
+        assertEquals("Neu", repository.getActiveLocations().single { it.isHome }.name)
+        assertEquals("Altbau", repository.allLocations.first().single { it.id == sessions().single().locationId }.name)
     }
 
     @Test
@@ -101,18 +113,18 @@ class LocationRepositoryTest {
         assertTrue(home.id != old)
         assertEquals(old, sessions().single().locationId)
         record(location("Office").id)
-        assertEquals(5.6, sessions()[1].distanceKm!!, 0.1)
+        assertEquals(5.6, distances()[1]!!, 0.0)
         assertEquals(home.id, sessions()[1].homeId)
 
         // An entry from the time before moving can use the previous home
         repository.updateSession(sessions()[1].copy(homeId = old))
-        assertEquals(11.1, sessions()[1].distanceKm!!, 0.1)
+        assertEquals(11.1, distances()[1]!!, 0.0)
         repository.updateSession(sessions()[1].copy(homeId = home.id))
-        assertEquals(5.6, sessions()[1].distanceKm!!, 0.1)
+        assertEquals(5.6, distances()[1]!!, 0.0)
         repository.insertManualSession(
             WorkSession(date = "2026-05-01", startTimeMillis = 0, endTimeMillis = 1, locationId = location("Office").id, homeId = old)
         )
-        assertEquals(11.1, sessions()[2].distanceKm!!, 0.1)
+        assertEquals(11.1, distances()[2]!!, 0.0)
 
         // Editing it replaces nothing, restoring the old one does
         assertTrue(repository.saveLocation(home.copy(name = "Neue Wohnung")))

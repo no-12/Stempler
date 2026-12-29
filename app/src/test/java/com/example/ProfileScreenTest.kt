@@ -228,6 +228,11 @@ class ProfileScreenTest {
         locations = listOf(office.copy(isArchived = true))
         compose.onNodeWithTag("location_2").assertDoesNotExist()
         scrollTo("toggle_archived_locations").performClick()
+        scrollTo("location_2").performClick()
+        compose.onNodeWithTag("location_read_tag").assertDoesNotExist()
+        compose.onNodeWithTag("location_name").performTextReplacement("Altbau")
+        compose.onNodeWithTag("save_location").performClick()
+        assertEquals(office.copy(name = "Altbau", isArchived = true), savedLocation)
         scrollTo("restore_location_2").performClick()
         compose.onNodeWithTag("location_2").assertExists()
     }

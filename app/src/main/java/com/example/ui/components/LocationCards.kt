@@ -66,27 +66,12 @@ fun LocationsCard(
         addTestTag = "add_location_button"
     ) {
         active.forEach { location ->
-            val distance = active.distanceToHomeKm(location)
-            SettingsRow(
-                title = location.name,
-                badge = "Home-Basis".takeIf { location.isHome },
-                summary = when {
-                    location.positionText() == null -> "Kein Standort"
-                    location.isHome -> "Standort hinterlegt"
-                    distance != null -> TimeUtils.formatDistanceKm(distance)
-                    else -> "Standort hinterlegt, Home fehlt noch"
-                },
-                details = listOfNotNull(
-                    location.positionText(),
-                    location.tagText()?.let { "Tag $it" } ?: "Kein Tag"
-                ).joinToString(" • "),
-                onEdit = { editing = location },
+            LocationRow(location, active, onEdit = { editing = location }) {
                 // The home is needed for distances and can only be replaced
-                onDelete = { deleting = location }.takeIf { active.size > 1 && !location.isHome },
-                deleteDescription = "${location.name} löschen",
-                testTag = "location_${location.id}",
-                deleteTestTag = "delete_location_${location.id}"
-            )
+                if (active.size > 1 && !location.isHome) {
+                    DeleteButton("${location.name} löschen", { deleting = location }, "delete_location_${location.id}")
+                }
+            }
         }
 
         if (archived.isNotEmpty()) {
@@ -97,13 +82,7 @@ fun LocationsCard(
                 Text("${archived.size} archiviert – ${if (showArchived) "ausblenden" else "anzeigen"}")
             }
             if (showArchived) archived.forEach { location ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (location.isHome) "${location.name} (Zuhause)" else location.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f).padding(start = 12.dp)
-                    )
+                LocationRow(location, active, onEdit = { editing = location }) {
                     TextButton(
                         onClick = { onRestore(location) },
                         modifier = Modifier.testTag("restore_location_${location.id}")
@@ -140,6 +119,34 @@ fun LocationsCard(
             confirmTestTag = "confirm_delete_location"
         )
     }
+}
+
+@Composable
+private fun LocationRow(
+    location: WorkLocation,
+    active: List<WorkLocation>,
+    onEdit: () -> Unit,
+    action: @Composable () -> Unit
+) {
+    val distance = active.distanceToHomeKm(location)
+    SettingsRow(
+        title = location.name,
+        badge = "Home-Basis".takeIf { location.isHome && !location.isArchived },
+        summary = when {
+            location.isHome && location.isArchived -> "Früheres Zuhause"
+            location.positionText() == null -> "Kein Standort"
+            distance != null -> TimeUtils.formatDistanceKm(distance)
+            location.isHome -> "Standort hinterlegt"
+            else -> "Standort hinterlegt, Home fehlt noch"
+        },
+        details = listOfNotNull(
+            location.positionText() ?: "Kein Standort".takeIf { location.isHome && location.isArchived },
+            (location.tagText()?.let { "Tag $it" } ?: "Kein Tag").takeIf { !location.isArchived }
+        ).joinToString(" • ").ifEmpty { "Archiviert" },
+        onEdit = onEdit,
+        testTag = "location_${location.id}",
+        action = action
+    )
 }
 
 /** Creates (id 0) or edits a location. Nothing is stored before saving. */
@@ -191,7 +198,7 @@ private fun LocationDialog(
 
     val currentHome = others.firstOrNull { it.isHome }
     // A new home replaces the current one and may take over its name
-    val isNameTaken = others.any { !(draft.isHome && it.isHome) && it.name.equals(draft.name.trim(), ignoreCase = true) }
+    val isNameTaken = !location.isArchived && others.any { !(draft.isHome && it.isHome) && it.name.equals(draft.name.trim(), ignoreCase = true) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -247,6 +254,13 @@ private fun LocationDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.testTag("location_position")
                 )
+                if (location.id != 0L) {
+                    Text(
+                        "Eine Änderung gilt auch für die Entfernung vorhandener Einträge. Nach einem Umzug lege den Ort neu an.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 positionError?.let { ErrorText(it) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -269,32 +283,35 @@ private fun LocationDialog(
                     ) { Text(if (isLocating) "Suche …" else "Hier zuweisen") }
                 }
 
-                Text("NFC-Tag", style = MaterialTheme.typography.labelMedium)
-                Text(
-                    if (tagReader.isReading) "Tag ans Handy halten …" else draft.tagText() ?: "Kein Tag",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.testTag("location_tag")
-                )
-                others.findByTag(draft.tagUid)?.let {
+                // An archived location must not stamp
+                if (!location.isArchived) {
+                    Text("NFC-Tag", style = MaterialTheme.typography.labelMedium)
                     Text(
-                        "Gehört bisher zu '${it.name}' und zieht beim Speichern hierher um.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        if (tagReader.isReading) "Tag ans Handy halten …" else draft.tagText() ?: "Kein Tag",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.testTag("location_tag")
                     )
-                }
-                tagError?.let { ErrorText(it) }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            if (tagReader.isReading) tagReader.stop() else tagError = tagReader.start()
-                        },
-                        modifier = Modifier.testTag("location_read_tag")
-                    ) { Text(if (tagReader.isReading) "Nicht einlesen" else "Tag einlesen") }
-                    if (draft.tagText() != null && !tagReader.isReading) {
+                    others.findByTag(draft.tagUid)?.let {
+                        Text(
+                            "Gehört bisher zu '${it.name}' und zieht beim Speichern hierher um.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    tagError?.let { ErrorText(it) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
-                            onClick = { draft = draft.copy(tagUid = "") },
-                            modifier = Modifier.testTag("location_remove_tag")
-                        ) { Text("Entfernen") }
+                            onClick = {
+                                if (tagReader.isReading) tagReader.stop() else tagError = tagReader.start()
+                            },
+                            modifier = Modifier.testTag("location_read_tag")
+                        ) { Text(if (tagReader.isReading) "Nicht einlesen" else "Tag einlesen") }
+                        if (draft.tagText() != null && !tagReader.isReading) {
+                            OutlinedButton(
+                                onClick = { draft = draft.copy(tagUid = "") },
+                                modifier = Modifier.testTag("location_remove_tag")
+                            ) { Text("Entfernen") }
+                        }
                     }
                 }
             }

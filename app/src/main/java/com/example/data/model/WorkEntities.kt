@@ -38,7 +38,6 @@ data class WorkSession(
     val pauseDurationMinutes: Int = 0, // accumulated completed pauses
     val currentPauseStartMillis: Long? = null, // non-null if currently on pause
     val locationId: Long,
-    val distanceKm: Double? = null, // to the home [homeId] at the time of recording, null at home or if unknown
     val transportation: String? = null, // "Auto", "Fahrrad", "Öffentliche Verkehrsmittel" (only when not from home)
     val notes: String = "",
     val triggeredByTagUid: String? = null, // RFID/NFC tag UID if stamped via RFID
@@ -72,6 +71,12 @@ fun List<WorkLocation>.distanceToHomeKm(location: WorkLocation): Double? {
 }
 
 fun List<WorkLocation>.currentHome(): WorkLocation? = firstOrNull { it.isHome && !it.isArchived }
+
+/** Distance between the location and the home of [session], null at home or if a position is missing. */
+fun List<WorkLocation>.distanceKm(session: WorkSession): Double? {
+    val location = firstOrNull { it.id == session.locationId }?.takeIf { !it.isHome } ?: return null
+    return firstOrNull { it.id == session.homeId }?.let { location.distanceKmTo(it) }
+}
 
 fun WorkLocation.distanceKmTo(other: WorkLocation): Double? =
     TimeUtils.calculateDistanceKm(latitude, longitude, other.latitude, other.longitude)
