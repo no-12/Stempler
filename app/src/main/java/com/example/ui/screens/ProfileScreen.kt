@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Home
@@ -35,6 +36,9 @@ import com.example.data.model.RoundingMode
 import com.example.data.model.TransportOptions
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
+import com.example.data.model.findByTag
+import com.example.data.model.normalizeTagUid
+import com.example.ui.TagTarget
 import com.example.ui.components.LocationMapPickerDialog
 import com.example.util.TimeUtils
 import com.example.util.parseDecimal
@@ -51,9 +55,10 @@ fun ProfileScreen(
     onAssignGpsLocation: (WorkLocation) -> Unit,
     onUpdateLocationCoordinates: (WorkLocation, Double, Double) -> Unit,
     onDeleteLocation: (WorkLocation) -> Unit,
-    isLearningTag: Boolean,
+    learningTagFor: TagTarget?,
     learnedTagUid: String?,
-    onStartLearningTag: () -> Unit,
+    onStartLearningTag: (TagTarget) -> Unit,
+    onRemoveTag: (WorkLocation) -> Unit,
     onStopLearningTag: () -> Unit,
     onLearnedTagShown: () -> Unit
 ) {
@@ -276,7 +281,7 @@ fun ProfileScreen(
                                                     tint = MaterialTheme.colorScheme.primary
                                                 )
                                                 val gpsText = if (loc.latitude != null && loc.longitude != null) {
-                                                    String.format(Locale.GERMAN, "GPS: %.4f, %.4f (Karte)", loc.latitude, loc.longitude)
+                                                    String.format(Locale.GERMAN, "%.4f, %.4f", loc.latitude, loc.longitude)
                                                 } else {
                                                     "Auf Karte setzen"
                                                 }
@@ -296,9 +301,18 @@ fun ProfileScreen(
                                         ) {
                                             Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(14.dp))
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Hier zuweisen", fontSize = 12.sp)
+                                            Text("Hier zuweisen", fontSize = 12.sp, maxLines = 1)
                                         }
                                     }
+
+                                    val target = TagTarget.Location(loc.id, loc.name)
+                                    LocationTagRow(
+                                        location = loc,
+                                        isLearning = learningTagFor == target,
+                                        onLearn = { onStartLearningTag(target) },
+                                        onCancel = onStopLearningTag,
+                                        onRemove = { onRemoveTag(loc) }
+                                    )
                                 }
                             }
                         }
@@ -466,14 +480,14 @@ fun ProfileScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "RFID / NFC Tag Registrierung",
+                            text = "Tag ohne festen Ort",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                     }
 
                     Text(
-                        text = "Nur der hier hinterlegte Tag stempelt. Ist keiner hinterlegt, reagiert die App nicht auf NFC-Tags.",
+                        text = "Optional, z. B. für deinen Einlass-Chip: Den Arbeitsort bestimmt dann der Standort. Tags für feste Orte liest du oben beim Arbeitsort ein. Ist nirgends ein Tag hinterlegt, reagiert die App nicht auf NFC.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -481,16 +495,22 @@ fun ProfileScreen(
                     OutlinedTextField(
                         value = registeredTagUid,
                         onValueChange = { registeredTagUid = it },
-                        label = { Text("Registrierte Tag-UID (optional)") },
+                        label = { Text("Tag-UID (optional)") },
+                        supportingText = locations.findByTag(registeredTagUid)?.let {
+                            { Text("Dieser Tag gehört zu '${it.name}' und stempelt dort.") }
+                        },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("registered_tag_uid_input")
                     )
 
                     OutlinedButton(
-                        onClick = if (isLearningTag) onStopLearningTag else onStartLearningTag,
+                        onClick = {
+                            if (learningTagFor == TagTarget.AnyPlace) onStopLearningTag()
+                            else onStartLearningTag(TagTarget.AnyPlace)
+                        },
                         modifier = Modifier.fillMaxWidth().testTag("learn_tag_button")
                     ) {
-                        Text(if (isLearningTag) "Tag jetzt ans Handy halten … (Abbrechen)" else "Tag einlesen")
+                        Text(if (learningTagFor == TagTarget.AnyPlace) "Tag jetzt ans Handy halten … (Abbrechen)" else "Tag einlesen")
                     }
                 }
             }
@@ -654,6 +674,57 @@ private fun FederalStateDropdown(
                     modifier = Modifier.testTag("federal_state_${state?.name ?: "none"}")
                 )
             }
+        }
+    }
+}
+
+/** Shows, reads or removes the NFC tag of a location. Changes are stored immediately. */
+@Composable
+private fun LocationTagRow(
+    location: WorkLocation,
+    isLearning: Boolean,
+    onLearn: () -> Unit,
+    onCancel: () -> Unit,
+    onRemove: () -> Unit
+) {
+    val hasTag = normalizeTagUid(location.tagUid).isNotEmpty()
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Default.Nfc,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 10.dp).size(16.dp)
+        )
+        Text(
+            text = when {
+                isLearning -> "Tag ans Handy halten …"
+                hasTag -> "Tag ${location.tagUid}"
+                else -> "Kein Tag"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f).padding(horizontal = 6.dp).testTag("location_tag_${location.id}")
+        )
+        if (hasTag && !isLearning) {
+            IconButton(
+                onClick = onRemove,
+                modifier = Modifier.size(32.dp).testTag("remove_tag_btn_${location.id}")
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Tag von ${location.name} entfernen",
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+        TextButton(
+            onClick = if (isLearning) onCancel else onLearn,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+            modifier = Modifier.testTag("learn_tag_btn_${location.id}")
+        ) {
+            Text(if (isLearning) "Abbrechen" else "Tag einlesen", fontSize = 12.sp)
         }
     }
 }

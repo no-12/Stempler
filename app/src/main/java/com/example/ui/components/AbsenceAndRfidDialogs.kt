@@ -156,8 +156,8 @@ fun RfidTestDialog(
             ) {
                 Text(
                     text = if (hasTag) {
-                        "Die App reagiert im Hintergrund und Vordergrund auf deinen hinterlegten NFC/RFID-Tag."
-                    } else "Es ist kein Tag hinterlegt, deshalb reagiert die App nicht auf NFC. Im Profil kannst du einen Tag einlesen.",
+                        "Die App reagiert im Hintergrund und Vordergrund auf deine hinterlegten NFC/RFID-Tags."
+                    } else "Es ist kein Tag hinterlegt, deshalb reagiert die App nicht auf NFC. Im Profil kannst du Tags einlesen.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 if (!hasTag) return@Column
