@@ -60,7 +60,7 @@ fun ManualSessionDialog(
     onSave: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, workplace: String, transportation: String?, notes: String) -> Unit
 ) {
     SessionFormDialog(
-        title = "Arbeitszeit nachtragen",
+        title = "Arbeitszeit eintragen",
         tagPrefix = "manual",
         saveTag = "save_manual_session_button",
         saveLabel = "Eintragen",
