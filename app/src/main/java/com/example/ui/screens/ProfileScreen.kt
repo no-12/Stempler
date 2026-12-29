@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.data.model.FederalState
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
@@ -54,6 +55,8 @@ fun ProfileScreen(
     var roundingMode by remember(profile) { mutableStateOf(profile.roundingMode) }
     var registeredTagUid by remember(profile) { mutableStateOf(profile.registeredTagUid) }
     var vacationAllowanceStr by remember(profile) { mutableStateOf(profile.yearlyVacationAllowance.toString()) }
+
+    var federalState by remember(profile) { mutableStateOf(profile.federalState) }
 
     var selectedDays by remember(profile) {
         mutableStateOf(TimeUtils.parseWorkDaysCsv(profile.regularWorkDaysCsv))
@@ -356,6 +359,8 @@ fun ProfileScreen(
                         label = { Text("Jahresurlaubsanspruch (Tage)") },
                         modifier = Modifier.fillMaxWidth().testTag("profile_vacation_allowance_input")
                     )
+
+                    FederalStateDropdown(selected = federalState, onSelect = { federalState = it })
                 }
             }
         }
@@ -456,7 +461,8 @@ fun ProfileScreen(
                         regularWorkDaysCsv = if (csv.isNotBlank()) csv else "1,2,3,4,5",
                         roundingMode = roundingMode,
                         registeredTagUid = registeredTagUid,
-                        yearlyVacationAllowance = vacation
+                        yearlyVacationAllowance = vacation,
+                        federalState = federalState
                     )
                     onSaveProfile(updated)
                 },
@@ -546,5 +552,45 @@ fun ProfileScreen(
                 locationForMapPicker = null
             }
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FederalStateDropdown(
+    selected: FederalState?,
+    onSelect: (FederalState?) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    fun label(state: FederalState?) = state?.displayName ?: "Nur bundesweite Feiertage"
+
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = label(selected),
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text("Bundesland (für Feiertage)") },
+            supportingText = {
+                Text("Feiertage, die nur in manchen Gemeinden gelten (z. B. Mariä Himmelfahrt in Bayern), bitte als Sonderurlaub eintragen.")
+            },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                .testTag("profile_federal_state_dropdown")
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            (listOf(null) + FederalState.values()).forEach { state ->
+                DropdownMenuItem(
+                    text = { Text(label(state)) },
+                    onClick = {
+                        onSelect(state)
+                        expanded = false
+                    },
+                    modifier = Modifier.testTag("federal_state_${state?.name ?: "none"}")
+                )
+            }
+        }
     }
 }
