@@ -182,3 +182,10 @@ private fun columnsOf(db: SupportSQLiteDatabase, table: String): Set<String> =
         val nameIndex = cursor.getColumnIndexOrThrow("name")
         buildSet { while (cursor.moveToNext()) add(cursor.getString(nameIndex)) }
     }
+
+/** Adds the NFC tag of a location. */
+internal val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE work_locations ADD COLUMN tagUid TEXT NOT NULL DEFAULT ''")
+    }
+}

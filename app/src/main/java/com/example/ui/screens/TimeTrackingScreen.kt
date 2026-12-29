@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
-import com.example.data.model.hasRegisteredTag
+import com.example.data.model.registeredTags
 import com.example.ui.components.DeleteSessionDialog
 import com.example.ui.components.EditSessionDialog
 import com.example.ui.components.ManualSessionDialog
@@ -77,6 +77,7 @@ fun TimeTrackingScreen(
     // A manual choice wins over suggestions that arrive later
     var chosenWorkplace by remember { mutableStateOf<String?>(null) }
     val selectedWorkplace = chosenWorkplace ?: suggestedWorkplace
+    val tagUids = registeredTags(profile, locations)
     var showManualDialog by remember { mutableStateOf(false) }
     var showRfidDialog by remember { mutableStateOf(false) }
     var showTransportPrompt by remember { mutableStateOf(false) }
@@ -435,7 +436,7 @@ fun TimeTrackingScreen(
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = if (profile.hasRegisteredTag) {
+                            text = if (tagUids.isNotEmpty()) {
                                 "Tippe auf 'Einstempeln' oder halte deinen RFID-Tag an das Smartphone."
                             } else "Tippe auf 'Einstempeln'.",
                             style = MaterialTheme.typography.bodySmall,
@@ -529,7 +530,7 @@ fun TimeTrackingScreen(
 
     if (showRfidDialog) {
         RfidTestDialog(
-            registeredUid = profile.registeredTagUid,
+            registeredUid = tagUids.firstOrNull().orEmpty(),
             onDismiss = { showRfidDialog = false },
             onSimulateScan = { uid ->
                 onSimulateRfid(uid)

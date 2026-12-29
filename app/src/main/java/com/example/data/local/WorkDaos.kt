@@ -84,8 +84,12 @@ interface WorkLocationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLocation(location: WorkLocation): Long
 
-    @Update
-    suspend fun updateLocation(location: WorkLocation)
+    // Single columns: a tag can be read while the position is still being determined
+    @Query("UPDATE work_locations SET latitude = :latitude, longitude = :longitude WHERE id = :id")
+    suspend fun updateCoordinates(id: Long, latitude: Double, longitude: Double)
+
+    @Query("UPDATE work_locations SET tagUid = :tagUid WHERE id = :id")
+    suspend fun updateTag(id: Long, tagUid: String)
 
     @Delete
     suspend fun deleteLocation(location: WorkLocation)

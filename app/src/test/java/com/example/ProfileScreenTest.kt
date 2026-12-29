@@ -3,6 +3,7 @@ package com.example
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,6 +15,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import com.example.data.model.FederalState
 import com.example.data.model.UserProfile
+import com.example.data.model.WorkLocation
+import com.example.ui.TagTarget
 import com.example.ui.screens.ProfileScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -30,22 +33,27 @@ class ProfileScreenTest {
     val compose = createComposeRule()
 
     private var saved: UserProfile? = null
+    private var locations by mutableStateOf(emptyList<WorkLocation>())
+    private var learningTagFor by mutableStateOf<TagTarget?>(null)
     private var learnedTag by mutableStateOf<String?>(null)
 
     private fun showProfile() = compose.setContent {
         ProfileScreen(
             profile = UserProfile(),
-            locations = emptyList(),
+            locations = locations,
             currentDeviceCoords = null,
             onSaveProfile = { saved = it },
             onAddLocation = { _, _, _ -> },
             onAssignGpsLocation = {},
             onUpdateLocationCoordinates = { _, _, _ -> },
             onDeleteLocation = {},
-            isLearningTag = false,
+            learningTagFor = learningTagFor,
             learnedTagUid = learnedTag,
-            onStartLearningTag = { learnedTag = "04:5B:3A" },
-            onStopLearningTag = {},
+            onStartLearningTag = {
+                if (it == TagTarget.AnyPlace) learnedTag = "04:5B:3A" else learningTagFor = it
+            },
+            onRemoveTag = { locations = listOf(it.copy(tagUid = "")) },
+            onStopLearningTag = { learningTagFor = null },
             onLearnedTagShown = { learnedTag = null }
         )
     }
@@ -80,5 +88,19 @@ class ProfileScreenTest {
         scrollTo("learn_tag_button").performClick()
         scrollTo("save_profile_button").performClick()
         assertEquals("04:5B:3A", saved?.registeredTagUid)
+    }
+
+    @Test
+    fun `tag of a location can be read, cancelled and removed`() {
+        locations = listOf(WorkLocation(5, "Office", tagUid = "AA:BB"))
+        showProfile()
+        scrollTo("location_tag_5").assertTextEquals("Tag AA:BB")
+        compose.onNodeWithTag("learn_tag_btn_5").performClick()
+        assertEquals(TagTarget.Location(5, "Office"), learningTagFor)
+        compose.onNodeWithTag("location_tag_5").assertTextEquals("Tag ans Handy halten …")
+        compose.onNodeWithTag("learn_tag_btn_5").performClick()
+        assertEquals(null, learningTagFor)
+        compose.onNodeWithTag("remove_tag_btn_5").performClick()
+        compose.onNodeWithTag("location_tag_5").assertTextEquals("Kein Tag")
     }
 }

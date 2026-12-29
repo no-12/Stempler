@@ -79,6 +79,51 @@ class TagScanTest {
         assertNull(sessions().single().endTimeMillis)
     }
 
+    private suspend fun locationId(name: String) = repository.getAllLocationsDirect().single { it.name == name }.id
+    private suspend fun tags() = repository.getAllLocationsDirect().associate { it.name to it.tagUid }
+
+    @Test
+    fun `tag of a location decides the workplace instead of the position`() = runBlocking {
+        repository.assignTag(locationId("Home"), "AA:BB")
+        val started = scan("aabb") as TagScanResult.Started
+        assertTrue(started.isPlaceFixedByTag)
+        assertEquals("Home", started.session.workplace)
+        assertNull(started.session.transportation)
+
+        // Without a tag in the profile other tags are unknown
+        assertEquals(TagScanResult.UnknownTag, scan("04:5B"))
+
+        // The tag of another location clocks out as well and keeps the workplace
+        repository.assignTag(locationId("Office"), "CC:DD")
+        assertEquals(TagScanResult.Stopped, scan("CC:DD"))
+        assertEquals("Home", sessions().single().workplace)
+    }
+
+    @Test
+    fun `tag without a fixed place keeps working next to location tags`() = runBlocking {
+        registerTag()
+        repository.assignTag(locationId("Home"), "AA:BB")
+        val started = scan("04:5B") as TagScanResult.Started
+        assertFalse(started.isPlaceFixedByTag)
+        assertEquals("Office", started.session.workplace)
+    }
+
+    @Test
+    fun `a tag belongs to one location only`() = runBlocking {
+        assertNull(repository.assignTag(locationId("Home"), "AA:BB"))
+        assertEquals("Home", repository.assignTag(locationId("Office"), "AA:BB")?.name)
+        assertEquals(mapOf("Home" to "", "Office" to "AA:BB"), tags())
+        // Reading the same tag again is no change, and the position does not touch it
+        assertNull(repository.assignTag(locationId("Office"), "AA:BB"))
+        repository.updateCoordinates(locationId("Office"), 50.0, 8.0)
+        assertEquals("AA:BB", tags()["Office"])
+
+        assertTrue(repository.hasRegisteredTag.first())
+        repository.removeTag(locationId("Office"))
+        assertFalse(repository.hasRegisteredTag.first())
+        assertEquals(TagScanResult.NoTagRegistered, scan("AA:BB"))
+    }
+
     @Test
     fun `work cannot be started twice`() = runBlocking {
         assertNotNull(repository.startWork("Office"))

@@ -45,7 +45,7 @@ fun MainApp(
     val liveDurationSeconds by viewModel.liveDurationSeconds.collectAsStateWithLifecycle()
     val suggestedWorkplace by viewModel.suggestedWorkplace.collectAsStateWithLifecycle()
     val deviceCoordinates by viewModel.deviceCoordinates.collectAsStateWithLifecycle()
-    val isLearningTag by viewModel.isLearningTag.collectAsStateWithLifecycle()
+    val learningTagFor by viewModel.learningTagFor.collectAsStateWithLifecycle()
     val learnedTagUid by viewModel.learnedTagUid.collectAsStateWithLifecycle()
     val selectedYear by viewModel.selectedYear.collectAsStateWithLifecycle()
     val selectedMonth by viewModel.selectedMonth.collectAsStateWithLifecycle()
@@ -205,9 +205,10 @@ fun MainApp(
                         onAssignGpsLocation = { loc -> viewModel.assignCurrentLocationTo(loc) },
                         onUpdateLocationCoordinates = { loc, lat, lng -> viewModel.updateLocationCoordinates(loc, lat, lng) },
                         onDeleteLocation = { loc -> viewModel.deleteLocation(loc) },
-                        isLearningTag = isLearningTag,
+                        learningTagFor = learningTagFor,
                         learnedTagUid = learnedTagUid,
-                        onStartLearningTag = { viewModel.startLearningTag() },
+                        onStartLearningTag = { viewModel.startLearningTag(it) },
+                        onRemoveTag = { viewModel.removeTag(it) },
                         onStopLearningTag = { viewModel.stopLearningTag() },
                         onLearnedTagShown = { viewModel.onLearnedTagShown() }
                     )

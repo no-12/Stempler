@@ -2,6 +2,7 @@ package com.example.data.model
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import java.util.Locale
 
 /**
  * Alphabetically sorted transport options when not working from home:
@@ -43,7 +44,8 @@ data class WorkLocation(
     val name: String,
     val latitude: Double? = null,
     val longitude: Double? = null,
-    val isHome: Boolean = false // no commute; reference point for distances
+    val isHome: Boolean = false, // no commute; reference point for distances
+    val tagUid: String = "" // scanning this tag clocks in at this location, empty = no tag
 )
 
 enum class AbsenceType(val displayName: String) {
@@ -110,6 +112,16 @@ data class UserProfile(
     val federalState: FederalState? = null
 )
 
-/** Without a registered tag the app ignores all NFC tags. */
-val UserProfile.hasRegisteredTag: Boolean
-    get() = registeredTagUid.any { it.isLetterOrDigit() }
+/** Makes "04:5b:3a", "04-5B-3A" and "045B3A" comparable. Empty if there is no usable UID. */
+fun normalizeTagUid(uid: String): String =
+    uid.filter { it.isLetterOrDigit() }.uppercase(Locale.ROOT)
+
+/** The location a tag belongs to, or null for the tag without a fixed place and unknown tags. */
+fun List<WorkLocation>.findByTag(uid: String): WorkLocation? {
+    val normalized = normalizeTagUid(uid)
+    return if (normalized.isEmpty()) null else firstOrNull { normalizeTagUid(it.tagUid) == normalized }
+}
+
+/** All tags that stamp. Without any the app ignores NFC completely. */
+fun registeredTags(profile: UserProfile, locations: List<WorkLocation>): List<String> =
+    (listOf(profile.registeredTagUid) + locations.map { it.tagUid }).filter { normalizeTagUid(it).isNotEmpty() }

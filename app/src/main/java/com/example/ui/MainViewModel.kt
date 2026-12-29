@@ -15,7 +15,6 @@ import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
-import com.example.data.model.hasRegisteredTag
 import com.example.data.repository.TagScanResult
 import com.example.data.repository.WorkRepository
 import com.example.location.LocationHelper
@@ -32,9 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -70,6 +67,13 @@ data class YearOverviewData(
     val totalVacationDays: Double,
     val workplaceDistribution: Map<String, Int>
 )
+
+/** What a tag is being read for. */
+sealed interface TagTarget {
+    /** The tag in the profile; the position decides the workplace. */
+    data object AnyPlace : TagTarget
+    data class Location(val id: Long, val name: String) : TagTarget
+}
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -112,16 +116,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _notificationMessage = MutableSharedFlow<String>()
     val notificationMessage: SharedFlow<String> = _notificationMessage.asSharedFlow()
 
-    // While active, the next scanned tag is only read for the profile and does not stamp
-    private val _isLearningTag = MutableStateFlow(false)
-    val isLearningTag: StateFlow<Boolean> = _isLearningTag.asStateFlow()
+    // While set, the next scanned tag is only read for this target and does not stamp
+    private val _learningTagFor = MutableStateFlow<TagTarget?>(null)
+    val learningTagFor: StateFlow<TagTarget?> = _learningTagFor.asStateFlow()
 
+    // Read for the profile, which is only stored when the user saves it
     private val _learnedTagUid = MutableStateFlow<String?>(null)
     val learnedTagUid: StateFlow<String?> = _learnedTagUid.asStateFlow()
 
     /** Whether the app wants to receive tags while it is in the foreground. */
-    val isNfcNeeded: StateFlow<Boolean> = combine(profile, _isLearningTag) { profile, learning ->
-        learning || profile.hasRegisteredTag
+    val isNfcNeeded: StateFlow<Boolean> = combine(
+        repository.hasRegisteredTag.onStart { emit(false) },
+        _learningTagFor
+    ) { hasTag, target ->
+        hasTag || target != null
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private var lastScannedUid: String? = null
@@ -142,9 +150,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             refreshSuggestedWorkplace()
         }
 
-        // Uses the stored profile only, the default one before loading would switch NFC off
         viewModelScope.launch {
-            repository.profile.filterNotNull().map { it.hasRegisteredTag }.distinctUntilChanged().collect {
+            repository.hasRegisteredTag.collect {
                 NfcScanComponent.setEnabled(application, enabled = it)
             }
         }
@@ -237,13 +244,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         lastScannedUid = tagUid
         lastScanMillis = now
 
-        if (_isLearningTag.value) {
-            _isLearningTag.value = false
-            _learnedTagUid.value = tagUid
+        _learningTagFor.value?.let { target ->
+            _learningTagFor.value = null
             vibrateFeedback()
-            viewModelScope.launch {
-                _notificationMessage.emit("Tag eingelesen. Zum Übernehmen bitte das Profil speichern.")
-            }
+            learnTag(tagUid, target)
             return
         }
 
@@ -266,7 +270,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _notificationMessage.emit(message)
 
             // The stamp must not wait for the position, so an unknown one is looked up afterwards
-            if (result is TagScanResult.Started) {
+            if (result is TagScanResult.Started && !result.isPlaceFixedByTag) {
                 val position = determineLocation() ?: return@launch
                 val place = LocationHelper.suggestWorkplace(repository.getAllLocationsDirect(), position)
                 if (repository.correctWorkplace(result.session, place)) {
@@ -276,7 +280,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun startLearningTag() {
+    private fun learnTag(tagUid: String, target: TagTarget) {
+        viewModelScope.launch {
+            when (target) {
+                TagTarget.AnyPlace -> {
+                    _learnedTagUid.value = tagUid
+                    _notificationMessage.emit("Tag eingelesen. Zum Übernehmen bitte das Profil speichern.")
+                }
+                is TagTarget.Location -> {
+                    val previous = repository.assignTag(target.id, tagUid)
+                    val hint = if (previous != null) ", bisher '${previous.name}'" else ""
+                    _notificationMessage.emit("Tag für '${target.name}' gespeichert$hint")
+                }
+            }
+        }
+    }
+
+    fun removeTag(location: WorkLocation) {
+        viewModelScope.launch {
+            repository.removeTag(location.id)
+            _notificationMessage.emit("Tag von '${location.name}' entfernt")
+        }
+    }
+
+    fun startLearningTag(target: TagTarget) {
         val adapter = NfcAdapter.getDefaultAdapter(getApplication())
         val problem = when {
             adapter == null -> "Dieses Gerät unterstützt kein NFC"
@@ -284,14 +311,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             else -> null
         }
         if (problem == null) {
-            _isLearningTag.value = true
+            _learningTagFor.value = target
         } else {
             viewModelScope.launch { _notificationMessage.emit(problem) }
         }
     }
 
     fun stopLearningTag() {
-        _isLearningTag.value = false
+        _learningTagFor.value = null
     }
 
     fun onLearnedTagShown() {
@@ -366,14 +393,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateLocation(location: WorkLocation) {
-        viewModelScope.launch {
-            repository.updateLocation(location)
-            refreshSuggestedWorkplace()
-            _notificationMessage.emit("Location '${location.name}' aktualisiert")
-        }
-    }
-
     fun deleteLocation(location: WorkLocation) {
         viewModelScope.launch {
             if (location.isHome && allLocations.value.count { it.isHome } <= 1) {
@@ -398,16 +417,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _notificationMessage.emit("Standort konnte nicht ermittelt werden (Berechtigung und Ortung prüfen)")
                 return@launch
             }
-            repository.updateLocation(location.copy(latitude = position.latitude, longitude = position.longitude))
+            repository.updateCoordinates(location.id, position.latitude, position.longitude)
             refreshSuggestedWorkplace()
             _notificationMessage.emit("Standort für '${location.name}' aktualisiert")
         }
     }
 
     fun updateLocationCoordinates(location: WorkLocation, lat: Double, lng: Double) {
-        val updated = location.copy(latitude = lat, longitude = lng)
         viewModelScope.launch {
-            repository.updateLocation(updated)
+            repository.updateCoordinates(location.id, lat, lng)
             refreshSuggestedWorkplace()
             _notificationMessage.emit("Koordinaten für '${location.name}' auf der Karte gespeichert")
         }

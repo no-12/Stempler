@@ -89,6 +89,7 @@ class WorkDatabaseMigrationTest {
             assertEquals("Fahrrad", session.transportation)
             assertEquals("2026-06-01", db.absenceDao().getAllAbsences().first().single().startDate)
             assertEquals(listOf(true, false), db.workLocationDao().getAllLocationsList().map { it.isHome })
+            assertEquals(listOf("", ""), db.workLocationDao().getAllLocationsList().map { it.tagUid })
 
             val profile = db.userProfileDao().getProfile()!!
             assertEquals(6.0, profile.dailyTargetHours, 0.0)

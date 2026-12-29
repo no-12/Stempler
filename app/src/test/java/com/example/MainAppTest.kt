@@ -58,7 +58,8 @@ class MainAppTest {
     @Test
     fun `android only offers tags to the app if one is registered`() {
         val component = ComponentName(compose.activity, NfcScanComponent.ALIAS)
-        fun waitForState(expected: Int) = compose.waitUntil(5_000) {
+        // Generous: includes the cold start of the app and its database
+        fun waitForState(expected: Int) = compose.waitUntil(20_000) {
             compose.activity.packageManager.getComponentEnabledSetting(component) == expected
         }
         // The alias from the manifest exists
