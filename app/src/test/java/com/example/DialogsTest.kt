@@ -57,6 +57,7 @@ class DialogsTest {
         compose.setContent {
             EditSessionDialog(session, listOf(WorkLocation(1, "Office")), onDismiss = {}, onSave = { saved = it })
         }
+        compose.onNodeWithText("Wie Startdatum").assertExists()
         listOf("edit_start_time_input" to "confirm_time_picker", "edit_end_date_input" to "confirm_date_picker")
             .forEach { (field, confirm) ->
                 compose.onNodeWithTag(field).performScrollTo().performClick()

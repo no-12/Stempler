@@ -14,7 +14,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
-import com.example.util.TimeUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,15 +60,15 @@ fun AddAbsenceDialog(
                     date = startDate,
                     onDateChange = {
                         startDate = it
-                        if (endDate.orEmpty() < it) endDate = null
+                        if (endDate.orEmpty() <= it) endDate = null
                     },
                     modifier = Modifier.fillMaxWidth().testTag("absence_start_date_input")
                 )
-                DateField(
+                EndDateField(
                     label = "Bis (optional)",
-                    date = endDate ?: startDate,
-                    displayText = endDate?.let { TimeUtils.formatShortDate(it) } ?: "Nur ein Tag",
-                    onDateChange = { endDate = it },
+                    startDate = startDate,
+                    endDate = endDate,
+                    onEndDateChange = { endDate = it },
                     modifier = Modifier.fillMaxWidth().testTag("absence_end_date_input")
                 )
 
