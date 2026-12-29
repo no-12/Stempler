@@ -45,7 +45,7 @@ fun MainApp(
     val schedule by viewModel.schedule.collectAsStateWithLifecycle()
     val vacationAdjustments by viewModel.vacationAdjustments.collectAsStateWithLifecycle()
     val liveDurationSeconds by viewModel.liveDurationSeconds.collectAsStateWithLifecycle()
-    val suggestedWorkplace by viewModel.suggestedWorkplace.collectAsStateWithLifecycle()
+    val suggestedLocationId by viewModel.suggestedLocationId.collectAsStateWithLifecycle()
     val deviceCoordinates by viewModel.deviceCoordinates.collectAsStateWithLifecycle()
     val learningTagFor by viewModel.learningTagFor.collectAsStateWithLifecycle()
     val learnedTagUid by viewModel.learnedTagUid.collectAsStateWithLifecycle()
@@ -156,7 +156,7 @@ fun MainApp(
                         locations = allLocations,
                         today = todayDateStr,
                         todaySessions = todaySessions,
-                        suggestedWorkplace = suggestedWorkplace,
+                        suggestedLocationId = suggestedLocationId,
                         onStartWork = { place, transport -> viewModel.startWork(place, null, transport) },
                         onPauseWork = { viewModel.pauseWork() },
                         onResumeWork = { viewModel.resumeWork() },
@@ -167,7 +167,7 @@ fun MainApp(
                         },
                         onUpdateSession = { updated -> viewModel.updateSession(updated) },
                         onDeleteSession = { id -> viewModel.deleteSession(id) },
-                        onRefreshLocation = { viewModel.refreshSuggestedWorkplace() }
+                        onRefreshLocation = { viewModel.refreshSuggestedLocation() }
                     )
                 }
                 AppScreen.HISTORY -> {
@@ -215,7 +215,9 @@ fun MainApp(
                         onAddLocation = { name, gps, isHome -> viewModel.addLocation(name, gps, isHome) },
                         onAssignGpsLocation = { loc -> viewModel.assignCurrentLocationTo(loc) },
                         onUpdateLocationCoordinates = { loc, lat, lng -> viewModel.updateLocationCoordinates(loc, lat, lng) },
+                        onRenameLocation = { loc, name -> viewModel.renameLocation(loc, name) },
                         onDeleteLocation = { loc -> viewModel.deleteLocation(loc) },
+                        onRestoreLocation = { loc -> viewModel.restoreLocation(loc) },
                         learningTagFor = learningTagFor,
                         learnedTagUid = learnedTagUid,
                         onStartLearningTag = { viewModel.startLearningTag(it) },

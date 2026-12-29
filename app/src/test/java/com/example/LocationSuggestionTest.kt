@@ -23,7 +23,7 @@ class LocationSuggestionTest {
     }
 
     private fun suggest(position: Location?, vararg locations: WorkLocation) =
-        LocationHelper.suggestWorkplace(locations.toList(), position)
+        LocationHelper.suggestLocation(locations.toList(), position).name
 
     @Test
     fun `nearby location wins`() {

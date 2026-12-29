@@ -60,7 +60,9 @@ class ProfileScreenTest {
             onAddLocation = { _, _, _ -> },
             onAssignGpsLocation = {},
             onUpdateLocationCoordinates = { _, _, _ -> },
+            onRenameLocation = { location, name -> locations = listOf(location.copy(name = name)) },
             onDeleteLocation = {},
+            onRestoreLocation = { locations = listOf(it.copy(isArchived = false)) },
             learningTagFor = learningTagFor,
             learnedTagUid = learnedTag,
             onStartLearningTag = {
@@ -156,5 +158,23 @@ class ProfileScreenTest {
         assertEquals(null, learningTagFor)
         compose.onNodeWithTag("remove_tag_btn_5").performClick()
         compose.onNodeWithTag("location_tag_5").assertTextEquals("Kein Tag")
+    }
+
+    @Test
+    fun `location is renamed and an archived one is restored`() {
+        locations = listOf(WorkLocation(1, "Office"))
+        showProfile()
+        compose.onNodeWithTag("toggle_archived_locations").assertDoesNotExist()
+        compose.onNodeWithTag("rename_loc_btn_1").performClick()
+        compose.onNodeWithTag("confirm_rename_location").assertIsNotEnabled()
+        compose.onNodeWithTag("rename_location_input").performTextReplacement("Zentrale")
+        compose.onNodeWithTag("confirm_rename_location").performClick()
+        assertEquals("Zentrale", locations.single().name)
+
+        locations = listOf(WorkLocation(2, "Alt", isArchived = true))
+        compose.onNodeWithTag("location_item_2").assertDoesNotExist()
+        compose.onNodeWithTag("toggle_archived_locations").performClick()
+        compose.onNodeWithTag("restore_loc_btn_2").performClick()
+        compose.onNodeWithTag("location_item_2").assertExists()
     }
 }

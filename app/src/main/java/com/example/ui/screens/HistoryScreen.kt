@@ -127,7 +127,7 @@ fun HistoryScreen(
     schedule: WorkSchedule,
     onUpdateSession: (WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
-    onManualAdd: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, workplace: String, transportation: String?, notes: String) -> Unit,
+    onManualAdd: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, locationId: Long, transportation: String?, notes: String) -> Unit,
     onAddAbsence: (Absence) -> Unit,
     onDeleteAbsence: (Absence) -> Unit
 ) {
@@ -172,10 +172,12 @@ fun HistoryScreen(
         )
     }
 
-    newSessionDate?.let { date ->
+    val activeLocations = locations.filter { !it.isArchived }
+    val defaultLocation = activeLocations.firstOrNull { !it.isHome } ?: activeLocations.firstOrNull()
+    if (defaultLocation != null) newSessionDate?.let { date ->
         ManualSessionDialog(
             initialDate = date,
-            initialWorkplace = locations.firstOrNull { !it.isHome }?.name ?: locations.firstOrNull()?.name ?: "Office",
+            initialLocationId = defaultLocation.id,
             defaultTransportation = profile.defaultTransportation,
             locations = locations,
             onDismiss = { newSessionDate = null },

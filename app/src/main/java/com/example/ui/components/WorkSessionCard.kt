@@ -68,25 +68,14 @@ fun WorkSessionCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = session.workplace,
+                        text = locations.firstOrNull { it.id == session.locationId }?.name.orEmpty(),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    val homeLoc = locations.firstOrNull { it.isHome }
-                    val sessionLoc = locations.firstOrNull { it.name == session.workplace }
-                    val distKm = if (!TimeUtils.isHomeWorkplace(session.workplace, locations)) {
-                        TimeUtils.calculateDistanceKm(
-                            sessionLoc?.latitude,
-                            sessionLoc?.longitude,
-                            homeLoc?.latitude,
-                            homeLoc?.longitude
-                        )
-                    } else null
-
-                    if (distKm != null) {
+                    if (session.distanceKm != null) {
                         Badge(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
                             Text(
-                                text = String.format(Locale.GERMAN, "%.1f km", distKm),
+                                text = String.format(Locale.GERMAN, "%.1f km", session.distanceKm),
                                 fontSize = 10.sp
                             )
                         }

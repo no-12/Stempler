@@ -35,7 +35,7 @@ class TagScanTest {
     fun tearDown() = db.close()
 
     private suspend fun registerTag() = repository.saveProfile(UserProfile(registeredTagUid = "04:5B"))
-    private suspend fun scan(uid: String) = repository.handleTagScan(uid) { "Office" }
+    private suspend fun scan(uid: String) = repository.handleTagScan(uid) { locations -> locations.single { it.name == "Office" } }
     private suspend fun sessions(): List<WorkSession> = repository.allSessions.first()
 
     @Test
@@ -49,7 +49,7 @@ class TagScanTest {
     @Test
     fun `scan during a pause resumes work`() = runBlocking {
         registerTag()
-        repository.startWork("Office")
+        repository.startWork(locationId("Office"))
         repository.pauseWork(sessions().single())
         assertEquals(TagScanResult.Resumed, scan("04:5B"))
         val session = sessions().single()
@@ -76,20 +76,22 @@ class TagScanTest {
         assertTrue(sessions().isEmpty())
 
         // Also a session that was started by hand keeps running
-        repository.startWork("Office")
+        repository.startWork(locationId("Office"))
         assertEquals(TagScanResult.UnknownTag, scan("04:5B"))
         assertNull(sessions().single().endTimeMillis)
     }
 
-    private suspend fun locationId(name: String) = repository.getAllLocationsDirect().single { it.name == name }.id
-    private suspend fun tags() = repository.getAllLocationsDirect().associate { it.name to it.tagUid }
+    private suspend fun location(name: String) = repository.getActiveLocations().single { it.name == name }
+    private suspend fun locationId(name: String) = location(name).id
+    private suspend fun tags() = repository.getActiveLocations().associate { it.name to it.tagUid }
 
     @Test
     fun `tag of a location decides the workplace instead of the position`() = runBlocking {
         repository.assignTag(locationId("Home"), "AA:BB")
         val started = scan("aabb") as TagScanResult.Started
         assertTrue(started.isPlaceFixedByTag)
-        assertEquals("Home", started.session.workplace)
+        assertEquals("Home", started.location.name)
+        assertEquals(locationId("Home"), started.session.locationId)
         assertNull(started.session.transportation)
 
         // Without a tag in the profile other tags are unknown
@@ -98,7 +100,7 @@ class TagScanTest {
         // The tag of another location clocks out as well and keeps the workplace
         repository.assignTag(locationId("Office"), "CC:DD")
         assertEquals(TagScanResult.Stopped, scan("CC:DD"))
-        assertEquals("Home", sessions().single().workplace)
+        assertEquals(locationId("Home"), sessions().single().locationId)
     }
 
     @Test
@@ -107,7 +109,7 @@ class TagScanTest {
         repository.assignTag(locationId("Home"), "AA:BB")
         val started = scan("04:5B") as TagScanResult.Started
         assertFalse(started.isPlaceFixedByTag)
-        assertEquals("Office", started.session.workplace)
+        assertEquals("Office", started.location.name)
     }
 
     @Test
@@ -128,8 +130,8 @@ class TagScanTest {
 
     @Test
     fun `work cannot be started twice`() = runBlocking {
-        assertNotNull(repository.startWork("Office"))
-        assertNull(repository.startWork("Home"))
+        assertNotNull(repository.startWork(locationId("Office")))
+        assertNull(repository.startWork(locationId("Home")))
         assertEquals(1, sessions().size)
     }
 
@@ -138,10 +140,10 @@ class TagScanTest {
         registerTag()
         val started = (scan("04:5B") as TagScanResult.Started).session
         assertEquals("Auto", started.transportation)
-        assertTrue(repository.correctWorkplace(started, "Home"))
-        assertEquals("Home", sessions().single().workplace)
+        assertTrue(repository.correctLocation(started, location("Home")))
+        assertEquals(locationId("Home"), sessions().single().locationId)
         assertNull(sessions().single().transportation)
         // The session no longer looks like it did when it was started
-        assertFalse(repository.correctWorkplace(started, "Office"))
+        assertFalse(repository.correctLocation(started, location("Office")))
     }
 }

@@ -36,7 +36,7 @@ class TimeTrackingScreenTest {
     private fun Screen(period: WorkPeriod, sessions: List<WorkSession>, liveSeconds: Long = 0) = TimeTrackingScreen(
         activeSession = sessions.firstOrNull { it.endTimeMillis == null }, liveDurationSeconds = liveSeconds,
         profile = UserProfile(), period = period, locations = emptyList(),
-        today = "2026-09-22", todaySessions = sessions, suggestedWorkplace = "Office",
+        today = "2026-09-22", todaySessions = sessions, suggestedLocationId = 1,
         onStartWork = { _, _ -> }, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onSimulateRfid = {},
         onManualAdd = { _, _, _, _, _, _, _ -> }, onUpdateSession = {}, onDeleteSession = {}, onRefreshLocation = {}
     )
@@ -51,8 +51,8 @@ class TimeTrackingScreenTest {
 
         val minute = 60_000L
         sessions = listOf(
-            WorkSession(1, "2026-09-22", 0, 100 * minute, workplace = "Office"),
-            WorkSession(2, "2026-09-22", 200 * minute, 230 * minute, workplace = "Office")
+            WorkSession(1, "2026-09-22", 0, 100 * minute, locationId = 1),
+            WorkSession(2, "2026-09-22", 200 * minute, 230 * minute, locationId = 1)
         )
         summary("Erfasst").assertTextEquals("Erfasst", "2h 10m")
         summary("Gerundet").assertTextEquals("Gerundet", "2,25 h")
@@ -67,7 +67,7 @@ class TimeTrackingScreenTest {
         var liveSeconds by mutableStateOf(0L)
         // Uses the real clock: the first full minute is reached after a few seconds
         val start = System.currentTimeMillis() - 54_000
-        val running = listOf(WorkSession(1, "2026-09-22", start, workplace = "Office"))
+        val running = listOf(WorkSession(1, "2026-09-22", start, locationId = 1))
         compose.setContent { Screen(WorkPeriod(), running, liveSeconds) }
         summary("Erfasst").assertTextEquals("Erfasst", "0h 00m")
 

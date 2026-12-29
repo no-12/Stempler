@@ -67,20 +67,25 @@ fun TimeTrackingScreen(
     locations: List<WorkLocation>,
     today: String,
     todaySessions: List<WorkSession>,
-    suggestedWorkplace: String,
-    onStartWork: (workplace: String, transportation: String?) -> Unit,
+    suggestedLocationId: Long?,
+    onStartWork: (location: WorkLocation, transportation: String?) -> Unit,
     onPauseWork: () -> Unit,
     onResumeWork: () -> Unit,
     onStopWork: () -> Unit,
     onSimulateRfid: (String) -> Unit,
-    onManualAdd: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, workplace: String, transportation: String?, notes: String) -> Unit,
+    onManualAdd: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, locationId: Long, transportation: String?, notes: String) -> Unit,
     onUpdateSession: (WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
     onRefreshLocation: () -> Unit
 ) {
     // A manual choice wins over suggestions that arrive later
-    var chosenWorkplace by remember { mutableStateOf<String?>(null) }
-    val selectedWorkplace = chosenWorkplace ?: suggestedWorkplace
+    var chosenLocationId by remember { mutableStateOf<Long?>(null) }
+    val activeLocations = locations.filter { !it.isArchived }
+    // Null only until the locations are loaded
+    val suggestedLocation = activeLocations.firstOrNull { it.id == suggestedLocationId }
+        ?: activeLocations.firstOrNull { !it.isHome }
+        ?: activeLocations.firstOrNull()
+    val selectedLocation = activeLocations.firstOrNull { it.id == chosenLocationId } ?: suggestedLocation
     val tagUids = registeredTags(profile, locations)
     // Calculated here because liveDurationSeconds recomposes this every second, so that a running
     // session keeps counting. The card itself would be skipped as long as the list is the same.
@@ -91,12 +96,8 @@ fun TimeTrackingScreen(
     var sessionToEdit by remember { mutableStateOf<WorkSession?>(null) }
     var sessionToDelete by remember { mutableStateOf<WorkSession?>(null) }
 
-    val availableLocationNames = remember(locations) {
-        if (locations.isEmpty()) listOf("Office", "Home") else locations.map { it.name }
-    }
-
     LaunchedEffect(activeSession?.id) {
-        if (activeSession != null) chosenWorkplace = null
+        if (activeSession != null) chosenLocationId = null
     }
 
     val isRunning = activeSession != null && activeSession.currentPauseStartMillis == null
@@ -178,7 +179,7 @@ fun TimeTrackingScreen(
                                 tint = MaterialTheme.colorScheme.surface,
                                 modifier = Modifier.size(16.dp)
                             )
-                            val statusPlace = activeSession?.workplace ?: ""
+                            val statusPlace = locations.firstOrNull { it.id == activeSession?.locationId }?.name.orEmpty()
                             val transportTag = if (!activeSession?.transportation.isNullOrBlank()) {
                                 " (${TimeUtils.getTransportEmoji(activeSession?.transportation)} ${activeSession?.transportation})"
                             } else ""
@@ -228,14 +229,14 @@ fun TimeTrackingScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "Vorschlag per Standort: $suggestedWorkplace",
+                                    text = "Vorschlag per Standort: ${suggestedLocation?.name.orEmpty()}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Medium
                                 )
                                 IconButton(
                                     onClick = {
-                                            chosenWorkplace = null
+                                            chosenLocationId = null
                                             onRefreshLocation()
                                         },
                                     modifier = Modifier.size(24.dp).testTag("refresh_location_button")
@@ -255,12 +256,12 @@ fun TimeTrackingScreen(
                                     .horizontalScroll(rememberScrollState()),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                availableLocationNames.forEach { place ->
+                                activeLocations.forEach { place ->
                                     FilterChip(
-                                        selected = selectedWorkplace == place,
-                                        onClick = { chosenWorkplace = place },
-                                        label = { Text(place, fontSize = 12.sp) },
-                                        modifier = Modifier.testTag("select_workplace_$place")
+                                        selected = selectedLocation?.id == place.id,
+                                        onClick = { chosenLocationId = place.id },
+                                        label = { Text(place.name, fontSize = 12.sp) },
+                                        modifier = Modifier.testTag("select_workplace_${place.name}")
                                     )
                                 }
                             }
@@ -292,11 +293,12 @@ fun TimeTrackingScreen(
                         if (activeSession == null) {
                             Button(
                                 onClick = {
+                                    if (selectedLocation == null) return@Button
                                     // If NOT working from home, prompt for transportation!
-                                    if (!TimeUtils.isHomeWorkplace(selectedWorkplace, locations)) {
+                                    if (!selectedLocation.isHome) {
                                         showTransportPrompt = true
                                     } else {
-                                        onStartWork(selectedWorkplace, null)
+                                        onStartWork(selectedLocation, null)
                                     }
                                 },
                                 modifier = Modifier
@@ -432,20 +434,20 @@ fun TimeTrackingScreen(
     }
 
     // Modal when user starts work from a location other than home
-    if (showTransportPrompt) {
+    if (showTransportPrompt && selectedLocation != null) {
         TransportSelectionDialog(
-            workplaceName = selectedWorkplace,
+            workplaceName = selectedLocation.name,
             onDismiss = { showTransportPrompt = false },
             onSelectTransport = { transport ->
                 showTransportPrompt = false
-                onStartWork(selectedWorkplace, transport)
+                onStartWork(selectedLocation, transport)
             }
         )
     }
 
-    if (showManualDialog) {
+    if (showManualDialog && suggestedLocation != null) {
         ManualSessionDialog(
-            initialWorkplace = suggestedWorkplace,
+            initialLocationId = suggestedLocation.id,
             defaultTransportation = profile.defaultTransportation,
             locations = locations,
             onDismiss = { showManualDialog = false },

@@ -28,11 +28,12 @@ data class SessionInput(
         }
     }
 
-    fun toSession(): WorkSession = WorkSession(
+    fun toSession(locationId: Long): WorkSession = WorkSession(
         date = date,
         startTimeMillis = startMillis(),
         endTimeMillis = endMillis(),
-        pauseDurationMinutes = parsePause() ?: 0
+        pauseDurationMinutes = parsePause() ?: 0,
+        locationId = locationId
     )
 
     /** Applies the input to [session]. Untouched times keep their seconds. */

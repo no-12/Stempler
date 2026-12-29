@@ -83,7 +83,7 @@ class HistoryScreenTest {
         compose.setContent {
             HistoryScreen(
                 profile = UserProfile(),
-                sessions = listOf(WorkSession(1, "2026-12-18", 0, 3_600_000L)),
+                sessions = listOf(WorkSession(1, "2026-12-18", 0, 3_600_000L, locationId = 1)),
                 absences = listOf(vacation),
                 today = "2026-12-21",
                 locations = emptyList(),
@@ -117,7 +117,7 @@ class HistoryScreenTest {
         val dates = (1..30).map { "2026-11-%02d".format(it) } + (1..28).map { "2026-12-%02d".format(it) }
         compose.setContent {
             HistoryContent(
-                sessions = dates.mapIndexed { index, date -> WorkSession(index + 1L, date, 0, 3_600_000L) },
+                sessions = dates.mapIndexed { index, date -> WorkSession(index + 1L, date, 0, 3_600_000L, locationId = 1) },
                 absences = emptyList(),
                 today = "2026-12-29",
                 locations = emptyList(),

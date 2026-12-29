@@ -32,16 +32,16 @@ fun EditSessionDialog(
         saveTag = "save_edit_session_button",
         saveLabel = "Speichern",
         initialInput = remember(session) { SessionInput.from(session) },
-        initialWorkplace = session.workplace,
+        initialLocationId = session.locationId,
         initialTransportation = session.transportation,
         initialNotes = session.notes,
         dateEditable = false,
         locations = locations,
         onDismiss = onDismiss,
-        onSave = { input, workplace, transportation, notes ->
+        onSave = { input, locationId, transportation, notes ->
             onSave(
                 input.applyTo(session).copy(
-                    workplace = workplace,
+                    locationId = locationId,
                     transportation = transportation,
                     notes = notes
                 )
@@ -52,12 +52,12 @@ fun EditSessionDialog(
 
 @Composable
 fun ManualSessionDialog(
-    initialWorkplace: String,
+    initialLocationId: Long,
     defaultTransportation: String,
     locations: List<WorkLocation>,
     initialDate: String = WorkBalance.today(),
     onDismiss: () -> Unit,
-    onSave: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, workplace: String, transportation: String?, notes: String) -> Unit
+    onSave: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, locationId: Long, transportation: String?, notes: String) -> Unit
 ) {
     SessionFormDialog(
         title = "Arbeitszeit eintragen",
@@ -67,20 +67,20 @@ fun ManualSessionDialog(
         initialInput = remember {
             SessionInput(initialDate, "08:00", null, "16:30", "30")
         },
-        initialWorkplace = initialWorkplace,
+        initialLocationId = initialLocationId,
         initialTransportation = defaultTransportation,
         initialNotes = "",
         dateEditable = true,
         locations = locations,
         onDismiss = onDismiss,
-        onSave = { input, workplace, transportation, notes ->
-            val session = input.toSession()
+        onSave = { input, locationId, transportation, notes ->
+            val session = input.toSession(locationId)
             onSave(
                 session.date,
                 session.startTimeMillis,
                 checkNotNull(session.endTimeMillis),
                 session.pauseDurationMinutes,
-                workplace,
+                session.locationId,
                 transportation,
                 notes
             )
@@ -96,22 +96,22 @@ private fun SessionFormDialog(
     saveTag: String,
     saveLabel: String,
     initialInput: SessionInput,
-    initialWorkplace: String,
+    initialLocationId: Long,
     initialTransportation: String?,
     initialNotes: String,
     dateEditable: Boolean,
     locations: List<WorkLocation>,
     onDismiss: () -> Unit,
-    onSave: (input: SessionInput, workplace: String, transportation: String?, notes: String) -> Unit
+    onSave: (input: SessionInput, locationId: Long, transportation: String?, notes: String) -> Unit
 ) {
     var input by remember { mutableStateOf(initialInput) }
-    var workplace by remember { mutableStateOf(initialWorkplace) }
+    var locationId by remember { mutableStateOf(initialLocationId) }
     var transportation by remember { mutableStateOf(initialTransportation) }
     var notes by remember { mutableStateOf(initialNotes) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val isHome = TimeUtils.isHomeWorkplace(workplace, locations)
-    val workplaceOptions = remember(locations) { (locations.map { it.name } + initialWorkplace).distinct() }
+    val isHome = locations.firstOrNull { it.id == locationId }?.isHome == true
+    val locationOptions = locations.filter { !it.isArchived || it.id == initialLocationId }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -176,12 +176,12 @@ private fun SessionFormDialog(
 
                 Text("Arbeitsstätte / Location:", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    workplaceOptions.forEach { option ->
+                    locationOptions.forEach { option ->
                         FilterChip(
-                            selected = workplace == option,
-                            onClick = { workplace = option },
-                            label = { Text(option) },
-                            modifier = Modifier.testTag("${tagPrefix}_chip_$option")
+                            selected = locationId == option.id,
+                            onClick = { locationId = option.id },
+                            label = { Text(option.label) },
+                            modifier = Modifier.testTag("${tagPrefix}_chip_${option.name}")
                         )
                     }
                 }
@@ -232,7 +232,7 @@ private fun SessionFormDialog(
                 onClick = {
                     errorMessage = input.validate()
                     if (errorMessage == null) {
-                        onSave(input, workplace, if (isHome) null else transportation, notes)
+                        onSave(input, locationId, if (isHome) null else transportation, notes)
                     }
                 },
                 modifier = Modifier.testTag(saveTag)
