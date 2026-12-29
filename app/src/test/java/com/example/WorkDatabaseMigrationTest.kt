@@ -106,7 +106,7 @@ class WorkDatabaseMigrationTest {
             assertEquals("Fahrrad", profile.defaultTransportation)
             assertEquals("AA", profile.registeredTagUid)
             val period = db.workPeriodDao().getPeriods().single()
-            assertEquals(WorkPeriod(period.id, null, 6.0, "1,2,3", RoundingMode.EXACT, FederalState.BY, 20), period)
+            assertEquals(WorkPeriod(period.id, null, 6.0, "1,2,3", RoundingMode.EXACT, FederalState.BY, 20, "03-31"), period)
         } finally {
             db.close()
         }

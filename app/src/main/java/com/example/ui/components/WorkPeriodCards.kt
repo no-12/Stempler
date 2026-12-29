@@ -17,15 +17,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.model.FederalState
+import com.example.data.model.LeftoverExpiry
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkPeriod
 import com.example.util.TimeUtils
+import com.example.util.VacationAccount
+import com.example.util.VacationAccounts
 import com.example.util.WorkSchedule
 import com.example.util.parseDecimal
 
 private fun formatHours(hours: Double) = TimeUtils.formatDays(hours)
 
 private fun WorkPeriod.startLabel() = validFrom?.let { "Ab ${TimeUtils.formatShortDate(it)}" } ?: "Von Anfang an"
+
+private fun WorkPeriod.leftoverText() = when (leftoverExpiry) {
+    null -> "Rest verfällt nie"
+    LeftoverExpiry.YEAR_END -> "Rest verfällt am Jahresende"
+    else -> "Rest bis ${TimeUtils.formatDayAndMonth(leftoverExpiry)}"
+}
 
 /** All working time agreements, newest first. Changes are stored immediately. */
 @Composable
@@ -53,7 +62,7 @@ fun WorkPeriodsCard(
                 title = period.startLabel(),
                 badge = "Aktuell".takeIf { period == current },
                 summary = "${formatHours(period.dailyTargetHours)} Std. / Tag, $days",
-                details = "${period.yearlyVacationAllowance} Urlaubstage / Jahr • ${period.roundingMode.displayName} • " +
+                details = "${period.yearlyVacationAllowance} Urlaubstage / Jahr, ${period.leftoverText()} • ${period.roundingMode.displayName} • " +
                     (period.federalState?.displayName ?: "bundesweite Feiertage"),
                 onEdit = { editing = period },
                 testTag = "period_${period.id}",
@@ -109,6 +118,7 @@ fun WorkPeriodDialog(
     var workDays by remember { mutableStateOf(TimeUtils.parseWorkDaysCsv(period.regularWorkDaysCsv)) }
     var rounding by remember { mutableStateOf(period.roundingMode) }
     var federalState by remember { mutableStateOf(period.federalState) }
+    var leftoverExpiry by remember { mutableStateOf(period.leftoverExpiry) }
     var vacation by remember { mutableStateOf(period.yearlyVacationAllowance.toString()) }
 
     val parsedHours = parseDecimal(hours)?.takeIf { it > 0 && it <= 24 }
@@ -211,6 +221,42 @@ fun WorkPeriodDialog(
                     modifier = Modifier.fillMaxWidth().testTag("period_vacation")
                 )
                 DropdownField(
+                    label = "Resturlaub verfällt",
+                    // Keeps a chosen day in the list
+                    options = listOf(
+                        LeftoverExpiry.YEAR_END,
+                        leftoverExpiry?.takeIf { it != LeftoverExpiry.YEAR_END } ?: LeftoverExpiry.DEFAULT,
+                        null
+                    ),
+                    selected = leftoverExpiry,
+                    optionLabel = {
+                        when (it) {
+                            null -> "Nie"
+                            LeftoverExpiry.YEAR_END -> "Am Jahresende"
+                            else -> "Im Folgejahr nach einem Stichtag"
+                        }
+                    },
+                    onSelect = { leftoverExpiry = it },
+                    testTag = "period_leftover",
+                    optionTestTag = {
+                        when (it) {
+                            null -> "leftover_never"
+                            LeftoverExpiry.YEAR_END -> "leftover_year_end"
+                            else -> "leftover_date"
+                        }
+                    }
+                )
+                leftoverExpiry?.takeIf { it != LeftoverExpiry.YEAR_END }?.let { expiry ->
+                    // Only day and month count
+                    DateField(
+                        label = "Stichtag im Folgejahr",
+                        date = checkNotNull(LeftoverExpiry.dateIn(today.take(4).toInt() + 1, expiry)),
+                        onDateChange = { leftoverExpiry = it.takeLast(5) },
+                        modifier = Modifier.fillMaxWidth().testTag("period_leftover_date"),
+                        displayText = TimeUtils.formatDayAndMonth(expiry)
+                    )
+                }
+                DropdownField(
                     label = "Bundesland (für Feiertage)",
                     options = listOf(null) + FederalState.values(),
                     selected = federalState,
@@ -233,7 +279,8 @@ fun WorkPeriodDialog(
                             regularWorkDaysCsv = workDays.sorted().joinToString(","),
                             roundingMode = rounding,
                             federalState = federalState,
-                            yearlyVacationAllowance = parsedVacation
+                            yearlyVacationAllowance = parsedVacation,
+                            leftoverExpiry = leftoverExpiry
                         )
                     )
                 },
@@ -245,18 +292,16 @@ fun WorkPeriodDialog(
     )
 }
 
-/** Vacation entitlement per year with an optional leftover or extra days. */
+/** Vacation entitlement per year, to which extra days can be added. */
 @Composable
 fun VacationCard(
-    schedule: WorkSchedule,
-    adjustments: Map<Int, Double>,
+    accounts: VacationAccounts,
     initialYear: Int,
     onSaveAdjustment: (year: Int, days: Double) -> Unit
 ) {
     var year by remember { mutableIntStateOf(initialYear) }
     var showDialog by remember { mutableStateOf(false) }
-    val adjustment = adjustments[year] ?: 0.0
-    val calculated = schedule.vacationEntitlement(year)
+    val account = accounts.of(year)
 
     Card(modifier = Modifier.fillMaxWidth().testTag("vacation_card"), shape = RoundedCornerShape(16.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -276,17 +321,13 @@ fun VacationCard(
                 }
             }
             Text(
-                "${TimeUtils.formatDays(calculated + adjustment)} Tage",
+                "${TimeUtils.formatDays(account.total)} Tage",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.testTag("vacation_total")
             )
             Text(
-                "${TimeUtils.formatDays(calculated)} aus Arbeitszeit" + when {
-                    adjustment > 0 -> " + ${TimeUtils.formatDays(adjustment)} Resturlaub / Zusatztage"
-                    adjustment < 0 -> " − ${TimeUtils.formatDays(-adjustment)} Resturlaub / Zusatztage"
-                    else -> ""
-                },
+                account.breakdown(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("vacation_breakdown")
@@ -295,16 +336,16 @@ fun VacationCard(
                 onClick = { showDialog = true },
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier.testTag("vacation_adjust")
-            ) { Text("Resturlaub / Zusatztage") }
+            ) { Text("Zusatztage eintragen") }
         }
     }
 
     if (showDialog) {
-        var text by remember { mutableStateOf(if (adjustment == 0.0) "" else formatSigned(adjustment)) }
+        var text by remember { mutableStateOf(if (account.extra == 0.0) "" else formatSigned(account.extra)) }
         val days = if (text.isBlank()) 0.0 else parseDecimal(text)?.takeIf { it in -366.0..366.0 }
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text("Resturlaub / Zusatztage $year") },
+            title = { Text("Zusatztage $year") },
             text = {
                 OutlinedTextField(
                     value = text,
@@ -315,7 +356,7 @@ fun VacationCard(
                     supportingText = {
                         Text(
                             if (days == null) "Bitte eine Zahl eingeben, z. B. 2 oder -1,5"
-                            else "Z. B. 2 für Resturlaub aus dem Vorjahr oder -1,5. Leer bedeutet keine."
+                            else "Z. B. 2 oder -1,5. Nicht genommener Urlaub wird automatisch übertragen, nur Resturlaub aus der Zeit vor deinem ersten Eintrag gehört hierher."
                         )
                     },
                     modifier = Modifier.fillMaxWidth().testTag("vacation_adjustment_input")
@@ -334,6 +375,22 @@ fun VacationCard(
             dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Abbrechen") } }
         )
     }
+}
+
+private fun VacationAccount.breakdown(): String = buildString {
+    append("${TimeUtils.formatDays(fromPeriods)} aus Arbeitszeit")
+    if (leftover > 0) {
+        append(" + ${TimeUtils.formatDays(leftover - expired)} Resturlaub")
+        val notes = listOfNotNull(
+            "voraussichtlich".takeIf { isPreliminary },
+            leftoverUntil?.let {
+                val day = TimeUtils.formatDayAndMonth(it)
+                if (expired > 0) "${TimeUtils.formatDays(expired)} am $day verfallen" else "bis $day"
+            }
+        )
+        if (notes.isNotEmpty()) append(notes.joinToString(", ", " (", ")"))
+    }
+    if (extra != 0.0) append(" ${if (extra > 0) "+" else "−"} ${TimeUtils.formatDays(Math.abs(extra))} Zusatztage")
 }
 
 private fun formatSigned(days: Double) = (if (days > 0) "+" else "") + TimeUtils.formatDays(days)

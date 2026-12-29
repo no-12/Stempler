@@ -5,6 +5,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.util.TimeUtils
+import java.util.GregorianCalendar
 import java.util.Locale
 
 /**
@@ -154,8 +155,24 @@ data class WorkPeriod(
     val roundingMode: RoundingMode = RoundingMode.FIFTEEN_MIN,
     // Decides which regional public holidays apply, null = nationwide holidays only
     val federalState: FederalState? = null,
-    val yearlyVacationAllowance: Int = 30 // earned month by month
+    val yearlyVacationAllowance: Int = 30, // earned month by month
+    // Last day to take leftover vacation in the next year as "MM-dd", or LeftoverExpiry.YEAR_END; null = never expires
+    val leftoverExpiry: String? = LeftoverExpiry.DEFAULT
 )
+
+object LeftoverExpiry {
+    const val DEFAULT = "03-31"
+
+    /** Nothing is carried over to the next year. */
+    const val YEAR_END = "YEAR_END"
+
+    /** The last day in [year], or null if there is none. February 29th is the 28th in other years. */
+    fun dateIn(year: Int, expiry: String?): String? = when {
+        expiry == null || expiry == YEAR_END -> null
+        expiry == "02-29" && !GregorianCalendar().isLeapYear(year) -> "$year-02-28"
+        else -> "$year-$expiry"
+    }
+}
 
 /** Days added to (or taken from) the calculated vacation of a year, e.g. left over from the last one. */
 @Entity(tableName = "vacation_adjustments")

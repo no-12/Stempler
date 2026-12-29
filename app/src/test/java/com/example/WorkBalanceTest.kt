@@ -246,7 +246,6 @@ class WorkBalanceTest {
         // Start of the job during the year
         assertEquals(7.5, entitlement("2026-10-01" to 30), 0.0)
         assertEquals(0.0, entitlement("2026-10-01" to 30, year = 2025), 0.0)
-        assertEquals(32.0, WorkSchedule().vacationEntitlement(2026, adjustment = 2.0), 0.0)
         assertEquals("27,5", TimeUtils.formatDays(27.5))
         assertEquals("30", TimeUtils.formatDays(30.0))
     }

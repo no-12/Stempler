@@ -14,6 +14,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import com.example.data.model.Absence
+import com.example.data.model.AbsenceType
 import com.example.data.model.FederalState
 import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
@@ -21,6 +23,7 @@ import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.ui.TagTarget
 import com.example.ui.screens.ProfileScreen
+import com.example.util.VacationAccounts
 import com.example.util.WorkSchedule
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -40,6 +43,8 @@ class ProfileScreenTest {
     private var schedule = WorkSchedule()
     private var savedPeriod: WorkPeriod? = null
     private var deletedPeriod: WorkPeriod? = null
+    private var absences = emptyList<Absence>()
+    private var firstYear: Int? = null
     private var adjustments by mutableStateOf(emptyMap<Int, Double>())
     private var locations by mutableStateOf(emptyList<WorkLocation>())
     private var learningTagFor by mutableStateOf<TagTarget?>(null)
@@ -51,7 +56,7 @@ class ProfileScreenTest {
         ProfileScreen(
             profile = profile,
             schedule = schedule,
-            vacationAdjustments = adjustments,
+            vacationAccounts = VacationAccounts(schedule, adjustments, absences, firstYear, "2026-12-29"),
             today = "2026-12-29",
             onSavePeriod = { savedPeriod = it },
             onDeletePeriod = { deletedPeriod = it },
@@ -103,11 +108,31 @@ class ProfileScreenTest {
         compose.onNodeWithTag("period_day_5").performScrollTo().performClick()
         compose.onNodeWithTag("period_federal_state").performScrollTo().performClick()
         compose.onNodeWithTag("federal_state_BY").performScrollTo().performClick()
+        compose.onNodeWithTag("period_leftover_date").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm_date_picker").performClick()
         compose.onNodeWithTag("save_period").performClick()
         assertEquals(
             WorkPeriod(0, "2026-12-29", 7.5, "1,2,3,4", RoundingMode.THIRTY_MIN, FederalState.BY, 24),
             savedPeriod
         )
+    }
+
+    @Test
+    fun `leftover vacation is explained and its rule can be changed`() {
+        schedule = WorkSchedule(listOf(full))
+        absences = listOf(Absence(1, "2025-06-02", "2025-06-06", AbsenceType.URLAUB), Absence(2, "2026-02-02", "2026-02-06", AbsenceType.URLAUB))
+        firstYear = 2025
+        showProfile()
+        scrollTo("vacation_breakdown").assertTextEquals("30 aus Arbeitszeit + 5 Resturlaub (20 am 31.03. verfallen)")
+        compose.onNodeWithTag("vacation_next_year").performClick()
+        compose.onNodeWithTag("vacation_breakdown").assertTextEquals("30 aus Arbeitszeit + 30 Resturlaub (voraussichtlich, bis 31.03.)")
+
+        scrollTo("period_1").performClick()
+        compose.onNodeWithTag("period_leftover").performScrollTo().performClick()
+        compose.onNodeWithTag("leftover_never").performClick()
+        compose.onNodeWithTag("period_leftover_date").assertDoesNotExist()
+        compose.onNodeWithTag("save_period").performClick()
+        assertEquals(full.copy(leftoverExpiry = null), savedPeriod)
     }
 
     @Test
@@ -136,7 +161,7 @@ class ProfileScreenTest {
         compose.onNodeWithTag("save_vacation_adjustment").performClick()
         assertEquals(mapOf(2027 to 2.5), adjustments)
         compose.onNodeWithTag("vacation_total").assertTextEquals("26,5 Tage")
-        compose.onNodeWithTag("vacation_breakdown").assertTextEquals("24 aus Arbeitszeit + 2,5 Resturlaub / Zusatztage")
+        compose.onNodeWithTag("vacation_breakdown").assertTextEquals("24 aus Arbeitszeit + 2,5 Zusatztage")
     }
 
     @Test

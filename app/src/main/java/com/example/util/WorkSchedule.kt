@@ -41,8 +41,8 @@ data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeri
      * Vacation days of a whole year. Every month adds a twelfth of the yearly allowance that applies
      * on its first day; months before the first period do not count.
      */
-    fun vacationEntitlement(year: Int, adjustment: Double = 0.0): Double =
+    fun vacationEntitlement(year: Int): Double =
         (1..12).sumOf { month ->
             periodAt(WorkBalance.monthRange(year, month).first)?.yearlyVacationAllowance ?: 0
-        } / 12.0 + adjustment
+        } / 12.0
 }

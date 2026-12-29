@@ -372,7 +372,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun saveVacationAdjustment(year: Int, days: Double) {
         viewModelScope.launch {
             repository.saveVacationAdjustment(year, days)
-            _notificationMessage.emit("Resturlaub / Zusatztage für $year gespeichert")
+            _notificationMessage.emit("Zusatztage für $year gespeichert")
         }
     }
 

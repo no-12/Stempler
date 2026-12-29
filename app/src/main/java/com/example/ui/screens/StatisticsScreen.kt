@@ -36,6 +36,7 @@ import com.example.ui.MainViewModel
 import com.example.ui.rememberToday
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
+import com.example.util.VacationAccounts
 import com.example.util.WorkSchedule
 import java.util.Locale
 
@@ -46,7 +47,7 @@ fun StatisticsScreen(
     locations: List<WorkLocation>,
     absences: List<Absence>,
     schedule: WorkSchedule,
-    vacationAdjustments: Map<Int, Double>,
+    vacationAccounts: VacationAccounts,
     selectedYear: Int,
     selectedMonth: Int,
     onPeriodChange: (year: Int, month: Int) -> Unit
@@ -323,13 +324,19 @@ fun StatisticsScreen(
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
-                            val entitlement = schedule.vacationEntitlement(selectedYear, vacationAdjustments[selectedYear] ?: 0.0)
-                            val remaining = (entitlement - yearData.totalVacationDays).coerceAtLeast(0.0)
+                            val account = vacationAccounts.of(selectedYear)
                             Text(
-                                text = "Rest: ${TimeUtils.formatDays(remaining)} von ${TimeUtils.formatDays(entitlement)}",
+                                text = "Rest: ${TimeUtils.formatDays(account.remaining.coerceAtLeast(0.0))} von ${TimeUtils.formatDays(account.total)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (account.openLeftover > 0 && account.leftoverUntil != null) {
+                                Text(
+                                    text = "davon ${TimeUtils.formatDays(account.openLeftover)} bis ${TimeUtils.formatDayAndMonth(account.leftoverUntil)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
