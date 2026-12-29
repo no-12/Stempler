@@ -200,6 +200,20 @@ class ProfileScreenTest {
     }
 
     @Test
+    fun `new home replaces the current one`() {
+        locations = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"))
+        showProfile()
+        scrollTo("add_location_button").performClick()
+        compose.onNodeWithTag("location_name").performTextReplacement("Home")
+        compose.onNodeWithTag("save_location").assertIsNotEnabled()
+        compose.onNodeWithTag("location_replaces_home").assertDoesNotExist()
+        compose.onNodeWithTag("location_home").performScrollTo().performClick()
+        compose.onNodeWithTag("location_replaces_home").assertExists()
+        compose.onNodeWithTag("save_location").performClick()
+        assertEquals(WorkLocation(name = "Home", isHome = true), savedLocation)
+    }
+
+    @Test
     fun `location is deleted after a confirmation and an archived one restored`() {
         val office = WorkLocation(2, "Office")
         locations = listOf(WorkLocation(1, "Home", isHome = true), office)

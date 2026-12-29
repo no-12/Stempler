@@ -411,7 +411,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteLocation(location: WorkLocation) {
         viewModelScope.launch {
             val active = repository.getActiveLocations()
-            if (location.isHome && active.count { it.isHome } <= 1) {
+            if (location.isHome) {
                 _notificationMessage.emit("Home hat einen Sonderstatus als Referenz-Standort und kann nicht gelöscht werden.")
                 return@launch
             }
@@ -430,9 +430,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun restoreLocation(location: WorkLocation) {
         viewModelScope.launch {
+            val isRestored = repository.restoreLocation(location)
+            if (isRestored) refreshSuggestedLocation()
             _notificationMessage.emit(
-                if (repository.restoreLocation(location)) "'${location.name}' ist wieder auswählbar"
-                else "Location '${location.name}' gibt es bereits"
+                when {
+                    !isRestored -> "Location '${location.name}' gibt es bereits"
+                    location.isHome -> "'${location.name}' ist wieder dein Zuhause"
+                    else -> "'${location.name}' ist wieder auswählbar"
+                }
             )
         }
     }

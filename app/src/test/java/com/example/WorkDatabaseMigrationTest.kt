@@ -142,4 +142,26 @@ class WorkDatabaseMigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun `only the first home of version 9 stays active`() = runBlocking {
+        val file = context.getDatabasePath("migration_test_9").apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            createTables(old, 9)
+            listOf("1, 'Alt', 1, 1, ''", "2, 'Home', 1, 0, 'AA'", "3, 'Office', 0, 0, 'BB'", "4, 'Neu', 1, 0, 'CC'").forEach {
+                old.execSQL("INSERT INTO work_locations (id, name, isHome, isArchived, tagUid) VALUES ($it)")
+            }
+            old.execSQL("CREATE INDEX `index_work_sessions_locationId` ON `work_sessions` (`locationId`)")
+            old.version = 9
+        }
+
+        val db = WorkDatabase.buildDatabase(context, "migration_test_9")
+        try {
+            val locations = db.workLocationDao().getAllLocationsList()
+            assertEquals(listOf(true, false, false, true), locations.map { it.isArchived })
+            assertEquals(listOf("", "AA", "BB", ""), locations.map { it.tagUid })
+        } finally {
+            db.close()
+        }
+    }
 }
