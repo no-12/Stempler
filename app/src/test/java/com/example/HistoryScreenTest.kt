@@ -10,6 +10,7 @@ import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkSession
+import com.example.ui.components.MonthCalendarCard
 import com.example.ui.screens.HistoryScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -98,9 +99,33 @@ class HistoryScreenTest {
         compose.onNodeWithTag("delete_absence_btn_1").performClick()
         compose.onNodeWithTag("confirm_delete_absence_btn").performClick()
         assertEquals(vacation, deleted)
+    }
 
-        compose.onNodeWithTag("history_fab_add").performClick()
-        compose.onNodeWithTag("add_session_item").assertExists()
-        compose.onNodeWithTag("add_absence_item").assertExists()
+    @Test
+    fun `entries are added for the day selected in the calendar`() {
+        var sessionDate: String? = null
+        var absenceDate: String? = null
+        compose.setContent {
+            MonthCalendarCard(
+                sessions = emptyList(),
+                absences = emptyList(),
+                profile = UserProfile(),
+                today = "2026-12-29",
+                onAddSession = { sessionDate = it },
+                onAddAbsence = { absenceDate = it }
+            )
+        }
+        compose.onNodeWithTag("calendar_toggle").performClick()
+        compose.onNodeWithTag("calendar_add").assertDoesNotExist()
+
+        compose.onNodeWithTag("calendar_day_2026-12-10").performClick()
+        compose.onNodeWithTag("calendar_add").performClick()
+        compose.onNodeWithTag("add_session_item").performClick()
+        assertEquals("2026-12-10", sessionDate)
+
+        compose.onNodeWithTag("calendar_day_2026-12-11").performClick()
+        compose.onNodeWithTag("calendar_add").performClick()
+        compose.onNodeWithTag("add_absence_item").performClick()
+        assertEquals("2026-12-11", absenceDate)
     }
 }

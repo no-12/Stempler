@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.IntSize
 import com.example.data.model.WorkLocation
+import com.example.ui.components.AddAbsenceDialog
+import com.example.data.model.Absence
 import com.example.data.model.WorkSession
 import com.example.ui.components.EditSessionDialog
 import com.example.ui.components.LocationMapPickerDialog
@@ -25,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "de")
 class DialogsTest {
 
     @get:Rule
@@ -66,7 +68,23 @@ class DialogsTest {
     }
 
     @Test
-    @Config(qualifiers = "w411dp-h891dp")
+    fun `absence lasts one day unless an end date is chosen`() {
+        val saved = mutableListOf<Absence>()
+        compose.setContent {
+            AddAbsenceDialog(initialDate = "2026-12-21", onDismiss = {}, onSave = { saved += it })
+        }
+        compose.onNodeWithTag("save_absence_button").performClick()
+        assertEquals("2026-12-21" to "2026-12-21", saved.last().let { it.startDate to it.endDate })
+
+        compose.onNodeWithTag("absence_end_date_input").performScrollTo().performClick()
+        compose.onNodeWithText("23. Dezember 2026", substring = true).performClick()
+        compose.onNodeWithTag("confirm_date_picker").performClick()
+        compose.onNodeWithTag("save_absence_button").performClick()
+        assertEquals("2026-12-21" to "2026-12-23", saved.last().let { it.startDate to it.endDate })
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp")
     fun `map follows the whole drag and rejects invalid coordinates`() {
         var saved: Pair<Double, Double>? = null
         compose.setContent {

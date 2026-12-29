@@ -55,6 +55,7 @@ fun ManualSessionDialog(
     initialWorkplace: String,
     defaultTransportation: String,
     locations: List<WorkLocation>,
+    initialDate: String = WorkBalance.today(),
     onDismiss: () -> Unit,
     onSave: (date: String, startMillis: Long, endMillis: Long, pauseMinutes: Int, workplace: String, transportation: String?, notes: String) -> Unit
 ) {
@@ -64,8 +65,7 @@ fun ManualSessionDialog(
         saveTag = "save_manual_session_button",
         saveLabel = "Eintragen",
         initialInput = remember {
-            val today = WorkBalance.today()
-            SessionInput(today, "08:00", today, "16:30", "30")
+            SessionInput(initialDate, "08:00", initialDate, "16:30", "30")
         },
         initialWorkplace = initialWorkplace,
         initialTransportation = defaultTransportation,

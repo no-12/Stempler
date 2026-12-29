@@ -21,10 +21,11 @@ fun DateField(
     label: String,
     date: String,
     onDateChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    displayText: String = TimeUtils.formatShortDate(date)
 ) {
     var showPicker by remember { mutableStateOf(false) }
-    PickerField(label, TimeUtils.formatShortDate(date), Icons.Default.CalendarMonth, { showPicker = true }, modifier)
+    PickerField(label, displayText, Icons.Default.CalendarMonth, { showPicker = true }, modifier)
 
     if (showPicker) {
         val state = rememberDatePickerState(initialSelectedDateMillis = TimeUtils.isoDateToUtcMillis(date))
