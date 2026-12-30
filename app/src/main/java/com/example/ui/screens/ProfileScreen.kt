@@ -26,6 +26,7 @@ import com.example.ui.components.LocationsCard
 import com.example.ui.components.VacationCard
 import com.example.ui.components.WorkPeriodsCard
 import com.example.ui.theme.ThemeMode
+import com.example.util.Dates
 
 @Composable
 fun ProfileTab(viewModel: ProfileViewModel = viewModel()) {
@@ -117,7 +118,7 @@ fun ProfileScreen(
         item {
             VacationCard(
                 accounts = vacationAccounts,
-                initialYear = today.take(4).toInt(),
+                initialYear = Dates.yearOf(today),
                 onSaveAdjustment = onSaveVacationAdjustment
             )
         }

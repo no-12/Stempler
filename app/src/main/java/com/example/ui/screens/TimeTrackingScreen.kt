@@ -498,7 +498,7 @@ private fun TodaySummaryCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${TimeUtils.getDayOfWeekDisplay(today)}, ${TimeUtils.formatDateDisplay(today)}",
+                    text = TimeUtils.formatDateWithWeekday(today),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )

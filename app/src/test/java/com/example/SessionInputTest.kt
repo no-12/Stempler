@@ -3,6 +3,7 @@ package com.example
 import com.example.data.model.WorkSession
 import com.example.domain.SessionInput
 import com.example.domain.netMinutes
+import com.example.util.Dates
 import com.example.util.TimeUtils
 import com.example.util.parseDecimal
 import org.junit.Assert.assertEquals
@@ -77,7 +78,7 @@ class SessionInputTest {
 
     @Test
     fun `date picker conversion is independent of the time zone`() {
-        assertEquals("2026-03-29", TimeUtils.utcMillisToIsoDate(TimeUtils.isoDateToUtcMillis("2026-03-29")!!))
+        assertEquals("2026-03-29", Dates.fromUtcMillis(Dates.toUtcMillis("2026-03-29")!!))
     }
 
     @Test

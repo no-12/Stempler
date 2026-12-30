@@ -5,6 +5,7 @@ import com.example.data.model.RoadDistance
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
+import com.example.util.Dates
 import com.example.util.TimeUtils
 
 /** @property workedHours rounded */
@@ -74,7 +75,7 @@ data class PeriodReport(
                 title = unit.titleAt(date),
                 subtitle = if (isWeek) "${TimeUtils.formatShortDate(from)} – ${TimeUtils.formatShortDate(to)}" else null,
                 overview = Overview.calculate(sessions, absences, schedule, from, to, today),
-                vacation = vacationAccounts.of(date.take(4).toInt()),
+                vacation = vacationAccounts.of(Dates.yearOf(date)),
                 roundingModes = schedule.roundingModes(from, to),
                 weekDays = if (isWeek) dayHours(sessions, absences, schedule, from, to) else emptyList(),
                 commutes = Commutes.summarize(sessions, locations, roadDistances, schedule, from, to),

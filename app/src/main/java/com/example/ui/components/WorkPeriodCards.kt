@@ -16,6 +16,7 @@ import com.example.data.model.RoundingMode
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.domain.PeriodUnit
+import com.example.util.Dates
 import com.example.util.TimeUtils
 import com.example.domain.VacationAccount
 import com.example.domain.VacationAccounts
@@ -29,7 +30,7 @@ private fun WorkPeriod.startLabel() = validFrom?.let { "Ab ${TimeUtils.formatSho
 private fun WorkPeriod.leftoverText() = when (leftoverExpiry) {
     null -> "Rest verfällt nie"
     LeftoverExpiry.YEAR_END -> "Rest verfällt am Jahresende"
-    else -> "Rest bis ${TimeUtils.formatDayAndMonth(leftoverExpiry)}"
+    else -> "Rest bis ${LeftoverExpiry.format(leftoverExpiry)}"
 }
 
 /** All working time agreements, newest first. Changes are stored immediately. */
@@ -271,10 +272,10 @@ fun WorkPeriodDialog(
             // Only day and month count
             DateField(
                 label = "Stichtag im Folgejahr",
-                date = checkNotNull(LeftoverExpiry.dateIn(today.take(4).toInt() + 1, expiry)),
+                date = checkNotNull(LeftoverExpiry.dateIn(Dates.yearOf(today) + 1, expiry)),
                 onDateChange = { leftoverExpiry = it.takeLast(5) },
                 modifier = Modifier.fillMaxWidth().testTag("period_leftover_date"),
-                displayText = TimeUtils.formatDayAndMonth(expiry)
+                displayText = LeftoverExpiry.format(expiry)
             )
         }
         DropdownField(

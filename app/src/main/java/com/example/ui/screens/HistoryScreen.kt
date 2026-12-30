@@ -46,8 +46,8 @@ import com.example.ui.components.ManualSessionDialog
 import com.example.ui.components.MonthCalendarCard
 import com.example.ui.components.WorkSessionCard
 import com.example.ui.components.collapsingHeight
+import com.example.util.Dates
 import com.example.util.TimeUtils
-import com.example.domain.WorkBalance
 import com.example.domain.WorkSchedule
 import com.example.domain.workedTime
 
@@ -79,16 +79,16 @@ private fun rememberAllDates(
     pickedDate: String
 ): List<String> {
     val (firstYear, lastYear) = remember(sessions, absences, today, pickedDate) {
-        fun year(date: String) = date.take(4).toInt()
+        fun year(date: String) = Dates.yearOf(date)
         val years = sessions.map { year(it.date) } +
             absences.flatMap { listOf(year(it.startDate), year(it.endDate)) } +
             year(pickedDate) + year(today) + (year(today) + 1)
         years.min() to years.max()
     }
     return remember(firstYear, lastYear) {
-        WorkBalance.daysBetween(
-            WorkBalance.yearRange(firstYear).first,
-            WorkBalance.yearRange(lastYear).second
+        Dates.daysBetween(
+            Dates.yearRange(firstYear).first,
+            Dates.yearRange(lastYear).second
         ).asReversed()
     }
 }
@@ -291,8 +291,8 @@ internal fun HistoryContent(
             today = today,
             selectedDate = selectedDate,
             onSelect = ::jumpTo,
-            onMonthChange = { year, month ->
-                val (first, last) = WorkBalance.monthRange(year, month)
+            onMonthChange = { month ->
+                val (first, last) = Dates.monthRange(month)
                 jumpTo(
                     if (today in first..last) today
                     else days.firstOrNull { it.date in first..last && it.hasEntries }?.date ?: first
@@ -451,7 +451,7 @@ private fun DayHeader(
 }
 
 private fun dayLabel(date: String) =
-    "${TimeUtils.getDayOfWeekDisplay(date).take(2)}, ${TimeUtils.formatDateDisplay(date)}"
+    "${TimeUtils.formatDayOfWeek(date)}, ${TimeUtils.formatDateDisplay(date)}"
 
 /** Floating button that adds an entry for the selected day, which the menu names. */
 @Composable

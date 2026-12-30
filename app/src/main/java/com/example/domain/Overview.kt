@@ -3,6 +3,7 @@ package com.example.domain
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.WorkSession
+import com.example.util.Dates
 
 /** Key figures of any period, e.g. a week, a month or a year. */
 data class Overview(
@@ -18,7 +19,7 @@ data class Overview(
             schedule: WorkSchedule,
             from: String,
             to: String,
-            today: String = WorkBalance.today()
+            today: String = Dates.today()
         ): Overview {
             return Overview(
                 workedTime = sessions.filter { it.date in from..to }.workedTime(schedule),

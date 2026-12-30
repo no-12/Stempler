@@ -17,8 +17,8 @@ import com.example.data.model.findByTag
 import com.example.data.model.normalizeTagUid
 import com.example.data.model.registeredTags
 import com.example.domain.VacationAccounts
-import com.example.domain.WorkBalance
 import com.example.domain.WorkSchedule
+import com.example.util.Dates
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -74,7 +74,7 @@ class WorkRepository(private val db: WorkDatabase) {
     fun vacationAccounts(today: Flow<String>): Flow<VacationAccounts> =
         combine(schedule, vacationAdjustments, allAbsences, allSessions, today) { schedule, adjustments, absences, sessions, day ->
             val firstDay = (sessions.map { it.date } + absences.map { it.startDate }).minOrNull()
-            VacationAccounts(schedule, adjustments, absences, firstDay?.take(4)?.toIntOrNull(), day)
+            VacationAccounts(schedule, adjustments, absences, firstDay?.let(Dates::yearOf), day)
         }
 
     suspend fun ensureDefaultLocationsAndProfile(): UserProfile = db.withTransaction {
@@ -99,7 +99,7 @@ class WorkRepository(private val db: WorkDatabase) {
     /** The whole database as SQL text. */
     suspend fun exportDump(): String {
         ensureDefaultLocationsAndProfile()
-        return SqlDump.write(db, WorkBalance.today())
+        return SqlDump.write(db, Dates.today())
     }
 
     /** Replaces all data or, if anything goes wrong, nothing. */
@@ -224,7 +224,7 @@ class WorkRepository(private val db: WorkDatabase) {
         val now = System.currentTimeMillis()
 
         val session = WorkSession(
-            date = WorkBalance.today(),
+            date = Dates.today(),
             startTimeMillis = now,
             endTimeMillis = null,
             pauseDurationMinutes = 0,

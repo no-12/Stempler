@@ -2,70 +2,47 @@ package com.example.util
 
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.TimeZone
 
 object TimeUtils {
 
-    fun formatTime(millis: Long): String {
-        val sdf = SimpleDateFormat("HH:mm", Locale.GERMAN)
-        return sdf.format(Date(millis))
-    }
+    // The names of java.time are abbreviated differently depending on the Android version ("Mo.")
+    private val DAYS_OF_WEEK = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
-    fun formatDate(millis: Long): String {
-        val sdf = SimpleDateFormat("dd.MM.yyyy", Locale.GERMAN)
-        return sdf.format(Date(millis))
-    }
+    private val time = formatter("HH:mm")
+    private val date = formatter("dd.MM.yyyy")
+    private val shortDate = formatter("dd.MM.yy")
+    private val longDate = formatter("dd. MMMM yyyy")
+    private val weekdayAndDate = formatter("EEEE, dd. MMMM yyyy")
+    private val dayAndMonth = formatter("dd.MM.")
+    private val month = formatter("MMMM yyyy")
 
-    fun formatDateDisplay(dateStr: String): String {
-        return try {
-            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
-            val formatter = SimpleDateFormat("dd. MMMM yyyy", Locale.GERMAN)
-            val d = parser.parse(dateStr)
-            if (d != null) formatter.format(d) else dateStr
-        } catch (e: Exception) {
-            dateStr
-        }
-    }
+    private fun formatter(pattern: String) = DateTimeFormatter.ofPattern(pattern, Locale.GERMAN)
+
+    fun formatTime(millis: Long): String = time.format(localDateTime(millis))
+
+    fun formatDate(millis: Long): String = date.format(localDateTime(millis))
+
+    /** E.g. "05. Januar 2026" */
+    fun formatDateDisplay(date: String): String = longDate.format(LocalDate.parse(date))
+
+    /** E.g. "Montag, 05. Januar 2026" */
+    fun formatDateWithWeekday(date: String): String = weekdayAndDate.format(LocalDate.parse(date))
+
+    /** E.g. "05.01.26" */
+    fun formatShortDate(date: String): String = shortDate.format(LocalDate.parse(date))
 
     /** Day and month, e.g. "31.03." */
-    fun formatDayAndMonth(date: String): String = "${date.takeLast(2)}.${date.takeLast(5).take(2)}."
+    fun formatDayAndMonth(date: String): String = dayAndMonth.format(LocalDate.parse(date))
 
-    fun formatShortDate(dateStr: String): String {
-        return try {
-            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
-            val formatter = SimpleDateFormat("dd.MM.yy", Locale.GERMAN)
-            val d = parser.parse(dateStr)
-            if (d != null) formatter.format(d) else dateStr
-        } catch (e: Exception) {
-            dateStr
-        }
-    }
+    /** E.g. "Januar 2026" */
+    fun formatMonth(month: YearMonth): String = this.month.format(month)
 
-    fun getDayOfWeekDisplay(dateStr: String): String {
-        return try {
-            val parser = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
-            val formatter = SimpleDateFormat("EEEE", Locale.GERMAN)
-            val d = parser.parse(dateStr)
-            if (d != null) formatter.format(d) else ""
-        } catch (e: Exception) {
-            ""
-        }
-    }
-
-    /** Conversion for the date picker, which works with UTC midnight. */
-    fun isoDateToUtcMillis(date: String): Long? = try {
-        utcDateFormat().parse(date)?.time
-    } catch (e: Exception) {
-        null
-    }
-
-    fun utcMillisToIsoDate(millis: Long): String = utcDateFormat().format(Date(millis))
-
-    private fun utcDateFormat() =
-        SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }
+    /** E.g. "Mo" */
+    fun formatDayOfWeek(date: String): String = DAYS_OF_WEEK[LocalDate.parse(date).dayOfWeek.value - 1]
 
     fun formatDuration(totalMinutes: Int): String {
         val hours = totalMinutes / 60
@@ -99,13 +76,11 @@ object TimeUtils {
      * Generates a readable name for days of week set (e.g. "Mo - Fr" or "Mo, Di, Do").
      */
     fun formatWorkDaysSummary(daysSet: Set<Int>): String {
-        val names = mapOf(
-            1 to "Mo", 2 to "Di", 3 to "Mi", 4 to "Do", 5 to "Fr", 6 to "Sa", 7 to "So"
-        )
-        val days = daysSet.filter { it in names }.sorted()
+        val days = daysSet.filter { it in 1..7 }.sorted()
+        fun name(day: Int) = DAYS_OF_WEEK[day - 1]
         val isRange = days.size > 2 && days.last() - days.first() == days.size - 1
-        return if (isRange) "${names[days.first()]}–${names[days.last()]}"
-        else days.joinToString(", ") { names.getValue(it) }
+        return if (isRange) "${name(days.first())}–${name(days.last())}"
+        else days.joinToString(", ") { name(it) }
     }
 
     /**

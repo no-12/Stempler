@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import com.example.util.Dates
 import com.example.util.TimeUtils
 import java.util.Locale
 
@@ -27,12 +28,12 @@ fun DateField(
     PickerField(label, displayText, Icons.Default.CalendarMonth, { showPicker = true }, modifier)
 
     if (showPicker) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = TimeUtils.isoDateToUtcMillis(date))
+        val state = rememberDatePickerState(initialSelectedDateMillis = Dates.toUtcMillis(date))
         AppDatePickerDialog(
             state = state,
             onDismiss = { showPicker = false },
             onConfirm = {
-                state.selectedDateMillis?.let { onDateChange(TimeUtils.utcMillisToIsoDate(it)) }
+                state.selectedDateMillis?.let { onDateChange(Dates.fromUtcMillis(it)) }
                 showPicker = false
             }
         )

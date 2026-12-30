@@ -6,9 +6,11 @@ import com.example.data.model.FederalState
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
+import com.example.util.Dates
 import com.example.util.TimeUtils
 import com.example.domain.WorkBalance
 import com.example.domain.WorkSchedule
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -17,7 +19,7 @@ import org.junit.Test
 class WorkBalanceTest {
 
     private val fullTime = WorkSchedule()
-    private val june = WorkBalance.monthRange(2026, 6)
+    private val june = Dates.monthRange(YearMonth.of(2026, 6))
 
     private fun work(date: String, hours: Int) =
         WorkSession(date = date, startTimeMillis = 0, endTimeMillis = hours * 3_600_000L, locationId = 1)
@@ -51,7 +53,7 @@ class WorkBalanceTest {
 
     @Test
     fun `days before the first session are not due`() {
-        val year = WorkBalance.yearRange(2026)
+        val year = Dates.yearRange(2026)
         val result = balance(listOf(work("2026-06-01", 8)), today = "2026-06-02", range = year)
         assertEquals(8.0, result.targetHours, 0.0)
         assertEquals(0.0, result.overtimeHours, 0.0)
@@ -98,11 +100,11 @@ class WorkBalanceTest {
         assertEquals(2.0, WorkBalance.absenceDays(absence("2026-03-27", "2026-03-30"), fullTime), 0.0)
 
         val sick = listOf(absence("2026-01-12", "2026-03-20", AbsenceType.KRANKHEIT))
-        val (from, to) = WorkBalance.monthRange(2026, 2)
+        val (from, to) = Dates.monthRange(YearMonth.of(2026, 2))
         assertEquals(20.0, WorkBalance.absenceDays(sick, AbsenceType.KRANKHEIT, fullTime, from, to), 0.0)
 
         val turnOfYear = listOf(absence("2026-12-28", "2027-01-08"))
-        val (start, end) = WorkBalance.yearRange(2026)
+        val (start, end) = Dates.yearRange(2026)
         assertEquals(4.0, WorkBalance.absenceDays(turnOfYear, AbsenceType.URLAUB, fullTime, start, end), 0.0)
     }
 
@@ -116,7 +118,7 @@ class WorkBalanceTest {
             WorkBalance.publicHolidays(2026).keys
         )
         assertEquals(true, "2027-03-29" in WorkBalance.publicHolidays(2027))
-        val may = WorkBalance.monthRange(2026, 5)
+        val may = Dates.monthRange(YearMonth.of(2026, 5))
         val result = balance(listOf(work("2026-04-30", 8)), today = "2026-05-02", range = may)
         assertEquals(0.0, result.overtimeHours, 0.0)
     }
@@ -169,7 +171,7 @@ class WorkBalanceTest {
         val days = WorkBalance.calendarMonth(
             listOf(work("2026-06-01", 3), work("2026-06-01", 4)),
             listOf(absence("2026-06-02", "2026-06-08"), absence("2026-05-20", "2026-06-01", AbsenceType.KRANKHEIT, half = true)),
-            schedule, 2026, 6
+            schedule, YearMonth.of(2026, 6)
         ).associateBy { it.date }
 
         assertEquals(30, days.size)
@@ -215,7 +217,7 @@ class WorkBalanceTest {
         // Corpus Christi on June 4th was before the move to Bavaria
         assertNull(schedule.holidayAt("2026-06-04"))
         assertEquals("Allerheiligen", schedule.holidayAt("2026-11-01"))
-        val calendar = WorkBalance.calendarMonth(emptyList(), emptyList(), schedule, 2026, 6).associateBy { it.date }
+        val calendar = WorkBalance.calendarMonth(emptyList(), emptyList(), schedule, YearMonth.of(2026, 6)).associateBy { it.date }
         assertEquals(true, calendar.getValue("2026-06-05").isRegularWorkDay)
         assertEquals(false, calendar.getValue("2026-06-12").isRegularWorkDay)
 
