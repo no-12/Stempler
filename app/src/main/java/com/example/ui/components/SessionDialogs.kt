@@ -22,6 +22,8 @@ import com.example.data.model.currentHome
 import com.example.util.SessionInput
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
+import com.example.util.findOverlap
+import com.example.util.overlapMessage
 
 /** Which session is being corrected or deleted. */
 @Stable
@@ -37,10 +39,15 @@ fun rememberSessionEditState(): SessionEditState {
     return remember(toEdit, toDelete) { SessionEditState(toEdit, toDelete) }
 }
 
-/** The dialogs for the session chosen in [state], if there is one. */
+/**
+ * The dialogs for the session chosen in [state], if there is one.
+ *
+ * @param sessions all recorded ones, which the corrected session must not overlap
+ */
 @Composable
 fun SessionEditDialogs(
     state: SessionEditState,
+    sessions: List<WorkSession>,
     locations: List<WorkLocation>,
     onUpdate: (before: WorkSession, after: WorkSession) -> Unit,
     onDelete: (Long) -> Unit
@@ -48,6 +55,7 @@ fun SessionEditDialogs(
     state.toEdit?.let { session ->
         EditSessionDialog(
             session = session,
+            sessions = sessions,
             locations = locations,
             onDismiss = { state.toEdit = null },
             onSave = { updated ->
@@ -70,6 +78,7 @@ fun SessionEditDialogs(
 @Composable
 fun EditSessionDialog(
     session: WorkSession,
+    sessions: List<WorkSession>,
     locations: List<WorkLocation>,
     onDismiss: () -> Unit,
     onSave: (WorkSession) -> Unit
@@ -82,9 +91,11 @@ fun EditSessionDialog(
         initialInput = remember(session) { SessionInput.from(session) },
         initial = session,
         dateEditable = false,
+        sessions = sessions,
         locations = locations,
+        toSession = { input, edited -> input.applyTo(edited) },
         onDismiss = onDismiss,
-        onSave = { input, edited -> onSave(input.applyTo(edited)) }
+        onSave = onSave
     )
 }
 
@@ -92,6 +103,7 @@ fun EditSessionDialog(
 fun ManualSessionDialog(
     initialLocationId: Long,
     defaultTransportation: Transport,
+    sessions: List<WorkSession>,
     locations: List<WorkLocation>,
     initialDate: String = WorkBalance.today(),
     onDismiss: () -> Unit,
@@ -109,18 +121,18 @@ fun ManualSessionDialog(
             date = initialDate, startTimeMillis = 0, locationId = initialLocationId, transportation = defaultTransportation
         ),
         dateEditable = true,
+        sessions = sessions,
         locations = locations,
-        onDismiss = onDismiss,
-        onSave = { input, edited ->
-            onSave(
-                input.toSession(edited.locationId).copy(
-                    homeId = edited.homeId,
-                    transportation = edited.transportation,
-                    commuteTrips = edited.commuteTrips,
-                    notes = edited.notes
-                )
+        toSession = { input, edited ->
+            input.toSession(edited.locationId).copy(
+                homeId = edited.homeId,
+                transportation = edited.transportation,
+                commuteTrips = edited.commuteTrips,
+                notes = edited.notes
             )
-        }
+        },
+        onDismiss = onDismiss,
+        onSave = onSave
     )
 }
 
@@ -134,9 +146,11 @@ private fun SessionFormDialog(
     initialInput: SessionInput,
     initial: WorkSession, // everything but the times
     dateEditable: Boolean,
+    sessions: List<WorkSession>,
     locations: List<WorkLocation>,
+    toSession: (input: SessionInput, edited: WorkSession) -> WorkSession,
     onDismiss: () -> Unit,
-    onSave: (input: SessionInput, edited: WorkSession) -> Unit
+    onSave: (WorkSession) -> Unit
 ) {
     var input by rememberSaveable { mutableStateOf(initialInput) }
     var locationId by rememberSaveable { mutableStateOf(initial.locationId) }
@@ -152,25 +166,30 @@ private fun SessionFormDialog(
     val homes = locations.filter { it.isHome }
     val locationOptions = locations.filter { !it.isArchived || it.isHome || it.id == initial.locationId }
 
+    fun editedSession() = toSession(
+        input,
+        initial.copy(
+            locationId = locationId,
+            homeId = homeId.takeIf { !isHome },
+            transportation = transportation.takeIf { !isHome },
+            commuteTrips = commuteTrips.takeIf { tripsDiffer && !isHome },
+            notes = notes
+        )
+    )
+
+    // Entries that already overlap can still be changed otherwise, for example their notes
+    fun findOverlap(session: WorkSession): WorkSession? =
+        if (session.id != 0L && input.hasSameTimes(initialInput)) null
+        else session.findOverlap(sessions, System.currentTimeMillis())
+
     AppDialog(
         title = title,
         onDismiss = onDismiss,
         confirmText = saveLabel,
         onConfirm = {
-            val differs = tripsDiffer && !isHome
             errorMessage = input.validate(stored = initialInput)
-            if (errorMessage == null) {
-                onSave(
-                    input,
-                    initial.copy(
-                        locationId = locationId,
-                        homeId = homeId.takeIf { !isHome },
-                        transportation = transportation.takeIf { !isHome },
-                        commuteTrips = commuteTrips.takeIf { differs },
-                        notes = notes
-                    )
-                )
-            }
+                ?: findOverlap(editedSession())?.let(::overlapMessage)
+            if (errorMessage == null) onSave(editedSession())
         },
         confirmTestTag = saveTag,
         dismissTestTag = "cancel_${tagPrefix}_session_button"

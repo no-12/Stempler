@@ -10,14 +10,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** Why a location is suggested. */
+enum class SuggestionBasis {
+    /** The device is at this location. */
+    POSITION,
+
+    /** The usual workplace, because the position is unknown or no saved location is nearby. */
+    DEFAULT,
+
+    /** The usual workplace, because the app must not determine the position. */
+    NO_PERMISSION
+}
+
+data class PlaceSuggestion(val locationId: Long, val basis: SuggestionBasis)
+
 /** Suggests the location the user is at, based on the position of the device. */
 class PlaceSuggester(
     private val locationHelper: LocationHelper,
     private val repository: WorkRepository,
     private val scope: CoroutineScope
 ) {
-    private val _suggestedLocationId = MutableStateFlow<Long?>(null)
-    val suggestedLocationId: StateFlow<Long?> = _suggestedLocationId.asStateFlow()
+    private val _suggestion = MutableStateFlow<PlaceSuggestion?>(null)
+    val suggestion: StateFlow<PlaceSuggestion?> = _suggestion.asStateFlow()
 
     /** Last determined position (latitude, longitude). */
     private val _deviceCoordinates = MutableStateFlow<Pair<Double, Double>?>(null)
@@ -31,12 +45,19 @@ class PlaceSuggester(
         refreshJob = scope.launch {
             val locations = repository.getActiveLocations()
             // Determining the position can take a while, never suggest a deleted location meanwhile
-            if (locations.none { it.id == _suggestedLocationId.value }) {
-                _suggestedLocationId.value = LocationHelper.suggestLocation(locations, null).id
+            if (locations.none { it.id == _suggestion.value?.locationId }) {
+                _suggestion.value = defaultSuggestion(locations)
             }
-            _suggestedLocationId.value = LocationHelper.suggestLocation(locations, determinePosition()).id
+            val nearby = determinePosition()?.let { LocationHelper.nearbyLocation(locations, it) }
+            _suggestion.value = nearby?.let { PlaceSuggestion(it.id, SuggestionBasis.POSITION) }
+                ?: defaultSuggestion(locations)
         }
     }
+
+    private fun defaultSuggestion(locations: List<WorkLocation>) = PlaceSuggestion(
+        LocationHelper.suggestLocation(locations, position = null).id,
+        if (locationHelper.hasPermission) SuggestionBasis.DEFAULT else SuggestionBasis.NO_PERMISSION
+    )
 
     /** Current position as latitude and longitude, or null if it cannot be determined. May take several seconds. */
     suspend fun locateDevice(): Pair<Double, Double>? = determinePosition()?.let { it.latitude to it.longitude }

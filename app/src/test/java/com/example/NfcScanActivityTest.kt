@@ -1,5 +1,11 @@
 package com.example
 
+import org.xmlpull.v1.XmlPullParser
+import android.nfc.tech.NfcV
+import android.nfc.tech.NfcF
+import android.nfc.tech.NfcB
+import android.nfc.tech.NfcA
+import android.content.pm.PackageManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -60,5 +66,19 @@ class NfcScanActivityTest {
 
         runBlocking { repository.saveProfile(UserProfile()) }
         assertNull(scan(0x04, 0x5B))
+    }
+
+    @Test
+    fun `tags of every technology are declared for the filter`() {
+        val alias = context.packageManager.getActivityInfo(
+            ComponentName(context, NfcScanComponent.ALIAS), PackageManager.GET_META_DATA or PackageManager.MATCH_DISABLED_COMPONENTS
+        )
+        val technologies = mutableListOf<String>()
+        alias.loadXmlMetaData(context.packageManager, NfcAdapter.ACTION_TECH_DISCOVERED).use { xml ->
+            while (xml.next() != XmlPullParser.END_DOCUMENT) {
+                if (xml.eventType == XmlPullParser.TEXT) technologies += xml.text
+            }
+        }
+        assertEquals(listOf(NfcA::class, NfcB::class, NfcF::class, NfcV::class).map { it.java.name }, technologies)
     }
 }

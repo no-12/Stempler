@@ -38,7 +38,10 @@ class TimeTrackingScreenTest {
 
     @Composable
     private fun Screen(period: WorkPeriod, sessions: List<WorkSession>, liveSeconds: Long = 0) = TimeTrackingScreen(
-        TimeTrackingUiState("2026-09-22", sessions.firstOrNull { it.endTimeMillis == null }, sessions, period = period),
+        TimeTrackingUiState(
+            "2026-09-22", activeSession = sessions.firstOrNull { it.endTimeMillis == null },
+            sessions = sessions, todaySessions = sessions, period = period
+        ),
         liveDurationSeconds = liveSeconds,
         onStartWork = { _, _ -> }, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onEndForgottenWork = { endedForgotten++ }, onSimulateRfid = {},
         onUpdateSession = { _, _ -> }, onDeleteSession = {}, onRefreshLocation = {}

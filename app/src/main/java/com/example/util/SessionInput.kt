@@ -58,6 +58,9 @@ data class SessionInput(
         return if (end == null) edited else edited.withPauseEnded(end)
     }
 
+    /** Whether [other] covers the same time. */
+    fun hasSameTimes(other: SessionInput): Boolean = hasSameStart(other) && hasSameEnd(other)
+
     private fun hasSameStart(other: SessionInput?) = other != null && date == other.date && startTime == other.startTime
 
     private fun hasSameEnd(other: SessionInput?) = other != null && endDate == other.endDate && endTime == other.endTime
