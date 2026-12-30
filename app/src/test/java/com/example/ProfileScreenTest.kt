@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import com.example.data.model.Transport
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.FederalState
@@ -101,8 +102,8 @@ class ProfileScreenTest {
     @Test
     fun `transport is saved at once`() {
         showProfile()
-        scrollTo("profile_transport_Fahrrad").performClick()
-        assertEquals("Fahrrad", profile.defaultTransportation)
+        scrollTo("profile_transport_BICYCLE").performClick()
+        assertEquals(Transport.BICYCLE, profile.defaultTransportation)
     }
 
     @Test

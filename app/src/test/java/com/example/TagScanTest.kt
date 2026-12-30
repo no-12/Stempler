@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.model.Transport
 import com.example.data.local.WorkDatabase
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkSession
@@ -135,7 +136,7 @@ class TagScanTest {
     fun `workplace is corrected once the position is known`() = runBlocking {
         registerTag()
         val started = (scan("04:5B") as TagScanResult.Started).session
-        assertEquals("Auto", started.transportation)
+        assertEquals(Transport.CAR, started.transportation)
         assertTrue(repository.correctLocation(started, location("Home")))
         assertEquals(locationId("Home"), sessions().single().locationId)
         assertNull(sessions().single().transportation)

@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.model.Transport
 import com.example.data.local.WorkDatabase
 import com.example.data.model.FederalState
 import com.example.data.model.RoundingMode
@@ -98,13 +99,13 @@ class WorkDatabaseMigrationTest {
             val session = db.workSessionDao().getAllSessions().first().single()
             assertEquals("2026-01-05", session.date)
             assertEquals(0, session.pauseDurationMinutes)
-            assertEquals("Fahrrad", session.transportation)
+            assertEquals(Transport.BICYCLE, session.transportation)
             assertEquals("2026-06-01", db.absenceDao().getAllAbsences().first().single().startDate)
             assertEquals(listOf(true, false), db.workLocationDao().getAllLocationsList().map { it.isHome })
             assertEquals(listOf("", ""), db.workLocationDao().getAllLocationsList().map { it.tagUid })
 
             val profile = db.userProfileDao().getProfile()!!
-            assertEquals("Fahrrad", profile.defaultTransportation)
+            assertEquals(Transport.BICYCLE, profile.defaultTransportation)
             assertEquals("AA", profile.registeredTagUid)
             val period = db.workPeriodDao().getPeriods().single()
             assertEquals(WorkPeriod(period.id, null, 6.0, "1,2,3", RoundingMode.EXACT, FederalState.BY, 20, "03-31"), period)
@@ -138,7 +139,7 @@ class WorkDatabaseMigrationTest {
             assertEquals(listOf(4L, null, 4L, 4L, null), sessions.map { it.homeId })
             assertEquals(11.1, locations.values.toList().commuteDistance(sessions[0], db.roadDistanceDao().observeRoadDistances().first())!!.km, 0.1)
             assertEquals(
-                WorkSession(4, "2026-10-14", 1000, 2000, 5, null, 5, "Auto", "N3", "T3", homeId = 4),
+                WorkSession(4, "2026-10-14", 1000, 2000, 5, null, 5, Transport.CAR, "N3", "T3", homeId = 4),
                 sessions[3]
             )
         } finally {
@@ -213,7 +214,7 @@ class WorkDatabaseMigrationTest {
         val db = WorkDatabase.buildDatabase(context, "migration_test_16")
         try {
             assertEquals(
-                WorkSession(7, "2026-12-30", 1000, 2000, 5, null, 2, "Mitfahrt", "N", "T", 1, CommuteTrips.OUTBOUND),
+                WorkSession(7, "2026-12-30", 1000, 2000, 5, null, 2, Transport.PASSENGER, "N", "T", 1, CommuteTrips.OUTBOUND),
                 db.workSessionDao().getAllSessions().first().single()
             )
         } finally {

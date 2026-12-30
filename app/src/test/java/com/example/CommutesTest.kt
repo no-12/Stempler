@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.example.data.model.Transport
 import com.example.data.model.CommuteTrips
 import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
@@ -38,7 +39,7 @@ class CommutesTest {
     )
     private val roads = listOf(RoadDistance(1, 3, 23.9), RoadDistance(2, 3, 7.5))
 
-    private fun session(date: String, locationId: Long, homeId: Long?, transport: String? = "Auto", start: Long = 0) = WorkSession(
+    private fun session(date: String, locationId: Long, homeId: Long?, transport: Transport? = Transport.CAR, start: Long = 0) = WorkSession(
         date = date, startTimeMillis = start, endTimeMillis = start + 1, locationId = locationId, homeId = homeId, transportation = transport
     )
 
@@ -49,9 +50,9 @@ class CommutesTest {
 
     private val sessions = listOf(
         session("2026-01-30", 3, 1),
-        session("2026-02-02", 3, 1, "Fahrrad", start = 5), // second one of the day
+        session("2026-02-02", 3, 1, Transport.BICYCLE, start = 5), // second one of the day
         session("2026-02-02", 3, 1),
-        session("2026-02-03", 3, 1, "Fahrrad"),
+        session("2026-02-03", 3, 1, Transport.BICYCLE),
         session("2026-02-03", 4, 2, null),
         session("2026-02-04", 3, 2),
         session("2026-02-05", 2, null, null), // at home

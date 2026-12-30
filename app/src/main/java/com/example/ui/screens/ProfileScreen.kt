@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.data.model.Transport
 import com.example.ui.components.TransportChips
 import com.example.ui.components.HintText
 import com.example.ui.components.AppCard
@@ -43,7 +44,7 @@ fun ProfileScreen(
     roadDistances: List<RoadDistance>,
     currentDeviceCoords: Pair<Double, Double>?,
     onLocateDevice: suspend () -> Pair<Double, Double>?,
-    onDefaultTransportationChange: (String) -> Unit,
+    onDefaultTransportationChange: (Transport) -> Unit,
     onRemoveTag: () -> Unit,
     onSaveLocation: (WorkLocation, roadKm: Map<Long, Double?>) -> Unit,
     onDeleteLocation: (WorkLocation) -> Unit,

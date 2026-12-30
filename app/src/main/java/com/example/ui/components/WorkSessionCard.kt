@@ -71,15 +71,12 @@ fun WorkSessionCard(
                         Text(text = it, fontSize = 10.sp)
                     }
                 }
-                if (!session.transportation.isNullOrBlank()) {
+                session.transportation?.let { transport ->
                     Badge(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         modifier = Modifier.align(Alignment.CenterVertically)
                     ) {
-                        Text(
-                            text = "${TimeUtils.getTransportEmoji(session.transportation)} ${session.transportation}",
-                            fontSize = 10.sp
-                        )
+                        Text(text = transport.label, fontSize = 10.sp)
                     }
                 }
                 if (session.triggeredByTagUid != null) {

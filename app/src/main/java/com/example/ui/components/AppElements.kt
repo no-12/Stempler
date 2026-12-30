@@ -16,8 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.util.TimeUtils
-import com.example.data.model.TransportOptions
+import com.example.data.model.Transport
 
 // Elements used on several screens, so that they look and behave the same everywhere. For dialogs see AppDialog.kt.
 
@@ -138,14 +137,14 @@ fun KpiCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TransportChips(selected: String?, onSelect: (String) -> Unit, tagPrefix: String) {
+fun TransportChips(selected: Transport?, onSelect: (Transport) -> Unit, tagPrefix: String) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TransportOptions.OPTIONS.forEach { transport ->
+        Transport.entries.forEach { transport ->
             FilterChip(
                 selected = selected == transport,
                 onClick = { onSelect(transport) },
-                label = { Text("${TimeUtils.getTransportEmoji(transport)} $transport") },
-                modifier = Modifier.testTag("${tagPrefix}_transport_$transport")
+                label = { Text(transport.label) },
+                modifier = Modifier.testTag("${tagPrefix}_transport_${transport.name}")
             )
         }
     }

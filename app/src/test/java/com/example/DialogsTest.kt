@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import com.example.data.model.Transport
 import com.example.data.model.CommuteTrips
 import com.example.data.model.WorkLocation
 import com.example.ui.components.AddAbsenceDialog
@@ -120,18 +121,18 @@ class DialogsTest {
     @Test
     fun `way that differs is entered with an entry`() {
         val locations = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"))
-        val session = WorkSession(1, "2026-07-01", 0, 3_600_000L, locationId = 2, homeId = 1, transportation = "Auto")
+        val session = WorkSession(1, "2026-07-01", 0, 3_600_000L, locationId = 2, homeId = 1, transportation = Transport.CAR)
         var saved: WorkSession? = null
         compose.setContent { EditSessionDialog(session, locations, onDismiss = {}, onSave = { saved = it }) }
         fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
         fun save() = compose.onNodeWithTag("save_edit_session_button").performClick()
 
         compose.onNodeWithTag("edit_trips_RETURN").assertDoesNotExist()
-        click("edit_transport_Mitfahrt")
+        click("edit_transport_PASSENGER")
         click("edit_trips_differ")
         click("edit_trips_RETURN")
         save()
-        val withoutTrips = session.copy(transportation = "Mitfahrt")
+        val withoutTrips = session.copy(transportation = Transport.PASSENGER)
         assertEquals(withoutTrips.copy(commuteTrips = CommuteTrips.RETURN), saved)
 
         click("edit_trips_differ")

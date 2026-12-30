@@ -3,7 +3,8 @@ package com.example
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.model.RoundingMode
-import com.example.data.model.TransportOptions
+import com.example.data.local.Converters
+import com.example.data.model.Transport
 import com.example.util.TimeUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,8 +36,15 @@ class ExampleRobolectricTest {
     @Test
     fun `test transport options alphabetical order`() {
         val expected = listOf("Auto", "Fahrrad", "Mitfahrt", "Motorrad", "Öffentliche Verkehrsmittel", "Zu Fuß")
-        assertEquals(expected, TransportOptions.OPTIONS)
-        TransportOptions.OPTIONS.forEach { assertTrue(it, com.example.util.TimeUtils.getTransportEmoji(it).isNotEmpty()) }
+        assertEquals(expected, Transport.entries.map { it.displayName })
+    }
+
+    @Test
+    fun `transport is stored with the names of older versions`() {
+        val converters = Converters()
+        Transport.entries.forEach { assertEquals(it, converters.toTransport(converters.fromTransport(it))) }
+        assertEquals("Öffentliche Verkehrsmittel", converters.fromTransport(Transport.PUBLIC))
+        assertEquals(null, converters.toTransport(null))
     }
 
     @Test

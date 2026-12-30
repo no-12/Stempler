@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.data.model.Transport
 import com.example.data.model.CommuteTrips
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
@@ -46,7 +47,7 @@ fun EditSessionDialog(
 @Composable
 fun ManualSessionDialog(
     initialLocationId: Long,
-    defaultTransportation: String,
+    defaultTransportation: Transport,
     locations: List<WorkLocation>,
     initialDate: String = WorkBalance.today(),
     onDismiss: () -> Unit,

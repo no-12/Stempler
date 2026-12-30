@@ -3,7 +3,7 @@ package com.example.util
 import com.example.data.model.CommuteDistance
 import com.example.data.model.CommuteTrips
 import com.example.data.model.RoadDistance
-import com.example.data.model.TransportOptions
+import com.example.data.model.Transport
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.data.model.commuteDistance
@@ -22,8 +22,8 @@ data class CommuteSummary(
     val location: WorkLocation,
     val home: WorkLocation?,
     val isPrimary: Boolean,
-    val daysByTransport: Map<String?, Int>,
-    val oneWayByTransport: Map<String?, Int>,
+    val daysByTransport: Map<Transport?, Int>,
+    val oneWayByTransport: Map<Transport?, Int>,
     val daysWithoutTrip: Int,
     val distance: CommuteDistance?
 ) {
@@ -62,12 +62,9 @@ data class CommuteSummary(
             "Ohne Weg ab Zuhause: ${formatDays(daysWithoutTrip)}".takeIf { daysWithoutTrip > 0 }
         )
 
-    private fun transportText(byTransport: Map<String?, Int>, format: (Int) -> String): String =
-        (TransportOptions.OPTIONS + (byTransport.keys - TransportOptions.OPTIONS.toSet())).mapNotNull { transport ->
-            byTransport[transport]?.let {
-                val name = transport?.let { "${TimeUtils.getTransportEmoji(it)} $it".trim() } ?: "Ohne Transportmittel"
-                "$name: ${format(it)}"
-            }
+    private fun transportText(byTransport: Map<Transport?, Int>, format: (Int) -> String): String =
+        (Transport.entries + null).mapNotNull { transport ->
+            byTransport[transport]?.let { "${transport?.label ?: "Ohne Transportmittel"}: ${format(it)}" }
         }.joinToString(" • ")
 }
 
@@ -77,7 +74,7 @@ object Commutes {
     /** All sessions of one day at the same place, they are one commute. */
     private class Day(sessions: List<WorkSession>) {
         /** The way there decides. */
-        val transport = sessions.sortedBy { it.startTimeMillis }.firstNotNullOfOrNull { it.transportation?.ifBlank { null } }
+        val transport = sessions.sortedBy { it.startTimeMillis }.firstNotNullOfOrNull { it.transportation }
 
         /** 2 = there and back */
         val trips = sessions.flatMap {

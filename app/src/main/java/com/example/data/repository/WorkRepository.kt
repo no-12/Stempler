@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import androidx.room.withTransaction
+import com.example.data.model.Transport
 import com.example.data.local.WorkDatabase
 import com.example.data.model.Absence
 import com.example.data.model.RoadDistance
@@ -194,7 +195,7 @@ class WorkRepository(private val db: WorkDatabase) {
     suspend fun startWork(
         locationId: Long,
         tagUid: String? = null,
-        transportation: String? = null
+        transportation: Transport? = null
     ): WorkSession? = db.withTransaction {
         if (sessionDao.getActiveSession() != null) return@withTransaction null
 

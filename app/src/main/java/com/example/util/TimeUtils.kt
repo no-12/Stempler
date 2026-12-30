@@ -141,18 +141,6 @@ object TimeUtils {
         return name == "home" || name.contains("homeoffice") || name.contains("zuhause")
     }
 
-    fun getTransportEmoji(transport: String?): String {
-        return when (transport) {
-            "Auto" -> "🚗"
-            "Fahrrad" -> "🚲"
-            "Mitfahrt" -> "👥"
-            "Motorrad" -> "🏍️"
-            "Öffentliche Verkehrsmittel" -> "🚆"
-            "Zu Fuß" -> "🚶"
-            else -> ""
-        }
-    }
-
     /**
      * Calculates distance in kilometers between two GPS coordinates using Android's distanceBetween.
      */

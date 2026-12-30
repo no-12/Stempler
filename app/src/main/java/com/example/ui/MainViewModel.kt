@@ -8,6 +8,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.model.Transport
 import com.example.data.local.WorkDatabase
 import com.example.data.model.Absence
 import com.example.data.model.RoadDistance
@@ -22,7 +23,6 @@ import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.ThemeSetting
 import com.example.util.NfcScanComponent
 import com.example.util.TagScanFilter
-import com.example.util.TimeUtils
 import com.example.util.WorkBalance
 import com.example.util.WorkSchedule
 import kotlinx.coroutines.Job
@@ -173,12 +173,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun determineLocation(): Location? =
         locationHelper.currentLocation()?.also { _deviceCoordinates.value = it.latitude to it.longitude }
 
-    fun startWork(location: WorkLocation, tagUid: String? = null, transportation: String? = null) {
+    fun startWork(location: WorkLocation, tagUid: String? = null, transportation: Transport? = null) {
         viewModelScope.launch {
             if (repository.startWork(location.id, tagUid, transportation) != null) {
                 vibrateFeedback()
-                val transportInfo = if (!transportation.isNullOrBlank()) " (${TimeUtils.getTransportEmoji(transportation)} $transportation)" else ""
-                _notificationMessage.emit("Arbeitszeit gestartet an: ${location.name}$transportInfo")
+                _notificationMessage.emit("Arbeitszeit gestartet an: ${location.nameWith(transportation)}")
             }
         }
     }
@@ -235,11 +234,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 LocationHelper.suggestLocation(locations, locationHelper.recentLocation())
             }
             val message = when (result) {
-                is TagScanResult.Started -> {
-                    val transport = result.session.transportation
-                    val transportInfo = if (transport != null) " (${TimeUtils.getTransportEmoji(transport)} $transport)" else ""
-                    "RFID-Tag erkannt: $tagUid\nEingestempelt (${result.location.name}$transportInfo)"
-                }
+                is TagScanResult.Started ->
+                    "RFID-Tag erkannt: $tagUid\nEingestempelt: ${result.location.nameWith(result.session.transportation)}"
                 TagScanResult.Resumed -> "RFID-Tag erkannt: $tagUid\nPause beendet"
                 TagScanResult.Stopped -> "RFID-Tag erkannt: $tagUid\nAusgestempelt und Feierabend!"
                 TagScanResult.UnknownTag -> return@launch
@@ -305,7 +301,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setDefaultTransportation(transportation: String) {
+    fun setDefaultTransportation(transportation: Transport) {
         viewModelScope.launch { repository.updateProfile { it.copy(defaultTransportation = transportation) } }
     }
 

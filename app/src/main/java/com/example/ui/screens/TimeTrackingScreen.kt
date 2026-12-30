@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.data.model.Transport
 import com.example.data.model.RoundingMode
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -63,7 +64,7 @@ fun TimeTrackingScreen(
     today: String,
     todaySessions: List<WorkSession>,
     suggestedLocationId: Long?,
-    onStartWork: (location: WorkLocation, transportation: String?) -> Unit,
+    onStartWork: (location: WorkLocation, transportation: Transport?) -> Unit,
     onPauseWork: () -> Unit,
     onResumeWork: () -> Unit,
     onStopWork: () -> Unit,
@@ -174,13 +175,11 @@ fun TimeTrackingScreen(
                                 tint = badgeContent,
                                 modifier = Modifier.size(16.dp)
                             )
-                            val statusPlace = locations.firstOrNull { it.id == activeSession?.locationId }?.name.orEmpty()
-                            val transportTag = if (!activeSession?.transportation.isNullOrBlank()) {
-                                " (${TimeUtils.getTransportEmoji(activeSession?.transportation)} ${activeSession?.transportation})"
-                            } else ""
+                            val statusPlace = locations.firstOrNull { it.id == activeSession?.locationId }
+                                ?.nameWith(activeSession?.transportation).orEmpty()
                             Text(
                                 text = when {
-                                    isRunning -> "Arbeit läuft: $statusPlace$transportTag"
+                                    isRunning -> "Arbeit läuft: $statusPlace"
                                     isPaused -> "Pause läuft"
                                     else -> "Nicht eingestempelt"
                                 },
