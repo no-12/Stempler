@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -161,5 +162,18 @@ class LocationPickerTest {
         compose.onNodeWithTag("map_my_location").performClick()
         compose.onNodeWithTag("picker_message").assertDoesNotExist()
         assertEquals(48.1 to 11.5, save())
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h320dp")
+    fun `actions stay reachable above the map in little space`() {
+        showPicker(WorkLocation(1, "Office", 50.0, 8.0))
+        val mapTop = compose.onNodeWithTag("location_map").getUnclippedBoundsInRoot().top
+        listOf("save_position", "cancel_position").forEach {
+            compose.onNodeWithTag(it).assertIsDisplayed()
+            assertTrue(it, compose.onNodeWithTag(it).getUnclippedBoundsInRoot().bottom <= mapTop)
+        }
+        compose.onNodeWithTag("map_lat_input").assertIsDisplayed()
+        assertEquals(50.0 to 8.0, save())
     }
 }

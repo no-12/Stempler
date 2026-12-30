@@ -90,10 +90,12 @@ fun LocationPickerDialog(
 ) {
     val context = LocalContext.current
     val addressSearch = remember(context) { AddressSearch(context) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // Receives the insets of system bars and keyboard, otherwise they could cover the lower part
+    val properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    Dialog(onDismissRequest = onDismiss, properties = properties) {
         LocationPicker(
             location, deviceCoordinates, homeCoordinates, onLocateDevice, addressSearch::search, onDismiss, onSave,
-            Modifier.fillMaxSize().padding(16.dp)
+            Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)
         )
     }
 }
@@ -215,34 +217,39 @@ internal fun LocationPicker(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 6.dp
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Standort festlegen",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    val distance = pin?.takeIf { !location.isHome }?.let { position ->
-                        homeCoordinates?.let {
-                            TimeUtils.calculateDistanceKm(position.first, position.second, it.first, it.second)
-                        }
-                    }
-                    val details = listOfNotNull(
-                        location.name.trim().ifEmpty { null },
-                        distance?.let { "${TimeUtils.formatDistance(CommuteDistance(it, isRoad = false))} von Home" }
-                    )
-                    if (details.isNotEmpty()) {
-                        Text(
-                            text = details.joinToString(" • "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // At the top, because the map takes all gestures and the keyboard can cover the bottom
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = onDismiss, modifier = Modifier.testTag("cancel_position")) {
+                    Icon(Icons.Default.Close, contentDescription = "Abbrechen")
                 }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Schließen")
+                Text(
+                    text = "Standort",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = { pin?.let { onSave(it.first, it.second) } },
+                    enabled = pin != null,
+                    modifier = Modifier.testTag("save_position")
+                ) { Text("Übernehmen") }
+            }
+            val distance = pin?.takeIf { !location.isHome }?.let { position ->
+                homeCoordinates?.let {
+                    TimeUtils.calculateDistanceKm(position.first, position.second, it.first, it.second)
                 }
+            }
+            val details = listOfNotNull(
+                location.name.trim().ifEmpty { null },
+                distance?.let { "${TimeUtils.formatDistance(CommuteDistance(it, isRoad = false))} von Home" }
+            )
+            if (details.isNotEmpty()) {
+                Text(
+                    text = details.joinToString(" • "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             OutlinedTextField(
@@ -333,18 +340,6 @@ internal fun LocationPicker(
                     longitudeText = it
                     onCoordinatesTyped()
                 }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
-            ) {
-                TextButton(onClick = onDismiss) { Text("Abbrechen") }
-                Button(
-                    onClick = { pin?.let { onSave(it.first, it.second) } },
-                    enabled = pin != null,
-                    modifier = Modifier.testTag("save_position")
-                ) { Text("Übernehmen") }
             }
         }
     }
