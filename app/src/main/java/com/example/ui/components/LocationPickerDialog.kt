@@ -1,12 +1,8 @@
 package com.example.ui.components
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,7 +44,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.example.data.model.CommuteDistance
 import com.example.data.model.WorkLocation
 import com.example.location.AddressSearch
@@ -123,7 +118,6 @@ internal fun LocationPicker(
     var job by remember { mutableStateOf<Job?>(null) }
     var isBusy by remember { mutableStateOf(false) }
 
-    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
 
@@ -179,22 +173,10 @@ internal fun LocationPicker(
         else message = "Standort konnte nicht ermittelt werden (Ortung prüfen)"
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        if (result.values.any { it }) locate() else message = "Ohne Berechtigung ist der Standort nicht bekannt"
-    }
-
-    fun requestPosition() {
-        val permissions = arrayOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        )
-        val isGranted = permissions.any {
-            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-        }
-        if (isGranted) locate() else permissionLauncher.launch(permissions)
-    }
+    val requestPosition = rememberWithLocationPermission(
+        onGranted = ::locate,
+        onDenied = { message = "Ohne Berechtigung ist der Standort nicht bekannt" }
+    )
 
     // Typed coordinates; both must be valid
     fun onCoordinatesTyped() {
@@ -262,7 +244,7 @@ internal fun LocationPicker(
                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MapButton(Icons.Default.MyLocation, "Mein Standort", ::requestPosition, "map_my_location")
+                MapButton(Icons.Default.MyLocation, "Mein Standort", requestPosition, "map_my_location")
                 MapButton(Icons.Default.Add, "Vergrößern", { camera = camera.zoomedBy(2.0) }, "map_zoom_in")
                 MapButton(Icons.Default.Remove, "Verkleinern", { camera = camera.zoomedBy(0.5) }, "map_zoom_out")
             }

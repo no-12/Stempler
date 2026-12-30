@@ -2,7 +2,6 @@ package com.example.location
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
@@ -20,18 +19,12 @@ class LocationHelper(private val context: Context) {
     private val locationManager =
         context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
 
-    /** Approximate location is enough, users may refuse the precise one. */
-    fun hasLocationPermission(): Boolean =
-        isGranted(android.Manifest.permission.ACCESS_FINE_LOCATION) ||
-            isGranted(android.Manifest.permission.ACCESS_COARSE_LOCATION)
-
-    private fun isGranted(permission: String) =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    val hasPermission: Boolean get() = context.hasLocationPermission()
 
     /** Most accurate known position that is not older than [MAX_AGE_MILLIS]; returns immediately. */
     @SuppressLint("MissingPermission")
     fun recentLocation(): Location? {
-        if (!hasLocationPermission()) return null
+        if (!context.hasLocationPermission()) return null
         return locationManager?.getProviders(true).orEmpty()
             .mapNotNull {
                 try {
@@ -47,12 +40,12 @@ class LocationHelper(private val context: Context) {
     /** Recent position or, if there is none, a newly determined one. May take several seconds. */
     suspend fun currentLocation(): Location? {
         recentLocation()?.let { return it }
-        if (!hasLocationPermission()) return null
+        if (!context.hasLocationPermission()) return null
 
         val providers = buildList {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
             add(LocationManager.NETWORK_PROVIDER)
-            if (isGranted(android.Manifest.permission.ACCESS_FINE_LOCATION)) add(LocationManager.GPS_PROVIDER)
+            if (context.isGranted(android.Manifest.permission.ACCESS_FINE_LOCATION)) add(LocationManager.GPS_PROVIDER)
         }
         val enabled = locationManager?.getProviders(true).orEmpty()
         return providers.filter { it in enabled }.firstNotNullOfOrNull { provider ->
@@ -87,20 +80,20 @@ class LocationHelper(private val context: Context) {
          * The closest saved location near [position]. Falls back to the first location that
          * is not home if the position is unknown or no saved location is nearby.
          */
-        fun suggestLocation(locations: List<WorkLocation>, position: Location?): WorkLocation {
-            val nearest = position?.let {
-                locations.mapNotNull { location ->
-                    val latitude = location.latitude ?: return@mapNotNull null
-                    val longitude = location.longitude ?: return@mapNotNull null
-                    val distance = FloatArray(1)
-                    Location.distanceBetween(it.latitude, it.longitude, latitude, longitude, distance)
-                    location to distance[0]
-                }
-                    .filter { (_, distance) -> distance <= MAX_DISTANCE_METERS + it.accuracy }
-                    .minByOrNull { (_, distance) -> distance }
-                    ?.first
+        fun suggestLocation(locations: List<WorkLocation>, position: Location?): WorkLocation =
+            position?.let { nearbyLocation(locations, it) } ?: locations.firstOrNull { !it.isHome } ?: locations.first()
+
+        /** The closest saved location near [position], or null if there is none. */
+        fun nearbyLocation(locations: List<WorkLocation>, position: Location): WorkLocation? =
+            locations.mapNotNull { location ->
+                val latitude = location.latitude ?: return@mapNotNull null
+                val longitude = location.longitude ?: return@mapNotNull null
+                val distance = FloatArray(1)
+                Location.distanceBetween(position.latitude, position.longitude, latitude, longitude, distance)
+                location to distance[0]
             }
-            return nearest ?: locations.firstOrNull { !it.isHome } ?: locations.first()
-        }
+                .filter { (_, distance) -> distance <= MAX_DISTANCE_METERS + position.accuracy }
+                .minByOrNull { (_, distance) -> distance }
+                ?.first
     }
 }

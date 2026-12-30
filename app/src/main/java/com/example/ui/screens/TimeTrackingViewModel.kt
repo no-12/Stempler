@@ -10,6 +10,7 @@ import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
 import com.example.data.repository.WorkRepository
 import com.example.location.PlaceSuggester
+import com.example.location.PlaceSuggestion
 import com.example.ui.Notifier
 import com.example.ui.asScreenState
 import com.example.ui.today
@@ -24,19 +25,21 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 /**
+ * @property sessions all recorded ones
  * @property uncheckedSessions sessions of any day whose end is only estimated
  * @property period settings of today
  */
 data class TimeTrackingUiState(
     val today: String,
     val activeSession: WorkSession? = null,
+    val sessions: List<WorkSession> = emptyList(),
     val todaySessions: List<WorkSession> = emptyList(),
     val uncheckedSessions: List<WorkSession> = emptyList(),
     val profile: UserProfile = UserProfile(),
     val period: WorkPeriod = WorkPeriod(),
     val locations: List<WorkLocation> = emptyList(),
     val roadDistances: List<RoadDistance> = emptyList(),
-    val suggestedLocationId: Long? = null
+    val suggestion: PlaceSuggestion? = null
 )
 
 class TimeTrackingViewModel(
@@ -52,6 +55,7 @@ class TimeTrackingViewModel(
             TimeTrackingUiState(
                 today = today,
                 activeSession = active,
+                sessions = sessions,
                 todaySessions = sessions.filter { it.date == today },
                 uncheckedSessions = sessions.filter { it.isEndEstimated },
                 profile = profile,
@@ -60,9 +64,9 @@ class TimeTrackingViewModel(
         },
         repository.allLocations,
         repository.roadDistances,
-        placeSuggester.suggestedLocationId
-    ) { state, locations, roadDistances, suggestedLocationId ->
-        state.copy(locations = locations, roadDistances = roadDistances, suggestedLocationId = suggestedLocationId)
+        placeSuggester.suggestion
+    ) { state, locations, roadDistances, suggestion ->
+        state.copy(locations = locations, roadDistances = roadDistances, suggestion = suggestion)
     }.asScreenState(viewModelScope)
 
     /** Net time of the running session. Separate from [uiState] because it changes every second. */
@@ -82,6 +86,13 @@ class TimeTrackingViewModel(
     }
 
     fun refreshSuggestedLocation() = placeSuggester.refresh()
+
+    /** After refusing twice, Android does not ask anymore and only its settings help. */
+    fun onLocationPermissionDenied() {
+        viewModelScope.launch {
+            notifier.show("Standort nicht freigegeben. Du kannst das in den Android-Einstellungen der App ändern.")
+        }
+    }
 
     fun startWork(location: WorkLocation, transportation: Transport?) {
         viewModelScope.launch {

@@ -1,5 +1,11 @@
 package com.example
 
+import com.example.util.SessionInput
+import com.example.ui.components.ManualSessionDialog
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -34,7 +40,7 @@ class DialogsTest {
         val session = WorkSession(id = 1, date = "1970-01-01", startTimeMillis = 0, endTimeMillis = 8 * 3_600_000L, locationId = 1)
         var saved: WorkSession? = null
         compose.setContent {
-            EditSessionDialog(session, listOf(WorkLocation(1, "Office")), onDismiss = {}, onSave = { saved = it })
+            EditSessionDialog(session, listOf(session), listOf(WorkLocation(1, "Office")), onDismiss = {}, onSave = { saved = it })
         }
         compose.onNodeWithTag("edit_pause_input").performScrollTo().performTextReplacement("-60")
         compose.onNodeWithTag("save_edit_session_button").performClick()
@@ -51,7 +57,7 @@ class DialogsTest {
         val session = WorkSession(id = 1, date = "1970-01-01", startTimeMillis = 0, endTimeMillis = 8 * 3_600_000L, locationId = 1)
         var saved: WorkSession? = null
         compose.setContent {
-            EditSessionDialog(session, listOf(WorkLocation(1, "Office")), onDismiss = {}, onSave = { saved = it })
+            EditSessionDialog(session, listOf(session), listOf(WorkLocation(1, "Office")), onDismiss = {}, onSave = { saved = it })
         }
         compose.onNodeWithText("Wie Startdatum").assertExists()
         listOf("edit_start_time_input" to "confirm_time_picker", "edit_end_date_input" to "confirm_date_picker")
@@ -87,7 +93,7 @@ class DialogsTest {
         val locations = listOf(
             WorkLocation(1, "Office", isArchived = true), WorkLocation(2, "Alt", isArchived = true), WorkLocation(3, "Neu")
         )
-        compose.setContent { EditSessionDialog(session, locations, onDismiss = {}, onSave = { saved = it }) }
+        compose.setContent { EditSessionDialog(session, listOf(session), locations, onDismiss = {}, onSave = { saved = it }) }
         compose.onNodeWithText("Office (archiviert)").assertExists()
         compose.onNodeWithTag("edit_chip_Alt").assertDoesNotExist()
         compose.onNodeWithTag("edit_chip_Neu").performScrollTo().performClick()
@@ -104,7 +110,7 @@ class DialogsTest {
             WorkLocation(2, "Home", isHome = true, isArchived = true),
             WorkLocation(3, "Home", isHome = true)
         )
-        compose.setContent { EditSessionDialog(session, locations, onDismiss = {}, onSave = { saved = it }) }
+        compose.setContent { EditSessionDialog(session, listOf(session), locations, onDismiss = {}, onSave = { saved = it }) }
         compose.onNodeWithTag("save_edit_session_button").performClick()
         assertEquals(session, saved)
         compose.onNodeWithTag("edit_home_Home (archiviert)").performScrollTo().performClick()
@@ -123,7 +129,7 @@ class DialogsTest {
         val locations = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"))
         val session = WorkSession(1, "2026-07-01", 0, 3_600_000L, locationId = 2, homeId = 1, transportation = Transport.CAR)
         var saved: WorkSession? = null
-        compose.setContent { EditSessionDialog(session, locations, onDismiss = {}, onSave = { saved = it }) }
+        compose.setContent { EditSessionDialog(session, listOf(session), locations, onDismiss = {}, onSave = { saved = it }) }
         fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
         fun save() = compose.onNodeWithTag("save_edit_session_button").performClick()
 
@@ -144,5 +150,48 @@ class DialogsTest {
         compose.onNodeWithTag("edit_trips_differ").assertDoesNotExist()
         save()
         assertEquals(session.copy(locationId = 1, homeId = null, transportation = null), saved)
+    }
+
+    @Test
+    fun `an entry must not overlap another one`() {
+        val morning = SessionInput("2026-06-01", "08:00", null, "12:00", "0").toSession(locationId = 1).copy(id = 1)
+        val afternoon = SessionInput("2026-06-01", "11:00", null, "16:00", "0").toSession(locationId = 1).copy(id = 2)
+        var saved: WorkSession? = null
+        compose.setContent {
+            EditSessionDialog(
+                afternoon, listOf(morning, afternoon), listOf(WorkLocation(1, "Office")), onDismiss = {}, onSave = { saved = it }
+            )
+        }
+        // Entries that already overlap can still get a note
+        compose.onNodeWithTag("edit_notes_input").performScrollTo().performTextReplacement("Kunde")
+        compose.onNodeWithTag("save_edit_session_button").performClick()
+        assertEquals(afternoon.copy(notes = "Kunde"), saved)
+
+        saved = null
+        compose.onNodeWithTag("edit_end_date_input").performScrollTo().performClick()
+        compose.onNodeWithText("Dienstag, 2. Juni 2026", substring = true).performClick()
+        compose.onNodeWithTag("confirm_date_picker").performClick()
+        compose.onNodeWithTag("save_edit_session_button").performClick()
+        compose.onNodeWithTag("edit_error").performScrollTo()
+            .assertTextEquals("Überschneidet sich mit einem anderen Eintrag (01.06.2026, 08:00 bis 12:00 Uhr)")
+        assertNull(saved)
+    }
+
+    @Test
+    fun `a new entry is only added if the time is free`() {
+        val running = SessionInput("2026-06-01", "09:00", null, null, "0").toSession(locationId = 1).copy(id = 1)
+        var sessions by mutableStateOf(listOf(running))
+        var saved: WorkSession? = null
+        compose.setContent {
+            ManualSessionDialog(1, Transport.CAR, sessions, listOf(WorkLocation(1, "Office")), "2026-06-01", onDismiss = {}, onSave = { saved = it })
+        }
+        compose.onNodeWithTag("save_manual_session_button").performClick()
+        compose.onNodeWithTag("manual_error").performScrollTo()
+            .assertTextEquals("Überschneidet sich mit einem anderen Eintrag (01.06.2026, 09:00 Uhr, läuft noch)")
+        assertNull(saved)
+
+        sessions = emptyList()
+        compose.onNodeWithTag("save_manual_session_button").performClick()
+        assertEquals("2026-06-01", saved?.date)
     }
 }

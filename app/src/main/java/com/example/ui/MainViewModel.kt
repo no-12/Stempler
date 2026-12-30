@@ -39,13 +39,19 @@ class MainViewModel(
 
     private val tagScanFilter = TagScanFilter()
 
+    private val setup = viewModelScope.launch { repository.ensureDefaultLocationsAndProfile() }
+
     init {
         viewModelScope.launch {
-            repository.ensureDefaultLocationsAndProfile()
-            placeSuggester.refresh()
-        }
-        viewModelScope.launch {
             repository.hasRegisteredTag.collect { setTagScanEnabled(it) }
+        }
+    }
+
+    /** The user may be somewhere else than the last time, even if the app was not closed. */
+    fun onAppOpened() {
+        viewModelScope.launch {
+            setup.join()
+            placeSuggester.refresh()
         }
     }
 

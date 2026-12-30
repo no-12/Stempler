@@ -162,7 +162,7 @@ fun HistoryScreen(
         onDeleteAbsence = { absenceToDelete = it }
     )
 
-    SessionEditDialogs(sessionEdit, locations, onUpdateSession, onDeleteSession)
+    SessionEditDialogs(sessionEdit, state.sessions, locations, onUpdateSession, onDeleteSession)
 
     val activeLocations = locations.filter { !it.isArchived }
     val defaultLocation = activeLocations.firstOrNull { !it.isHome } ?: activeLocations.firstOrNull()
@@ -171,6 +171,7 @@ fun HistoryScreen(
             initialDate = date,
             initialLocationId = defaultLocation.id,
             defaultTransportation = state.profile.defaultTransportation,
+            sessions = state.sessions,
             locations = locations,
             onDismiss = { newSessionDate = null },
             onSave = {

@@ -46,6 +46,8 @@ import com.example.data.model.WorkSession
 import com.example.data.model.registeredTags
 import com.example.ui.components.SessionEditDialogs
 import com.example.ui.components.rememberSessionEditState
+import com.example.ui.components.rememberWithLocationPermission
+import com.example.location.SuggestionBasis
 import com.example.ui.components.EstimatedEndCard
 import com.example.ui.components.ForgottenWorkCard
 import com.example.ui.components.RfidTestDialog
@@ -63,6 +65,10 @@ fun TimeTrackingTab(
     editViewModel: SessionEditViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val refreshLocation = rememberWithLocationPermission(
+        onGranted = viewModel::refreshSuggestedLocation,
+        onDenied = viewModel::onLocationPermissionDenied
+    )
     val liveDurationSeconds by viewModel.liveDurationSeconds.collectAsStateWithLifecycle()
     TimeTrackingScreen(
         state = state ?: return,
@@ -75,7 +81,7 @@ fun TimeTrackingTab(
         onSimulateRfid = onSimulateTagScan,
         onUpdateSession = editViewModel::updateSession,
         onDeleteSession = editViewModel::deleteSession,
-        onRefreshLocation = viewModel::refreshSuggestedLocation
+        onRefreshLocation = refreshLocation
     )
 }
 
@@ -101,11 +107,11 @@ fun TimeTrackingScreen(
     val period = state.period
     val locations = state.locations
     val roadDistances = state.roadDistances
-    val suggestedLocationId = state.suggestedLocationId
+    val suggestion = state.suggestion
     // A manual choice wins over suggestions that arrive later
     var chosenLocationId by rememberSaveable { mutableStateOf<Long?>(null) }
     val activeLocations = locations.filter { !it.isArchived }
-    val suggestedLocation = activeLocations.firstOrNull { it.id == suggestedLocationId }
+    val suggestedLocation = activeLocations.firstOrNull { it.id == suggestion?.locationId }
         ?: activeLocations.firstOrNull { !it.isHome }
         ?: activeLocations.firstOrNull()
     val selectedLocation = activeLocations.firstOrNull { it.id == chosenLocationId } ?: suggestedLocation
@@ -263,7 +269,8 @@ fun TimeTrackingScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "Vorschlag per Standort: ${suggestedLocation?.name.orEmpty()}",
+                                    text = (if (suggestion?.basis == SuggestionBasis.POSITION) "Vorschlag per Standort: " else "Vorschlag: ") +
+                                        suggestedLocation?.name.orEmpty(),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Medium
@@ -281,6 +288,13 @@ fun TimeTrackingScreen(
                                         modifier = Modifier.size(14.dp)
                                     )
                                 }
+                            }
+
+                            if (suggestion?.basis == SuggestionBasis.NO_PERMISSION) {
+                                TextButton(
+                                    onClick = onRefreshLocation,
+                                    modifier = Modifier.testTag("allow_location_button")
+                                ) { Text("Standort für Vorschläge freigeben") }
                             }
 
                             Row(
@@ -467,7 +481,7 @@ fun TimeTrackingScreen(
         )
     }
 
-    SessionEditDialogs(sessionEdit, locations, onUpdateSession, onDeleteSession)
+    SessionEditDialogs(sessionEdit, state.sessions, locations, onUpdateSession, onDeleteSession)
 }
 
 /** Date, target and recorded time of today in one card. */

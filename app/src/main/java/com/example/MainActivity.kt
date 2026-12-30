@@ -86,6 +86,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.onAppOpened()
+    }
+
     override fun onResume() {
         super.onResume()
         isInForeground = true
