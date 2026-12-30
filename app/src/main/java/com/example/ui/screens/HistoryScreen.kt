@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BeachAccess
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
@@ -33,7 +34,6 @@ import com.example.data.model.UserProfile
 import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
-import com.example.ui.components.AddEntryButton
 import com.example.ui.components.AbsenceCard
 import com.example.ui.components.AddAbsenceDialog
 import com.example.ui.components.COMPACT_DAY_HEIGHT
@@ -333,9 +333,7 @@ internal fun HistoryContent(
                     DayHeader(
                         day = day,
                         schedule = schedule,
-                        isSelected = day.date == selectedDate,
-                        onAddSession = { onAddSession(day.date) },
-                        onAddAbsence = { onAddAbsence(day.date) }
+                        isSelected = day.date == selectedDate
                     )
                     day.absences.forEach { absence ->
                         AbsenceCard(absence, schedule, onDelete = { onDeleteAbsence(absence) })
@@ -390,6 +388,12 @@ internal fun HistoryContent(
                 list(Modifier.weight(1f).fillMaxWidth())
             }
         }
+        AddEntryMenu(
+            date = selectedDate,
+            onAddSession = { onAddSession(selectedDate) },
+            onAddAbsence = { onAddAbsence(selectedDate) },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+        )
     }
 }
 
@@ -411,14 +415,11 @@ private fun FilterChips(selected: HistoryFilter, onSelect: (HistoryFilter) -> Un
     }
 }
 
-/** Date and summary; the button is only shown for the selected day and does not change the height. */
 @Composable
 private fun DayHeader(
     day: HistoryDay,
     schedule: WorkSchedule,
-    isSelected: Boolean,
-    onAddSession: () -> Unit,
-    onAddAbsence: () -> Unit
+    isSelected: Boolean
 ) {
     val summary = buildList {
         if (day.sessions.isNotEmpty()) {
@@ -443,7 +444,7 @@ private fun DayHeader(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = "${TimeUtils.getDayOfWeekDisplay(day.date).take(2)}, ${TimeUtils.formatDateDisplay(day.date)}",
+                text = dayLabel(day.date),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Normal,
                 color = if (isHighlighted) MaterialTheme.colorScheme.onSurface
@@ -457,16 +458,36 @@ private fun DayHeader(
                 )
             }
         }
-        if (isSelected) AddEntryMenu(onAddSession, onAddAbsence)
     }
 }
 
+private fun dayLabel(date: String) =
+    "${TimeUtils.getDayOfWeekDisplay(date).take(2)}, ${TimeUtils.formatDateDisplay(date)}"
+
+/** Floating button that adds an entry for the selected day, which the menu names. */
 @Composable
-private fun AddEntryMenu(onAddSession: () -> Unit, onAddAbsence: () -> Unit) {
+private fun AddEntryMenu(
+    date: String,
+    onAddSession: () -> Unit,
+    onAddAbsence: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     var showMenu by remember { mutableStateOf(false) }
-    Box {
-        AddEntryButton(onClick = { showMenu = true }, testTag = "history_add")
+    Box(modifier) {
+        ExtendedFloatingActionButton(
+            text = { Text("Eintragen") },
+            icon = { Icon(Icons.Default.Add, contentDescription = null) },
+            onClick = { showMenu = true },
+            containerColor = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.testTag("history_add")
+        )
         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            Text(
+                text = dayLabel(date),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).testTag("add_entry_date")
+            )
             DropdownMenuItem(
                 text = { Text("Arbeitszeit") },
                 leadingIcon = { Icon(Icons.Default.Timer, contentDescription = null) },

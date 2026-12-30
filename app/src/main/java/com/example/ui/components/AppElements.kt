@@ -114,7 +114,7 @@ fun PeriodSwitcher(
     }
 }
 
-/** Adds a session or an absence. */
+/** Adds an entry below the title of a list. */
 @Composable
 fun AddEntryButton(onClick: () -> Unit, testTag: String) {
     Button(

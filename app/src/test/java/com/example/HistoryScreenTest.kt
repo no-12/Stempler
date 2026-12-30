@@ -173,13 +173,17 @@ class HistoryScreenTest {
         assertEquals(28f, cellHeight("2026-11-15").value, 0.5f)
         compose.onNodeWithTag("history_filter_ALL").assertDoesNotExist()
 
-        // The button belongs to the selected day
+        // The button stays in the corner and adds entries for the day the list was scrolled to
         val selected = (1..30).map { "2026-11-%02d".format(it) }.single {
             compose.onAllNodes(hasTestTag("calendar_day_$it") and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
         val button = compose.onNodeWithTag("history_add").getUnclippedBoundsInRoot()
-        val header = compose.onNodeWithTag("history_day_$selected").getUnclippedBoundsInRoot()
-        assertTrue(button.top >= header.top && button.bottom <= header.bottom)
+        val screen = compose.onNodeWithTag("history_screen").getUnclippedBoundsInRoot()
+        assertEquals(16f, (screen.right - button.right).value, 1f)
+        assertEquals(16f, (screen.bottom - button.bottom).value, 1f)
+        compose.onNodeWithTag("history_add").performClick()
+        compose.onNodeWithTag("add_session_item").performClick()
+        assertEquals(listOf(selected), addedSessions)
 
         // Scrolling back a little restores the calendar
         compose.onNodeWithTag("history_list").performTouchInput {
