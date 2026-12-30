@@ -23,11 +23,12 @@ import com.example.data.model.RoundingMode
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
+import com.example.ui.TagReading
 import com.example.ui.TagTarget
 import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.ProfileUiState
 import com.example.util.VacationAccounts
 import com.example.util.WorkSchedule
-import com.example.ui.theme.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -50,8 +51,7 @@ class ProfileScreenTest {
     private var firstYear: Int? = null
     private var adjustments by mutableStateOf(emptyMap<Int, Double>())
     private var locations by mutableStateOf(emptyList<WorkLocation>())
-    private var learningTagFor by mutableStateOf<TagTarget?>(null)
-    private var learnedTagUid by mutableStateOf<String?>(null)
+    private var tagReading by mutableStateOf(TagReading())
     private var savedLocation: WorkLocation? = null
     private var roadDistances = emptyList<RoadDistance>()
     private var savedRoadKm: Map<Long, Double?>? = null
@@ -59,18 +59,19 @@ class ProfileScreenTest {
 
     private fun showProfile() = compose.setContent {
         ProfileScreen(
-            profile = profile,
-            themeMode = ThemeMode.SYSTEM,
+            ProfileUiState(
+                today = "2026-12-29",
+                profile = profile,
+                schedule = schedule,
+                vacationAccounts = VacationAccounts(schedule, adjustments, absences, firstYear, "2026-12-29"),
+                locations = locations,
+                roadDistances = roadDistances,
+                tagReading = tagReading
+            ),
             onThemeModeChange = {},
-            schedule = schedule,
-            vacationAccounts = VacationAccounts(schedule, adjustments, absences, firstYear, "2026-12-29"),
-            today = "2026-12-29",
             onSavePeriod = { savedPeriod = it },
             onDeletePeriod = { deletedPeriod = it },
             onSaveVacationAdjustment = { year, days -> adjustments = mapOf(year to days) },
-            locations = locations,
-            roadDistances = roadDistances,
-            currentDeviceCoords = null,
             onDefaultTransportationChange = { profile = profile.copy(defaultTransportation = it) },
             onRemoveTag = { profile = profile.copy(registeredTagUid = "") },
             onLocateDevice = { null },
@@ -80,14 +81,11 @@ class ProfileScreenTest {
             },
             onDeleteLocation = { deletedLocation = it },
             onRestoreLocation = { locations = listOf(it.copy(isArchived = false)) },
-            learningTagFor = learningTagFor,
-            learnedTagUid = learnedTagUid,
-            onStartLearningTag = {
-                learningTagFor = it
+            onStartReadingTag = {
+                tagReading = TagReading(it)
                 null
             },
-            onStopLearningTag = { learningTagFor = null },
-            onLearnedTagShown = { learnedTagUid = null }
+            onStopReadingTag = { tagReading = TagReading() }
         )
     }
 
@@ -184,10 +182,10 @@ class ProfileScreenTest {
     fun `tag without a fixed place is read, cancelled and removed`() {
         showProfile()
         scrollTo("learn_tag_button").performClick()
-        assertEquals(TagTarget.AnyPlace, learningTagFor)
+        assertEquals(TagTarget.AnyPlace, tagReading.target)
         compose.onNodeWithTag("profile_tag").assertTextEquals("Tag ans Handy halten …")
         compose.onNodeWithTag("learn_tag_button").performClick()
-        assertEquals(null, learningTagFor)
+        assertEquals(null, tagReading.target)
         compose.onNodeWithTag("remove_tag_button").assertDoesNotExist()
 
         profile = UserProfile(registeredTagUid = "04:5B:3A")
@@ -209,10 +207,9 @@ class ProfileScreenTest {
 
         compose.onNodeWithTag("location_tag").assertTextEquals("AA:BB")
         compose.onNodeWithTag("location_read_tag").performScrollTo().performClick()
-        assertEquals(TagTarget.EditedLocation, learningTagFor)
+        assertEquals(TagTarget.EditedLocation, tagReading.target)
         compose.onNodeWithTag("location_tag").assertTextEquals("Tag ans Handy halten …")
-        learningTagFor = null
-        learnedTagUid = "CC"
+        tagReading = TagReading(uidForLocation = "CC")
         compose.onNodeWithTag("location_tag").assertTextEquals("CC")
         compose.onNodeWithText("Gehört bisher zu 'Home'", substring = true).assertExists()
         assertEquals(null, savedLocation)
@@ -231,7 +228,7 @@ class ProfileScreenTest {
         compose.onNodeWithTag("location_home").performScrollTo().performClick()
         compose.onNodeWithTag("location_read_tag").performScrollTo().performClick()
         compose.onNodeWithTag("location_read_tag").performClick()
-        assertEquals(null, learningTagFor)
+        assertEquals(null, tagReading.target)
         compose.onNodeWithTag("save_location").performClick()
         assertEquals(WorkLocation(name = "Neue Wohnung", isHome = true), savedLocation)
 

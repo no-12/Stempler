@@ -18,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.example.ui.MainApp
@@ -28,6 +29,8 @@ import com.example.util.scannedTagUid
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    override val defaultViewModelProviderFactory: ViewModelProvider.Factory get() = appContainer.viewModelFactory
 
     private val viewModel: MainViewModel by viewModels()
     private var nfcAdapter: NfcAdapter? = null
@@ -114,7 +117,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleNfcIntent(intent: Intent?) {
-        intent?.scannedTagUid()?.let { viewModel.handleRfidScan(it) }
+        intent?.scannedTagUid()?.let { viewModel.handleTagScan(it) }
     }
 
     private companion object {

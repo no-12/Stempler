@@ -14,13 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.model.WorkSession
-import com.example.ui.screens.HistoryScreen
-import com.example.ui.screens.ProfileScreen
-import com.example.ui.screens.StatisticsScreen
-import com.example.ui.screens.TimeTrackingScreen
-import com.example.util.VacationAccounts
+import com.example.ui.screens.HistoryTab
+import com.example.ui.screens.ProfileTab
+import com.example.ui.screens.StatisticsTab
+import com.example.ui.screens.TimeTrackingTab
 import kotlinx.coroutines.flow.collectLatest
 
 private val MIN_LABEL_SIZE = 6.sp
@@ -40,36 +37,9 @@ fun MainApp(
     var currentScreen by rememberSaveable { mutableStateOf(AppScreen.TIMER) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val activeSession by viewModel.activeSession.collectAsStateWithLifecycle()
-    val allSessions by viewModel.allSessions.collectAsStateWithLifecycle()
-    val allAbsences by viewModel.allAbsences.collectAsStateWithLifecycle()
-    val allLocations by viewModel.allLocations.collectAsStateWithLifecycle()
-    val roadDistances by viewModel.roadDistances.collectAsStateWithLifecycle()
-    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    val profile by viewModel.profile.collectAsStateWithLifecycle()
-    val schedule by viewModel.schedule.collectAsStateWithLifecycle()
-    val vacationAdjustments by viewModel.vacationAdjustments.collectAsStateWithLifecycle()
-    val liveDurationSeconds by viewModel.liveDurationSeconds.collectAsStateWithLifecycle()
-    val suggestedLocationId by viewModel.suggestedLocationId.collectAsStateWithLifecycle()
-    val deviceCoordinates by viewModel.deviceCoordinates.collectAsStateWithLifecycle()
-    val learningTagFor by viewModel.learningTagFor.collectAsStateWithLifecycle()
-    val learnedTagUid by viewModel.learnedTagUid.collectAsStateWithLifecycle()
-    val overviewDate by viewModel.overviewDate.collectAsStateWithLifecycle()
-
-    // Filter today's sessions for Stempeluhr
-    val todayDateStr = rememberToday()
-    val todaySessions = remember(allSessions, todayDateStr) {
-        allSessions.filter { it.date == todayDateStr }
-    }
-
-    val vacationAccounts = remember(schedule, vacationAdjustments, allAbsences, allSessions, todayDateStr) {
-        val firstDay = (allSessions.map { it.date } + allAbsences.map { it.startDate }).minOrNull()
-        VacationAccounts(schedule, vacationAdjustments, allAbsences, firstDay?.take(4)?.toIntOrNull(), todayDateStr)
-    }
-
     // Listen to snackbar notifications from ViewModel
     LaunchedEffect(Unit) {
-        viewModel.notificationMessage.collectLatest { msg ->
+        viewModel.messages.collectLatest { msg ->
             snackbarHostState.showSnackbar(
                 message = msg,
                 duration = SnackbarDuration.Short
@@ -127,82 +97,10 @@ fun MainApp(
                 .padding(innerPadding)
         ) {
             when (currentScreen) {
-                AppScreen.TIMER -> {
-                    TimeTrackingScreen(
-                        activeSession = activeSession,
-                        liveDurationSeconds = liveDurationSeconds,
-                        profile = profile,
-                        period = schedule.settingsAt(todayDateStr),
-                        locations = allLocations,
-                        roadDistances = roadDistances,
-                        today = todayDateStr,
-                        todaySessions = todaySessions,
-                        suggestedLocationId = suggestedLocationId,
-                        onStartWork = { place, transport -> viewModel.startWork(place, null, transport) },
-                        onPauseWork = { viewModel.pauseWork() },
-                        onResumeWork = { viewModel.resumeWork() },
-                        onStopWork = { viewModel.stopWork() },
-                        onSimulateRfid = { uid -> viewModel.handleRfidScan(uid) },
-                        onUpdateSession = { before, after -> viewModel.updateSession(before, after) },
-                        onDeleteSession = { id -> viewModel.deleteSession(id) },
-                        onRefreshLocation = { viewModel.refreshSuggestedLocation() }
-                    )
-                }
-                AppScreen.HISTORY -> {
-                    HistoryScreen(
-                        sessions = allSessions,
-                        absences = allAbsences,
-                        today = todayDateStr,
-                        locations = allLocations,
-                        roadDistances = roadDistances,
-                        profile = profile,
-                        schedule = schedule,
-                        onUpdateSession = { before, after -> viewModel.updateSession(before, after) },
-                        onDeleteSession = { id -> viewModel.deleteSession(id) },
-                        onManualAdd = { viewModel.addManualSession(it) },
-                        onAddAbsence = { abs -> viewModel.addAbsence(abs) },
-                        onDeleteAbsence = { abs -> viewModel.deleteAbsence(abs) }
-                    )
-                }
-                AppScreen.STATS -> {
-                    StatisticsScreen(
-                        sessions = allSessions,
-                        locations = allLocations,
-                        roadDistances = roadDistances,
-                        absences = allAbsences,
-                        schedule = schedule,
-                        vacationAccounts = vacationAccounts,
-                        date = overviewDate,
-                        onDateChange = { viewModel.setOverviewDate(it) }
-                    )
-                }
-                AppScreen.PROFILE -> {
-                    ProfileScreen(
-                        profile = profile,
-                        themeMode = themeMode,
-                        onThemeModeChange = { viewModel.setThemeMode(it) },
-                        schedule = schedule,
-                        vacationAccounts = vacationAccounts,
-                        today = todayDateStr,
-                        onSavePeriod = { viewModel.savePeriod(it) },
-                        onDeletePeriod = { viewModel.deletePeriod(it) },
-                        onSaveVacationAdjustment = { year, days -> viewModel.saveVacationAdjustment(year, days) },
-                        locations = allLocations,
-                        roadDistances = roadDistances,
-                        currentDeviceCoords = deviceCoordinates,
-                        onDefaultTransportationChange = { viewModel.setDefaultTransportation(it) },
-                        onRemoveTag = { viewModel.removeTag() },
-                        onLocateDevice = { viewModel.locateDevice() },
-                        onSaveLocation = { location, roadKm -> viewModel.saveLocation(location, roadKm) },
-                        onDeleteLocation = { loc -> viewModel.deleteLocation(loc) },
-                        onRestoreLocation = { loc -> viewModel.restoreLocation(loc) },
-                        learningTagFor = learningTagFor,
-                        learnedTagUid = learnedTagUid,
-                        onStartLearningTag = { viewModel.startLearningTag(it) },
-                        onStopLearningTag = { viewModel.stopLearningTag() },
-                        onLearnedTagShown = { viewModel.onLearnedTagShown() }
-                    )
-                }
+                AppScreen.TIMER -> TimeTrackingTab(onSimulateTagScan = viewModel::handleTagScan)
+                AppScreen.HISTORY -> HistoryTab()
+                AppScreen.STATS -> StatisticsTab()
+                AppScreen.PROFILE -> ProfileTab()
             }
         }
     }

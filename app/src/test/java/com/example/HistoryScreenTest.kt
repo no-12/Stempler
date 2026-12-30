@@ -16,10 +16,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
-import com.example.data.model.UserProfile
 import com.example.data.model.WorkSession
 import com.example.ui.screens.HistoryContent
 import com.example.ui.screens.HistoryScreen
+import com.example.ui.screens.HistoryUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import com.example.util.WorkSchedule
@@ -40,13 +40,10 @@ class HistoryScreenTest {
     fun `calendar changes the month and explains a day`() {
         compose.setContent {
             HistoryScreen(
-                profile = UserProfile(),
-                sessions = emptyList(),
-                absences = listOf(Absence(1, "2027-01-04", "2027-01-05", AbsenceType.URLAUB)),
-                today = "2026-12-29",
-                locations = emptyList(),
-                roadDistances = emptyList(),
-                schedule = WorkSchedule(),
+                HistoryUiState(
+                    absences = listOf(Absence(1, "2027-01-04", "2027-01-05", AbsenceType.URLAUB)),
+                    today = "2026-12-29"
+                ),
                 onUpdateSession = { _, _ -> },
                 onDeleteSession = {},
                 onManualAdd = {},
@@ -83,13 +80,11 @@ class HistoryScreenTest {
         val vacation = Absence(1, "2026-12-21", "2026-12-23", AbsenceType.URLAUB)
         compose.setContent {
             HistoryScreen(
-                profile = UserProfile(),
-                sessions = listOf(WorkSession(1, "2026-12-18", 0, 3_600_000L, locationId = 1)),
-                absences = listOf(vacation),
-                today = "2026-12-21",
-                locations = emptyList(),
-                roadDistances = emptyList(),
-                schedule = WorkSchedule(),
+                HistoryUiState(
+                    sessions = listOf(WorkSession(1, "2026-12-18", 0, 3_600_000L, locationId = 1)),
+                    absences = listOf(vacation),
+                    today = "2026-12-21"
+                ),
                 onUpdateSession = { _, _ -> },
                 onDeleteSession = {},
                 onManualAdd = {},

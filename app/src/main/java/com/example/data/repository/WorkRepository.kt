@@ -14,6 +14,7 @@ import com.example.data.model.currentHome
 import com.example.data.model.findByTag
 import com.example.data.model.normalizeTagUid
 import com.example.data.model.registeredTags
+import com.example.util.VacationAccounts
 import com.example.util.WorkBalance
 import com.example.util.WorkSchedule
 import kotlinx.coroutines.flow.Flow
@@ -42,7 +43,8 @@ class WorkRepository(private val db: WorkDatabase) {
 
     val allSessions: Flow<List<WorkSession>> = sessionDao.getAllSessions()
     val activeSession: Flow<WorkSession?> = sessionDao.observeActiveSession()
-    val profile: Flow<UserProfile?> = profileDao.observeProfile()
+    /** Emits only once the stored profile exists. */
+    val profile: Flow<UserProfile> = profileDao.observeProfile().filterNotNull()
     val allAbsences: Flow<List<Absence>> = absenceDao.getAllAbsences()
 
     /** Including archived ones, which recorded sessions may still refer to. */
@@ -57,9 +59,15 @@ class WorkRepository(private val db: WorkDatabase) {
         adjustmentDao.observeAdjustments().map { list -> list.associate { it.year to it.days } }
 
     /** Emits only once the stored profile exists. */
-    val hasRegisteredTag: Flow<Boolean> = combine(profile.filterNotNull(), allLocations) { profile, locations ->
+    val hasRegisteredTag: Flow<Boolean> = combine(profile, allLocations) { profile, locations ->
         registeredTags(profile, locations).isNotEmpty()
     }.distinctUntilChanged()
+
+    fun vacationAccounts(today: Flow<String>): Flow<VacationAccounts> =
+        combine(schedule, vacationAdjustments, allAbsences, allSessions, today) { schedule, adjustments, absences, sessions, day ->
+            val firstDay = (sessions.map { it.date } + absences.map { it.startDate }).minOrNull()
+            VacationAccounts(schedule, adjustments, absences, firstDay?.take(4)?.toIntOrNull(), day)
+        }
 
     suspend fun ensureDefaultLocationsAndProfile(): UserProfile = db.withTransaction {
         // Ensure default profile

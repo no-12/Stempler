@@ -31,14 +31,13 @@ private fun WorkLocation.tagText(): String? = tagUid.takeIf { normalizeTagUid(it
  * Reads a tag for the location that is being edited.
  *
  * @property start returns why reading is impossible, or null.
- * @property readUid the tag that was read, until [onReadUidShown] is called.
+ * @property readUid the tag that was read, until [stop] is called.
  */
 class LocationTagReader(
     val isReading: Boolean,
     val readUid: String?,
     val start: () -> String?,
-    val stop: () -> Unit,
-    val onReadUidShown: () -> Unit
+    val stop: () -> Unit
 )
 
 /** All work locations. Changes are stored immediately. */
@@ -179,7 +178,7 @@ private fun LocationDialog(
     LaunchedEffect(tagReader.readUid) {
         tagReader.readUid?.let {
             draft = draft.copy(tagUid = it)
-            tagReader.onReadUidShown()
+            tagReader.stop()
         }
     }
     val stopReading by rememberUpdatedState(tagReader.stop)

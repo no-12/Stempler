@@ -4,8 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
-import com.example.data.local.WorkDatabase
-import com.example.data.repository.WorkRepository
 import com.example.util.scannedTagUid
 import kotlinx.coroutines.launch
 
@@ -23,8 +21,7 @@ class NfcScanActivity : ComponentActivity() {
             return
         }
         lifecycleScope.launch {
-            val repository = WorkRepository(WorkDatabase.getDatabase(applicationContext))
-            if (repository.isRegisteredTag(tagUid)) openApp()
+            if (appContainer.repository.isRegisteredTag(tagUid)) openApp()
             finish()
         }
     }

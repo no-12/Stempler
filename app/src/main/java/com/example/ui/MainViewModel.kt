@@ -1,418 +1,87 @@
 package com.example.ui
 
-import android.app.Application
-import android.location.Location
-import android.nfc.NfcAdapter
 import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.Vibrator
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.model.Transport
-import com.example.data.local.WorkDatabase
-import com.example.data.model.Absence
-import com.example.data.model.RoadDistance
-import com.example.data.model.UserProfile
-import com.example.data.model.WorkLocation
-import com.example.data.model.WorkPeriod
-import com.example.data.model.WorkSession
 import com.example.data.repository.TagScanResult
 import com.example.data.repository.WorkRepository
-import com.example.location.LocationHelper
+import com.example.location.PlaceSuggester
 import com.example.ui.theme.ThemeMode
-import com.example.ui.theme.ThemeSetting
-import com.example.util.NfcScanComponent
 import com.example.util.TagScanFilter
-import com.example.util.WorkBalance
-import com.example.util.WorkSchedule
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What a tag is being read for. */
-sealed interface TagTarget {
-    /** The tag in the profile; the position decides the workplace. */
-    data object AnyPlace : TagTarget
+/** What concerns the whole app and not only one tab: start, theme, messages and scanned tags. */
+class MainViewModel(
+    private val repository: WorkRepository,
+    private val placeSuggester: PlaceSuggester,
+    private val tagReader: TagReader,
+    private val notifier: Notifier,
+    val themeMode: StateFlow<ThemeMode>,
+    setTagScanEnabled: (Boolean) -> Unit
+) : ViewModel() {
 
-    /** The location that is being edited in the profile. */
-    data object EditedLocation : TagTarget
-}
-
-class MainViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val db = WorkDatabase.getDatabase(application)
-    private val repository = WorkRepository(db)
-    private val locationHelper = LocationHelper(application)
-
-    private val themeSetting = ThemeSetting(application)
-    val themeMode: StateFlow<ThemeMode> = themeSetting.mode
-    fun setThemeMode(mode: ThemeMode) = themeSetting.set(mode)
-
-    val activeSession: StateFlow<WorkSession?> = repository.activeSession
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
-
-    val allSessions: StateFlow<List<WorkSession>> = repository.allSessions
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val allAbsences: StateFlow<List<Absence>> = repository.allAbsences
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val allLocations: StateFlow<List<WorkLocation>> = repository.allLocations
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val roadDistances: StateFlow<List<RoadDistance>> = repository.roadDistances
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val profile: StateFlow<UserProfile> = repository.profile
-        .combine(MutableStateFlow(UserProfile())) { dbProfile, defaultProfile ->
-            dbProfile ?: defaultProfile
-        }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, UserProfile())
-
-    val schedule: StateFlow<WorkSchedule> = repository.schedule
-        .stateIn(viewModelScope, SharingStarted.Eagerly, WorkSchedule())
-
-    val vacationAdjustments: StateFlow<Map<Int, Double>> = repository.vacationAdjustments
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
-
-    // Live counter for ongoing session duration in seconds
-    private val _liveDurationSeconds = MutableStateFlow(0L)
-    val liveDurationSeconds: StateFlow<Long> = _liveDurationSeconds.asStateFlow()
-
-    // Suggested by the position
-    private val _suggestedLocationId = MutableStateFlow<Long?>(null)
-    val suggestedLocationId: StateFlow<Long?> = _suggestedLocationId.asStateFlow()
-
-    // Last determined position (latitude, longitude)
-    private val _deviceCoordinates = MutableStateFlow<Pair<Double, Double>?>(null)
-    val deviceCoordinates: StateFlow<Pair<Double, Double>?> = _deviceCoordinates.asStateFlow()
-    private var suggestionJob: Job? = null
-
-    // Event notifications for RFID scans / UI toasts
-    private val _notificationMessage = MutableSharedFlow<String>()
-    val notificationMessage: SharedFlow<String> = _notificationMessage.asSharedFlow()
-
-    // While set, the next scanned tag is only read for this target and does not stamp
-    private val _learningTagFor = MutableStateFlow<TagTarget?>(null)
-    val learningTagFor: StateFlow<TagTarget?> = _learningTagFor.asStateFlow()
-
-    // Read for the edited location, only stored when the user saves it
-    private val _learnedTagUid = MutableStateFlow<String?>(null)
-    val learnedTagUid: StateFlow<String?> = _learnedTagUid.asStateFlow()
+    val messages: SharedFlow<String> = notifier.messages
 
     /** Whether the app wants to receive tags while it is in the foreground. */
     val isNfcNeeded: StateFlow<Boolean> = combine(
         repository.hasRegisteredTag.onStart { emit(false) },
-        _learningTagFor
-    ) { hasTag, target ->
-        hasTag || target != null
+        tagReader.reading
+    ) { hasTag, reading ->
+        hasTag || reading.target != null
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val tagScanFilter = TagScanFilter()
 
-    // The overview shows the week, month or year this day lies in
-    private val _overviewDate = MutableStateFlow(WorkBalance.today())
-    val overviewDate: StateFlow<String> = _overviewDate.asStateFlow()
-
     init {
-        // Initialize default profile and default locations (Home, Office)
         viewModelScope.launch {
             repository.ensureDefaultLocationsAndProfile()
-            refreshSuggestedLocation()
+            placeSuggester.refresh()
         }
-
         viewModelScope.launch {
-            repository.hasRegisteredTag.collect {
-                NfcScanComponent.setEnabled(application, enabled = it)
-            }
-        }
-
-        // Live timer tick every 1 second
-        viewModelScope.launch {
-            while (true) {
-                val current = activeSession.value
-                if (current != null) {
-                    val now = System.currentTimeMillis()
-                    val totalSec = ((now - current.startTimeMillis) / 1000L).coerceAtLeast(0)
-                    val pauseSec = current.pauseDurationMinutes * 60L + current.openPauseMillis(now) / 1000L
-                    _liveDurationSeconds.value = (totalSec - pauseSec).coerceAtLeast(0)
-                } else {
-                    _liveDurationSeconds.value = 0L
-                }
-                delay(1000L)
-            }
+            repository.hasRegisteredTag.collect { setTagScanEnabled(it) }
         }
     }
 
-    fun setOverviewDate(date: String) {
-        _overviewDate.value = date
-    }
-
-    fun refreshSuggestedLocation() {
-        suggestionJob?.cancel()
-        suggestionJob = viewModelScope.launch {
-            val locations = repository.getActiveLocations()
-            // Determining the position can take a while, never suggest a deleted location meanwhile
-            if (locations.none { it.id == _suggestedLocationId.value }) {
-                _suggestedLocationId.value = LocationHelper.suggestLocation(locations, null).id
-            }
-            _suggestedLocationId.value = LocationHelper.suggestLocation(locations, determineLocation()).id
-        }
-    }
-
-    private suspend fun determineLocation(): Location? =
-        locationHelper.currentLocation()?.also { _deviceCoordinates.value = it.latitude to it.longitude }
-
-    fun startWork(location: WorkLocation, tagUid: String? = null, transportation: Transport? = null) {
-        viewModelScope.launch {
-            if (repository.startWork(location.id, tagUid, transportation) != null) {
-                vibrateFeedback()
-                _notificationMessage.emit("Arbeitszeit gestartet an: ${location.nameWith(transportation)}")
-            }
-        }
-    }
-
-    fun pauseWork() {
-        viewModelScope.launch {
-            val session = activeSession.value ?: return@launch
-            repository.pauseWork(session)
-            vibrateFeedback()
-            _notificationMessage.emit("Pause gestartet")
-        }
-    }
-
-    fun resumeWork() {
-        viewModelScope.launch {
-            val session = activeSession.value ?: return@launch
-            repository.resumeWork(session)
-            vibrateFeedback()
-            _notificationMessage.emit("Pause beendet – Weiter geht's!")
-        }
-    }
-
-    fun stopWork(notes: String = "") {
-        viewModelScope.launch {
-            val session = activeSession.value ?: return@launch
-            repository.stopWork(session, notes.ifBlank { null })
-            vibrateFeedback()
-            _notificationMessage.emit("Arbeitstag beendet und gespeichert")
-        }
-    }
-
-    /**
-     * Handles an incoming RFID / NFC tag scan.
-     * Automatically suggests the location from coordinates and configured locations.
-     */
-    fun handleRfidScan(tagUid: String) {
+    /** Handles a scanned RFID / NFC tag: reads it for the settings or stamps. */
+    fun handleTagScan(tagUid: String) {
         if (tagScanFilter.isRepeated(tagUid, SystemClock.elapsedRealtime())) return
 
-        _learningTagFor.value?.let { target ->
-            _learningTagFor.value = null
-            vibrateFeedback()
-            when (target) {
-                TagTarget.AnyPlace -> viewModelScope.launch {
-                    repository.updateProfile { it.copy(registeredTagUid = tagUid) }
-                    _notificationMessage.emit("Tag gespeichert")
-                }
-                TagTarget.EditedLocation -> _learnedTagUid.value = tagUid
-            }
+        val target = tagReader.take(tagUid)
+        if (target == null) {
+            viewModelScope.launch { stamp(tagUid) }
             return
         }
+        notifier.vibrate()
+        if (target == TagTarget.AnyPlace) viewModelScope.launch {
+            repository.updateProfile { it.copy(registeredTagUid = tagUid) }
+            notifier.show("Tag gespeichert")
+        }
+    }
 
-        viewModelScope.launch {
-            val result = repository.handleTagScan(tagUid) { locations ->
-                LocationHelper.suggestLocation(locations, locationHelper.recentLocation())
+    private suspend fun stamp(tagUid: String) {
+        val result = repository.handleTagScan(tagUid, placeSuggester::suggestNow)
+        val message = when (result) {
+            is TagScanResult.Started ->
+                "RFID-Tag erkannt: $tagUid\nEingestempelt: ${result.location.nameWith(result.session.transportation)}"
+            TagScanResult.Resumed -> "RFID-Tag erkannt: $tagUid\nPause beendet"
+            TagScanResult.Stopped -> "RFID-Tag erkannt: $tagUid\nAusgestempelt und Feierabend!"
+            TagScanResult.UnknownTag -> return
+        }
+        notifier.vibrate()
+        notifier.show(message)
+
+        // The stamp must not wait for the position, so an unknown one is looked up afterwards
+        if (result is TagScanResult.Started && !result.isPlaceFixedByTag) {
+            val place = placeSuggester.suggestAtDevice() ?: return
+            if (repository.correctLocation(result.session, place)) {
+                notifier.show("Arbeitsort per Standort angepasst: ${place.name}")
             }
-            val message = when (result) {
-                is TagScanResult.Started ->
-                    "RFID-Tag erkannt: $tagUid\nEingestempelt: ${result.location.nameWith(result.session.transportation)}"
-                TagScanResult.Resumed -> "RFID-Tag erkannt: $tagUid\nPause beendet"
-                TagScanResult.Stopped -> "RFID-Tag erkannt: $tagUid\nAusgestempelt und Feierabend!"
-                TagScanResult.UnknownTag -> return@launch
-            }
-            vibrateFeedback()
-            _notificationMessage.emit(message)
-
-            // The stamp must not wait for the position, so an unknown one is looked up afterwards
-            if (result is TagScanResult.Started && !result.isPlaceFixedByTag) {
-                val position = determineLocation() ?: return@launch
-                val place = LocationHelper.suggestLocation(repository.getActiveLocations(), position)
-                if (repository.correctLocation(result.session, place)) {
-                    _notificationMessage.emit("Arbeitsort per Standort angepasst: ${place.name}")
-                }
-            }
-        }
-    }
-
-    /** Returns why no tag can be read, or null. */
-    fun startLearningTag(target: TagTarget): String? {
-        val adapter = NfcAdapter.getDefaultAdapter(getApplication())
-        val problem = when {
-            adapter == null -> "Dieses Gerät unterstützt kein NFC"
-            !adapter.isEnabled -> "Bitte zuerst NFC in den Android-Einstellungen einschalten"
-            else -> null
-        }
-        if (problem == null) {
-            _learningTagFor.value = target
-        } else if (target == TagTarget.AnyPlace) {
-            // The dialog of a location shows the problem itself
-            viewModelScope.launch { _notificationMessage.emit(problem) }
-        }
-        return problem
-    }
-
-    fun stopLearningTag() {
-        _learningTagFor.value = null
-        _learnedTagUid.value = null
-    }
-
-    fun onLearnedTagShown() {
-        _learnedTagUid.value = null
-    }
-
-    fun updateSession(before: WorkSession, after: WorkSession) {
-        viewModelScope.launch {
-            repository.updateSession(before, after)
-            _notificationMessage.emit("Eintrag aktualisiert")
-        }
-    }
-
-    fun deleteSession(sessionId: Long) {
-        viewModelScope.launch {
-            repository.deleteSession(sessionId)
-            _notificationMessage.emit("Eintrag gelöscht")
-        }
-    }
-
-    fun addManualSession(session: WorkSession) {
-        viewModelScope.launch {
-            repository.insertManualSession(session)
-            _notificationMessage.emit("Arbeitszeit manuell nachgetragen")
-        }
-    }
-
-    fun setDefaultTransportation(transportation: Transport) {
-        viewModelScope.launch { repository.updateProfile { it.copy(defaultTransportation = transportation) } }
-    }
-
-    /** Removes the tag without a fixed place. */
-    fun removeTag() {
-        viewModelScope.launch {
-            repository.updateProfile { it.copy(registeredTagUid = "") }
-            _notificationMessage.emit("Tag entfernt")
-        }
-    }
-
-    fun savePeriod(period: WorkPeriod) {
-        viewModelScope.launch {
-            _notificationMessage.emit(
-                if (repository.savePeriod(period)) "Arbeitszeit gespeichert"
-                else "An diesem Tag beginnt schon ein anderer Zeitraum"
-            )
-        }
-    }
-
-    fun deletePeriod(period: WorkPeriod) {
-        viewModelScope.launch {
-            if (repository.deletePeriod(period)) _notificationMessage.emit("Zeitraum gelöscht")
-        }
-    }
-
-    fun saveVacationAdjustment(year: Int, days: Double) {
-        viewModelScope.launch {
-            repository.saveVacationAdjustment(year, days)
-            _notificationMessage.emit("Zusatztage für $year gespeichert")
-        }
-    }
-
-    // --- Dynamic Locations Management ---
-
-    /** Current position as latitude and longitude, or null if it cannot be determined. */
-    suspend fun locateDevice(): Pair<Double, Double>? = determineLocation()?.let { it.latitude to it.longitude }
-
-    fun saveLocation(location: WorkLocation, roadKm: Map<Long, Double?>) {
-        viewModelScope.launch {
-            val isSaved = repository.saveLocation(location, roadKm)
-            if (isSaved) refreshSuggestedLocation()
-            _notificationMessage.emit(
-                if (isSaved) "Arbeitsort '${location.name}' gespeichert" else "Arbeitsort '${location.name}' gibt es bereits"
-            )
-        }
-    }
-
-    fun deleteLocation(location: WorkLocation) {
-        viewModelScope.launch {
-            val active = repository.getActiveLocations()
-            if (location.isHome) {
-                _notificationMessage.emit("Das Zuhause wird für die Entfernungen gebraucht und lässt sich nur ersetzen.")
-                return@launch
-            }
-            if (active.size <= 1) {
-                _notificationMessage.emit("Mindestens ein Arbeitsort muss erhalten bleiben.")
-                return@launch
-            }
-            val isArchived = repository.deleteLocation(location)
-            refreshSuggestedLocation()
-            _notificationMessage.emit(
-                if (isArchived) "'${location.name}' archiviert, vorhandene Einträge behalten den Ort"
-                else "Arbeitsort '${location.name}' entfernt"
-            )
-        }
-    }
-
-    fun restoreLocation(location: WorkLocation) {
-        viewModelScope.launch {
-            val isRestored = repository.restoreLocation(location)
-            if (isRestored) refreshSuggestedLocation()
-            _notificationMessage.emit(
-                when {
-                    !isRestored -> "Arbeitsort '${location.name}' gibt es bereits"
-                    location.isHome -> "'${location.name}' ist wieder dein Zuhause"
-                    else -> "'${location.name}' ist wieder auswählbar"
-                }
-            )
-        }
-    }
-
-    // --- Absences ---
-
-    fun addAbsence(absence: Absence) {
-        viewModelScope.launch {
-            repository.insertAbsence(absence)
-            _notificationMessage.emit("${absence.type.displayName} hinzugefügt")
-        }
-    }
-
-    fun deleteAbsence(absence: Absence) {
-        viewModelScope.launch {
-            repository.deleteAbsence(absence)
-            _notificationMessage.emit("Abwesenheit gelöscht")
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun vibrateFeedback() {
-        try {
-            val vibrator = getApplication<Application>().getSystemService(Application.VIBRATOR_SERVICE) as? Vibrator
-            if (vibrator != null && vibrator.hasVibrator()) {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE))
-                } else {
-                    vibrator.vibrate(120)
-                }
-            }
-        } catch (e: Exception) {
-            // Non-fatal
         }
     }
 }

@@ -12,10 +12,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.example.data.model.RoundingMode
-import com.example.data.model.UserProfile
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
 import com.example.ui.screens.TimeTrackingScreen
+import com.example.ui.screens.TimeTrackingUiState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,9 +34,8 @@ class TimeTrackingScreenTest {
 
     @Composable
     private fun Screen(period: WorkPeriod, sessions: List<WorkSession>, liveSeconds: Long = 0) = TimeTrackingScreen(
-        activeSession = sessions.firstOrNull { it.endTimeMillis == null }, liveDurationSeconds = liveSeconds,
-        profile = UserProfile(), period = period, locations = emptyList(), roadDistances = emptyList(),
-        today = "2026-09-22", todaySessions = sessions, suggestedLocationId = 1,
+        TimeTrackingUiState("2026-09-22", sessions.firstOrNull { it.endTimeMillis == null }, sessions, period = period),
+        liveDurationSeconds = liveSeconds,
         onStartWork = { _, _ -> }, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onSimulateRfid = {},
         onUpdateSession = { _, _ -> }, onDeleteSession = {}, onRefreshLocation = {}
     )
