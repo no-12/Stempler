@@ -96,7 +96,7 @@ Eine App lässt sich nur aktualisieren, wenn der Schlüssel gleich bleibt. Mit e
 Jede Änderung an den Entities in `data/model` braucht:
 
 1. eine höhere `version` in `WorkDatabase.kt`
-2. eine Migration in `WorkMigrations.kt`
+2. eine Migration, die `buildDatabase` in `WorkDatabase.kt` mit `addMigrations` bekommt
 3. die beim Bauen erzeugte Schemadatei aus `app/schemas` im Commit
 
-Ohne Migration startet die App nach dem Update nicht. Das ist Absicht, damit keine Arbeitszeiten gelöscht werden.
+Gezählt wird ab Version 1. Installationen aus der Entwicklung davor (Version 2 bis 18) beginnen nach dem Update mit einer leeren Datenbank. Ohne Migration startet die App nach dem Update nicht. Das ist Absicht, damit keine Arbeitszeiten gelöscht werden.
