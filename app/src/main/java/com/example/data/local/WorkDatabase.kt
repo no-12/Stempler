@@ -66,6 +66,7 @@ abstract class WorkDatabase : RoomDatabase() {
     abstract fun workPeriodDao(): WorkPeriodDao
     abstract fun vacationAdjustmentDao(): VacationAdjustmentDao
     abstract fun roadDistanceDao(): RoadDistanceDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         // Before the version started again at 1 the file was called "zeiterfassung_db". Room cannot open

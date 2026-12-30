@@ -14,6 +14,8 @@ import com.example.ui.Notifier
 import com.example.ui.TagReader
 import com.example.ui.screens.HistoryViewModel
 import com.example.ui.screens.ProfileViewModel
+import com.example.data.backup.BackupFile
+import com.example.ui.screens.BackupViewModel
 import com.example.ui.screens.SessionEditViewModel
 import com.example.ui.screens.StatisticsViewModel
 import com.example.ui.screens.TimeTrackingViewModel
@@ -43,6 +45,7 @@ class AppContainer(context: Context) {
         initializer { TimeTrackingViewModel(repository, placeSuggester, notifier) }
         initializer { HistoryViewModel(repository, notifier) }
         initializer { SessionEditViewModel(repository, notifier) }
+        initializer { BackupViewModel(repository, BackupFile(context), placeSuggester, notifier) }
         initializer { StatisticsViewModel(repository, createSavedStateHandle()) }
         initializer { ProfileViewModel(repository, placeSuggester, tagReader, notifier, themeSetting) }
     }
