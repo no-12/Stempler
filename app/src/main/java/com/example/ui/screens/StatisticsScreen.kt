@@ -30,10 +30,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Absence
+import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.ui.MainViewModel
+import com.example.ui.components.CommutesCard
+import com.example.ui.components.formatDays
 import com.example.ui.rememberToday
+import com.example.util.Commutes
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
 import com.example.util.VacationAccounts
@@ -45,6 +49,7 @@ fun StatisticsScreen(
     viewModel: MainViewModel,
     sessions: List<WorkSession>,
     locations: List<WorkLocation>,
+    roadDistances: List<RoadDistance>,
     absences: List<Absence>,
     schedule: WorkSchedule,
     vacationAccounts: VacationAccounts,
@@ -64,10 +69,11 @@ fun StatisticsScreen(
         viewModel.calculateYearlyOverview(sessions, absences, schedule, selectedYear)
     }
 
-    val roundingModes = remember(schedule, isYearlyView, selectedYear, selectedMonth) {
-        val (from, to) = if (isYearlyView) WorkBalance.yearRange(selectedYear)
-        else WorkBalance.monthRange(selectedYear, selectedMonth)
-        schedule.roundingModes(from, to)
+    val (from, to) = if (isYearlyView) WorkBalance.yearRange(selectedYear)
+    else WorkBalance.monthRange(selectedYear, selectedMonth)
+    val roundingModes = remember(schedule, from, to) { schedule.roundingModes(from, to) }
+    val commutes = remember(sessions, locations, roadDistances, from, to) {
+        Commutes.summarize(sessions, locations, roadDistances, from, to)
     }
 
     LazyColumn(
@@ -421,6 +427,8 @@ fun StatisticsScreen(
             }
         }
 
+        item { CommutesCard(commutes) }
+
         // Commute Transport Breakdown (Transportmittel)
         item {
             val periodPrefix = if (isYearlyView) {
@@ -525,6 +533,13 @@ fun StatisticsScreen(
                         dist.forEach { (locationId, count) ->
                             val place = locations.firstOrNull { it.id == locationId }?.label.orEmpty()
                             appendLine("• $place: $count Tage")
+                        }
+                        if (commutes.isNotEmpty()) {
+                            appendLine("\nArbeitswege (einfache Straßenstrecke):")
+                            commutes.forEach { commute ->
+                                val distance = commute.fullRoadKm?.let { "$it km" } ?: "Strecke fehlt"
+                                appendLine("• ${commute.label}: ${formatDays(commute.days)}, $distance")
+                            }
                         }
                     }
 

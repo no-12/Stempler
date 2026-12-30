@@ -197,6 +197,7 @@ fun MainApp(
                         viewModel = viewModel,
                         sessions = allSessions,
                         locations = allLocations,
+                        roadDistances = roadDistances,
                         absences = allAbsences,
                         schedule = schedule,
                         vacationAccounts = vacationAccounts,
