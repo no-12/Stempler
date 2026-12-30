@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.model.Transport
 import com.example.data.model.RoundingMode
 import androidx.compose.animation.core.RepeatMode
@@ -38,8 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.HintText
 import com.example.ui.components.AppCard
-import com.example.data.model.UserProfile
-import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
@@ -52,18 +52,33 @@ import com.example.ui.components.WorkSessionCard
 import com.example.util.TimeUtils
 import java.util.Locale
 
+@Composable
+fun TimeTrackingTab(
+    onSimulateTagScan: (String) -> Unit,
+    viewModel: TimeTrackingViewModel = viewModel(),
+    editViewModel: SessionEditViewModel = viewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val liveDurationSeconds by viewModel.liveDurationSeconds.collectAsStateWithLifecycle()
+    TimeTrackingScreen(
+        state = state ?: return,
+        liveDurationSeconds = liveDurationSeconds,
+        onStartWork = viewModel::startWork,
+        onPauseWork = viewModel::pauseWork,
+        onResumeWork = viewModel::resumeWork,
+        onStopWork = viewModel::stopWork,
+        onSimulateRfid = onSimulateTagScan,
+        onUpdateSession = editViewModel::updateSession,
+        onDeleteSession = editViewModel::deleteSession,
+        onRefreshLocation = viewModel::refreshSuggestedLocation
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimeTrackingScreen(
-    activeSession: WorkSession?,
+    state: TimeTrackingUiState,
     liveDurationSeconds: Long,
-    profile: UserProfile,
-    period: WorkPeriod, // settings of today
-    locations: List<WorkLocation>,
-    roadDistances: List<RoadDistance>,
-    today: String,
-    todaySessions: List<WorkSession>,
-    suggestedLocationId: Long?,
     onStartWork: (location: WorkLocation, transportation: Transport?) -> Unit,
     onPauseWork: () -> Unit,
     onResumeWork: () -> Unit,
@@ -73,10 +88,17 @@ fun TimeTrackingScreen(
     onDeleteSession: (Long) -> Unit,
     onRefreshLocation: () -> Unit
 ) {
+    val today = state.today
+    val activeSession = state.activeSession
+    val todaySessions = state.todaySessions
+    val profile = state.profile
+    val period = state.period
+    val locations = state.locations
+    val roadDistances = state.roadDistances
+    val suggestedLocationId = state.suggestedLocationId
     // A manual choice wins over suggestions that arrive later
     var chosenLocationId by rememberSaveable { mutableStateOf<Long?>(null) }
     val activeLocations = locations.filter { !it.isArchived }
-    // Null only until the locations are loaded
     val suggestedLocation = activeLocations.firstOrNull { it.id == suggestedLocationId }
         ?: activeLocations.firstOrNull { !it.isHome }
         ?: activeLocations.firstOrNull()

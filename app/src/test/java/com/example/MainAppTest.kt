@@ -7,6 +7,8 @@ import androidx.compose.ui.test.performScrollTo
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsSelected
@@ -38,11 +40,30 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], qualifiers = "w360dp-h640dp")
 class MainAppTest {
 
+    private companion object {
+        val SCREEN_TAGS = mapOf(
+            "timer" to "time_tracking_screen",
+            "history" to "history_screen",
+            "stats" to "statistics_screen",
+            "profile" to "profile_screen"
+        )
+    }
+
     @get:Rule(order = 0)
     val freshDatabase = FreshDatabaseRule()
 
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun waitFor(tag: String) = compose.waitUntil(20_000) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** Opens a tab and waits until its data is loaded. */
+    private fun open(tab: String) {
+        compose.onNodeWithTag("nav_item_$tab").performClick()
+        waitFor(SCREEN_TAGS.getValue(tab))
+    }
 
     @Test
     fun `theme is changed in the profile and kept`() {
@@ -63,7 +84,7 @@ class MainAppTest {
         compose.waitForIdle()
         assertFalse(isDark())
 
-        compose.onNodeWithTag("nav_item_profile").performClick()
+        open("profile")
 
         select(ThemeMode.DARK)
         assertTrue(isDark())
@@ -72,7 +93,7 @@ class MainAppTest {
         compose.waitForIdle()
         assertTrue(isDark())
 
-        compose.onNodeWithTag("nav_item_profile").performClick()
+        open("profile")
         select(ThemeMode.LIGHT)
         assertFalse(isDark())
     }
@@ -120,7 +141,7 @@ class MainAppTest {
     @Test
     @Config(qualifiers = "de")
     fun `tab and a form that is being filled in survive a rotation`() {
-        compose.onNodeWithTag("nav_item_history").performClick()
+        open("history")
         compose.onNodeWithTag("history_add").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("add_session_item").performClick()
@@ -134,7 +155,7 @@ class MainAppTest {
     @Test
     @Config(qualifiers = "de")
     fun `forms and map of the settings survive a rotation`() {
-        compose.onNodeWithTag("nav_item_profile").performClick()
+        open("profile")
         compose.onNodeWithTag("add_location_button").performClick()
         compose.onNodeWithTag("location_name").performTextReplacement("Kunde X")
         compose.onNodeWithTag("road_km_1").performScrollTo().performTextReplacement("23,4")
@@ -155,5 +176,24 @@ class MainAppTest {
         rotate()
         compose.onNodeWithTag("period_hours").performScrollTo().assertTextContains("7,25")
         compose.onNodeWithTag("period_day_5").performScrollTo().assertIsNotSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp")
+    fun `all tabs show the same data and changes reach every one of them`() {
+        waitFor("time_tracking_screen")
+        compose.onNodeWithTag("start_work_button").performScrollTo().performClick()
+        compose.onNodeWithTag("transport_option_BICYCLE").performScrollTo().performClick()
+        compose.waitUntil(20_000) { compose.onAllNodesWithText("Arbeit läuft: Office (🚲 Fahrrad)").fetchSemanticsNodes().isNotEmpty() }
+
+        open("history")
+        waitFor("session_card_1")
+        compose.onNodeWithTag("delete_session_btn_1").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm_delete_button").performClick()
+        compose.waitUntil(20_000) { compose.onAllNodesWithTag("session_card_1").fetchSemanticsNodes().isEmpty() }
+
+        open("stats")
+        open("timer")
+        waitFor("start_work_button")
     }
 }

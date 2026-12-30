@@ -29,8 +29,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.model.Absence
-import com.example.data.model.UserProfile
 import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
@@ -119,20 +120,28 @@ private fun historyDays(
 }
 
 @Composable
+fun HistoryTab(viewModel: HistoryViewModel = viewModel(), editViewModel: SessionEditViewModel = viewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    HistoryScreen(
+        state = state ?: return,
+        onUpdateSession = editViewModel::updateSession,
+        onDeleteSession = editViewModel::deleteSession,
+        onManualAdd = viewModel::addSession,
+        onAddAbsence = viewModel::addAbsence,
+        onDeleteAbsence = viewModel::deleteAbsence
+    )
+}
+
+@Composable
 fun HistoryScreen(
-    sessions: List<WorkSession>,
-    absences: List<Absence>,
-    today: String,
-    locations: List<WorkLocation>,
-    roadDistances: List<RoadDistance>,
-    profile: UserProfile,
-    schedule: WorkSchedule,
+    state: HistoryUiState,
     onUpdateSession: (before: WorkSession, after: WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
     onManualAdd: (WorkSession) -> Unit,
     onAddAbsence: (Absence) -> Unit,
     onDeleteAbsence: (Absence) -> Unit
 ) {
+    val locations = state.locations
     var sessionToEdit by rememberSaveable { mutableStateOf<WorkSession?>(null) }
     var sessionToDelete by rememberSaveable { mutableStateOf<WorkSession?>(null) }
     var absenceToDelete by rememberSaveable { mutableStateOf<Absence?>(null) }
@@ -140,12 +149,12 @@ fun HistoryScreen(
     var newAbsenceDate by rememberSaveable { mutableStateOf<String?>(null) }
 
     HistoryContent(
-        sessions = sessions,
-        absences = absences,
-        today = today,
+        sessions = state.sessions,
+        absences = state.absences,
+        today = state.today,
         locations = locations,
-        roadDistances = roadDistances,
-        schedule = schedule,
+        roadDistances = state.roadDistances,
+        schedule = state.schedule,
         onAddSession = { newSessionDate = it },
         onEditSession = { sessionToEdit = it },
         onDeleteSession = { sessionToDelete = it },
@@ -181,7 +190,7 @@ fun HistoryScreen(
         ManualSessionDialog(
             initialDate = date,
             initialLocationId = defaultLocation.id,
-            defaultTransportation = profile.defaultTransportation,
+            defaultTransportation = state.profile.defaultTransportation,
             locations = locations,
             onDismiss = { newSessionDate = null },
             onSave = {

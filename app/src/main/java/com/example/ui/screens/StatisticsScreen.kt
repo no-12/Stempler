@@ -18,25 +18,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.components.KpiCard
 import com.example.ui.components.PeriodUnit
 import com.example.ui.components.PeriodSwitcher
 import com.example.ui.components.AppCard
-import com.example.data.model.Absence
-import com.example.data.model.RoadDistance
-import com.example.data.model.WorkLocation
-import com.example.data.model.WorkSession
 import com.example.ui.components.WeekDaysCard
 import com.example.ui.components.WorkplacesCard
-import com.example.ui.rememberToday
 import com.example.util.Commutes
 import com.example.util.HomeOffice
 import com.example.util.formatDays
 import com.example.util.Overview
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
-import com.example.util.VacationAccounts
-import com.example.util.WorkSchedule
 import java.text.SimpleDateFormat
 import java.util.GregorianCalendar
 import java.util.Locale
@@ -66,22 +61,28 @@ internal fun PeriodUnit.titleAt(date: String): String = when (this) {
 private fun yearOf(date: String) = date.take(4).toInt()
 private fun monthOf(date: String) = date.substring(5, 7).toInt()
 
-/** @param date any day of the period shown */
+@Composable
+fun StatisticsTab(viewModel: StatisticsViewModel = viewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    StatisticsScreen(state = state ?: return, onDateChange = viewModel::setDate)
+}
+
 @Composable
 fun StatisticsScreen(
-    sessions: List<WorkSession>,
-    locations: List<WorkLocation>,
-    roadDistances: List<RoadDistance>,
-    absences: List<Absence>,
-    schedule: WorkSchedule,
-    vacationAccounts: VacationAccounts,
-    date: String,
+    state: StatisticsUiState,
     onDateChange: (String) -> Unit
 ) {
+    val today = state.today
+    val date = state.date
+    val schedule = state.schedule
+    val vacationAccounts = state.vacationAccounts
+    val sessions = state.sessions
+    val absences = state.absences
+    val locations = state.locations
+    val roadDistances = state.roadDistances
     val context = LocalContext.current
     var unit by rememberSaveable { mutableStateOf(PeriodUnit.MONTH) }
 
-    val today = rememberToday()
     val (from, to) = unit.rangeAt(date)
     val overview = remember(today, sessions, absences, schedule, from, to) {
         Overview.calculate(sessions, absences, schedule, from, to, today)

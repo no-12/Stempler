@@ -1,0 +1,97 @@
+package com.example.ui.screens
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.model.RoadDistance
+import com.example.data.model.Transport
+import com.example.data.model.UserProfile
+import com.example.data.model.WorkLocation
+import com.example.data.model.WorkPeriod
+import com.example.data.model.WorkSession
+import com.example.data.repository.WorkRepository
+import com.example.location.PlaceSuggester
+import com.example.ui.Notifier
+import com.example.ui.asScreenState
+import com.example.ui.today
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.launch
+
+/** @property period settings of today */
+data class TimeTrackingUiState(
+    val today: String,
+    val activeSession: WorkSession? = null,
+    val todaySessions: List<WorkSession> = emptyList(),
+    val profile: UserProfile = UserProfile(),
+    val period: WorkPeriod = WorkPeriod(),
+    val locations: List<WorkLocation> = emptyList(),
+    val roadDistances: List<RoadDistance> = emptyList(),
+    val suggestedLocationId: Long? = null
+)
+
+class TimeTrackingViewModel(
+    private val repository: WorkRepository,
+    private val placeSuggester: PlaceSuggester,
+    private val notifier: Notifier
+) : ViewModel() {
+
+    val uiState: StateFlow<TimeTrackingUiState?> = combine(
+        combine(
+            today, repository.activeSession, repository.allSessions, repository.profile, repository.schedule
+        ) { today, active, sessions, profile, schedule ->
+            TimeTrackingUiState(today, active, sessions.filter { it.date == today }, profile, schedule.settingsAt(today))
+        },
+        repository.allLocations,
+        repository.roadDistances,
+        placeSuggester.suggestedLocationId
+    ) { state, locations, roadDistances, suggestedLocationId ->
+        state.copy(locations = locations, roadDistances = roadDistances, suggestedLocationId = suggestedLocationId)
+    }.asScreenState(viewModelScope)
+
+    /** Net time of the running session. Separate from [uiState] because it changes every second. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val liveDurationSeconds: StateFlow<Long> = repository.activeSession.transformLatest { session ->
+        if (session == null) emit(0L)
+        else while (true) {
+            emit(session.netSeconds(System.currentTimeMillis()))
+            delay(1000L)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
+    private fun WorkSession.netSeconds(now: Long): Long {
+        val total = ((now - startTimeMillis) / 1000L).coerceAtLeast(0)
+        val pause = pauseDurationMinutes * 60L + openPauseMillis(now) / 1000L
+        return (total - pause).coerceAtLeast(0)
+    }
+
+    fun refreshSuggestedLocation() = placeSuggester.refresh()
+
+    fun startWork(location: WorkLocation, transportation: Transport?) {
+        viewModelScope.launch {
+            if (repository.startWork(location.id, transportation = transportation) != null) {
+                notifier.vibrate()
+                notifier.show("Arbeitszeit gestartet an: ${location.nameWith(transportation)}")
+            }
+        }
+    }
+
+    fun pauseWork() = changeActiveSession("Pause gestartet") { repository.pauseWork(it) }
+
+    fun resumeWork() = changeActiveSession("Pause beendet – Weiter geht's!") { repository.resumeWork(it) }
+
+    fun stopWork() = changeActiveSession("Arbeitstag beendet und gespeichert") { repository.stopWork(it) }
+
+    private fun changeActiveSession(message: String, change: suspend (WorkSession) -> Unit) {
+        viewModelScope.launch {
+            change(repository.activeSession.first() ?: return@launch)
+            notifier.vibrate()
+            notifier.show(message)
+        }
+    }
+}

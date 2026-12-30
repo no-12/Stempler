@@ -9,12 +9,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.model.Transport
 import com.example.ui.components.TransportChips
 import com.example.ui.components.HintText
 import com.example.ui.components.AppCard
-import com.example.data.model.RoadDistance
-import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.data.model.findByTag
@@ -25,38 +25,55 @@ import com.example.ui.components.LocationsCard
 import com.example.ui.components.VacationCard
 import com.example.ui.components.WorkPeriodsCard
 import com.example.ui.theme.ThemeMode
-import com.example.util.VacationAccounts
-import com.example.util.WorkSchedule
+
+@Composable
+fun ProfileTab(viewModel: ProfileViewModel = viewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    ProfileScreen(
+        state = state ?: return,
+        onThemeModeChange = viewModel::setThemeMode,
+        onSavePeriod = viewModel::savePeriod,
+        onDeletePeriod = viewModel::deletePeriod,
+        onSaveVacationAdjustment = viewModel::saveVacationAdjustment,
+        onLocateDevice = viewModel::locateDevice,
+        onDefaultTransportationChange = viewModel::setDefaultTransportation,
+        onRemoveTag = viewModel::removeTag,
+        onSaveLocation = viewModel::saveLocation,
+        onDeleteLocation = viewModel::deleteLocation,
+        onRestoreLocation = viewModel::restoreLocation,
+        onStartReadingTag = viewModel::startReadingTag,
+        onStopReadingTag = viewModel::stopReadingTag
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreen(
-    profile: UserProfile,
-    themeMode: ThemeMode,
+    state: ProfileUiState,
     onThemeModeChange: (ThemeMode) -> Unit,
-    schedule: WorkSchedule,
-    vacationAccounts: VacationAccounts,
-    today: String,
     onSavePeriod: (WorkPeriod) -> Unit,
     onDeletePeriod: (WorkPeriod) -> Unit,
     onSaveVacationAdjustment: (year: Int, days: Double) -> Unit,
-    locations: List<WorkLocation>,
-    roadDistances: List<RoadDistance>,
-    currentDeviceCoords: Pair<Double, Double>?,
     onLocateDevice: suspend () -> Pair<Double, Double>?,
     onDefaultTransportationChange: (Transport) -> Unit,
     onRemoveTag: () -> Unit,
     onSaveLocation: (WorkLocation, roadKm: Map<Long, Double?>) -> Unit,
     onDeleteLocation: (WorkLocation) -> Unit,
     onRestoreLocation: (WorkLocation) -> Unit,
-    learningTagFor: TagTarget?,
-    learnedTagUid: String?,
-    onStartLearningTag: (TagTarget) -> String?,
-    onStopLearningTag: () -> Unit,
-    onLearnedTagShown: () -> Unit
+    onStartReadingTag: (TagTarget) -> String?,
+    onStopReadingTag: () -> Unit
 ) {
+    val today = state.today
+    val profile = state.profile
+    val schedule = state.schedule
+    val vacationAccounts = state.vacationAccounts
+    val locations = state.locations
+    val roadDistances = state.roadDistances
+    val deviceCoordinates = state.deviceCoordinates
+    val tagReading = state.tagReading
+    val themeMode = state.themeMode
     DisposableEffect(Unit) {
-        onDispose { onStopLearningTag() }
+        onDispose { onStopReadingTag() }
     }
 
     LazyColumn(
@@ -71,13 +88,12 @@ fun ProfileScreen(
                 locations = locations,
                 roadDistances = roadDistances,
                 tagReader = LocationTagReader(
-                    isReading = learningTagFor == TagTarget.EditedLocation,
-                    readUid = learnedTagUid,
-                    start = { onStartLearningTag(TagTarget.EditedLocation) },
-                    stop = onStopLearningTag,
-                    onReadUidShown = onLearnedTagShown
+                    isReading = tagReading.target == TagTarget.EditedLocation,
+                    readUid = tagReading.uidForLocation,
+                    start = { onStartReadingTag(TagTarget.EditedLocation) },
+                    stop = onStopReadingTag
                 ),
-                deviceCoordinates = currentDeviceCoords,
+                deviceCoordinates = deviceCoordinates,
                 onLocateDevice = onLocateDevice,
                 onSave = onSaveLocation,
                 onDelete = onDeleteLocation,
@@ -114,7 +130,7 @@ fun ProfileScreen(
             AppCard(title = "Tag ohne festen Ort", icon = Icons.Default.Nfc) {
                 HintText("Optional, z. B. für deinen Einlass-Chip: Den Arbeitsort bestimmt dann der Standort. Tags für feste Orte liest du oben beim Arbeitsort ein. Ist nirgends ein Tag hinterlegt, reagiert die App nicht auf NFC.")
 
-                val isReading = learningTagFor == TagTarget.AnyPlace
+                val isReading = tagReading.target == TagTarget.AnyPlace
                 val hasTag = normalizeTagUid(profile.registeredTagUid).isNotEmpty()
                 Text(
                     when {
@@ -130,7 +146,7 @@ fun ProfileScreen(
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
-                        onClick = { if (isReading) onStopLearningTag() else onStartLearningTag(TagTarget.AnyPlace) },
+                        onClick = { if (isReading) onStopReadingTag() else onStartReadingTag(TagTarget.AnyPlace) },
                         modifier = Modifier.testTag("learn_tag_button")
                     ) { Text(if (isReading) "Nicht einlesen" else "Tag einlesen") }
                     if (hasTag && !isReading) {

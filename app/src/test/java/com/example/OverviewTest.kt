@@ -17,6 +17,7 @@ import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
 import com.example.ui.components.PeriodUnit
 import com.example.ui.screens.StatisticsScreen
+import com.example.ui.screens.StatisticsUiState
 import com.example.ui.screens.move
 import com.example.ui.screens.rangeAt
 import com.example.ui.screens.titleAt
@@ -94,8 +95,15 @@ class OverviewTest {
         var date by mutableStateOf("2026-12-30")
         compose.setContent {
             StatisticsScreen(
-                sessions, emptyList(), emptyList(), absences, schedule,
-                VacationAccounts(schedule, emptyMap(), absences, 2026, "2026-12-30"), date, { date = it }
+                StatisticsUiState(
+                    today = "2026-12-30",
+                    date = date,
+                    schedule = schedule,
+                    vacationAccounts = VacationAccounts(schedule, emptyMap(), absences, 2026, "2026-12-30"),
+                    sessions = sessions,
+                    absences = absences
+                ),
+                onDateChange = { date = it }
             )
         }
         compose.onNodeWithTag("period_title").assertTextEquals("Dezember 2026")
