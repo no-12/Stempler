@@ -81,7 +81,7 @@ private fun CommuteRow(commute: CommuteSummary) {
 }
 
 @Composable
-private fun Hint(text: String, modifier: Modifier = Modifier) {
+internal fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,

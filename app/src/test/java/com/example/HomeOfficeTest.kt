@@ -1,0 +1,97 @@
+package com.example
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import com.example.data.model.WorkLocation
+import com.example.data.model.WorkPeriod
+import com.example.data.model.WorkSession
+import com.example.ui.components.HomeOfficeCard
+import com.example.util.HomeOffice
+import com.example.util.HomeOfficeSummary
+import com.example.util.WorkBalance
+import com.example.util.WorkSchedule
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "de")
+class HomeOfficeTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val locations = listOf(
+        WorkLocation(1, "Alt", isHome = true, isArchived = true),
+        WorkLocation(2, "Home", isHome = true),
+        WorkLocation(3, "Office"),
+        WorkLocation(4, "Kunde")
+    )
+
+    // The customer became the primary workplace in July
+    private val schedule = WorkSchedule(
+        listOf(WorkPeriod(1, primaryWorkplaceId = 3), WorkPeriod(2, validFrom = "2026-07-01", primaryWorkplaceId = 4))
+    )
+
+    private fun session(locationId: Long, hours: Int, date: String = "2026-06-01", pause: Int = 0) = WorkSession(
+        date = date, startTimeMillis = 0, endTimeMillis = hours * 3_600_000L, pauseDurationMinutes = pause, locationId = locationId
+    )
+
+    private fun summarize(vararg sessions: WorkSession, range: Pair<String, String> = WorkBalance.yearRange(2026)) =
+        HomeOffice.summarize(sessions.toList(), locations, schedule, range.first, range.second)
+
+    private val counts = HomeOfficeSummary(1, 0)
+    private val countsNot = HomeOfficeSummary(0, 1)
+
+    @Test
+    fun `more than half of the working time must be at home`() {
+        assertEquals(counts, summarize(session(2, 8)))
+        assertEquals(counts, summarize(session(1, 8))) // former home
+        assertEquals(counts, summarize(session(2, 3), session(2, 2), session(4, 4)))
+        assertEquals(countsNot, summarize(session(2, 4), session(4, 4)))
+        assertEquals(counts, summarize(session(2, 4), session(4, 4, pause = 1)))
+        assertEquals(countsNot, summarize(session(2, 4, pause = 1), session(4, 4)))
+        assertEquals(HomeOfficeSummary(0, 0), summarize(session(4, 8)))
+    }
+
+    @Test
+    fun `a visit to the primary workplace of that time excludes the day`() {
+        assertEquals(countsNot, summarize(session(2, 7), session(3, 1)))
+        assertEquals(counts, summarize(session(2, 7), session(4, 1)))
+        assertEquals(counts, summarize(session(2, 7, "2026-07-01"), session(3, 1, "2026-07-01")))
+        assertEquals(countsNot, summarize(session(2, 7, "2026-07-01"), session(4, 1, "2026-07-01")))
+    }
+
+    @Test
+    fun `only days of the selected time are counted`() {
+        val sessions = listOf("2025-12-31", "2026-01-01", "2026-01-31", "2026-02-01", "2026-12-31", "2027-01-01")
+            .map { session(2, 8, it) }.toTypedArray()
+        assertEquals(HomeOfficeSummary(4, 0), summarize(*sessions))
+        assertEquals(HomeOfficeSummary(2, 0), summarize(*sessions, range = WorkBalance.monthRange(2026, 1)))
+    }
+
+    @Test
+    fun `card explains what does not count`() {
+        var summary by mutableStateOf(HomeOfficeSummary(1, 0))
+        var hasPrimaryWorkplace by mutableStateOf(true)
+        compose.setContent { HomeOfficeCard(summary, hasPrimaryWorkplace) }
+        compose.onNodeWithTag("home_office_days").assertTextEquals("1 Tag")
+        compose.onNodeWithTag("home_office_primary_hint").assertDoesNotExist()
+        compose.onNodeWithText("Arbeit zu Hause", substring = true).assertDoesNotExist()
+
+        summary = HomeOfficeSummary(211, 3)
+        hasPrimaryWorkplace = false
+        compose.onNodeWithTag("home_office_days").assertTextEquals("211 Tage")
+        compose.onNodeWithText("3 weitere Tage mit Arbeit zu Hause zählen nicht.").assertExists()
+        compose.onNodeWithText("Für die Pauschale zählen höchstens 210 Tage im Jahr.").assertExists()
+        compose.onNodeWithTag("home_office_primary_hint").assertExists()
+    }
+}
