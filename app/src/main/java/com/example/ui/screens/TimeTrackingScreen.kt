@@ -50,6 +50,8 @@ import com.example.ui.components.RfidTestDialog
 import com.example.ui.components.TransportSelectionDialog
 import com.example.ui.components.WorkSessionCard
 import com.example.util.TimeUtils
+import com.example.util.WorkedTime
+import com.example.util.workedTime
 import java.util.Locale
 
 @Composable
@@ -106,7 +108,7 @@ fun TimeTrackingScreen(
     val tagUids = registeredTags(profile, locations)
     // Calculated here because liveDurationSeconds recomposes this every second, so that a running
     // session keeps counting. The card itself would be skipped as long as the list is the same.
-    val netMinutesToday = todaySessions.map { TimeUtils.calculateNetMinutes(it) }
+    val workedToday = todaySessions.workedTime(period.roundingMode)
     var showRfidDialog by rememberSaveable { mutableStateOf(false) }
     var showTransportPrompt by rememberSaveable { mutableStateOf(false) }
     val sessionEdit = rememberSessionEditState()
@@ -139,7 +141,7 @@ fun TimeTrackingScreen(
         item {
             TodaySummaryCard(
                 today = today,
-                netMinutes = netMinutesToday,
+                workedTime = workedToday,
                 period = period,
                 onOpenRfidDialog = { showRfidDialog = true }
             )
@@ -455,7 +457,7 @@ fun TimeTrackingScreen(
 @Composable
 private fun TodaySummaryCard(
     today: String,
-    netMinutes: List<Int>, // per session
+    workedTime: WorkedTime,
     period: WorkPeriod,
     onOpenRfidDialog: () -> Unit
 ) {
@@ -483,12 +485,11 @@ private fun TodaySummaryCard(
             }
         }
         Row(modifier = Modifier.fillMaxWidth()) {
-            SummaryValue("Erfasst", TimeUtils.formatDuration(netMinutes.sum()), Modifier.weight(1f))
+            SummaryValue("Erfasst", TimeUtils.formatDuration(workedTime.netMinutes), Modifier.weight(1f))
             if (isRounded) {
-                val rounded = netMinutes.sumOf { TimeUtils.roundMinutes(it, period.roundingMode) }
                 SummaryValue(
                     "Gerundet",
-                    TimeUtils.formatDecimalHours(rounded / 60.0),
+                    TimeUtils.formatDecimalHours(workedTime.roundedHours),
                     Modifier.weight(1f),
                     color = MaterialTheme.colorScheme.primary
                 )

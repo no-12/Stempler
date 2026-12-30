@@ -20,6 +20,7 @@ import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.data.model.commuteDistance
 import com.example.util.TimeUtils
+import com.example.util.workedTime
 
 /**
  * Shared card component for displaying and editing recorded work sessions.
@@ -36,8 +37,7 @@ fun WorkSessionCard(
     onDelete: (WorkSession) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val netMin = TimeUtils.calculateNetMinutes(session)
-    val roundedMin = TimeUtils.roundMinutes(netMin, roundingMode)
+    val workedTime = session.workedTime(roundingMode)
 
     AppCard(modifier = modifier.testTag("session_card_${session.id}"), isCompact = true) {
         Row(
@@ -142,12 +142,12 @@ fun WorkSessionCard(
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = TimeUtils.formatDuration(netMin),
+                    text = TimeUtils.formatDuration(workedTime.netMinutes),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Gerundet: ${TimeUtils.formatDecimalHours(roundedMin / 60.0)}",
+                    text = "Gerundet: ${TimeUtils.formatDecimalHours(workedTime.roundedHours)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
