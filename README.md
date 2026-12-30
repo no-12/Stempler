@@ -1,6 +1,68 @@
 # Zeiterfassung
 
-Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Pausen, Standortvorschlag, Abwesenheiten und Überstundenkonto. Alle Daten liegen lokal auf dem Gerät.
+Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überstundenkonto. Nebenbei zählt sie Arbeitswege und Homeoffice-Tage für die Steuererklärung.
+
+## Prinzipien
+
+- **Einfaches Hilfsmittel:** Stempeln genügt, die Auswertung entsteht daraus. Zusätzliche Angaben sind optional und nur für Ausnahmen da. Was selten gebraucht wird, kommt nicht in die App.
+- **Hilfe für die Steuererklärung, kein Steuerprogramm:** Die App liefert Tage und Kilometer zum Übertragen. Sie deckt nicht alle Aspekte einer korrekten Steuererklärung ab, prüft nichts rechtlich und ersetzt keine Steuerberatung (siehe [Grenzen](#grenzen-bei-der-steuererklärung)).
+- **Keine Euro-Beträge:** Die App kennt weder Beträge noch Pauschalsätze. Das Rechnen übernimmt die Steuersoftware.
+- **Übersicht nur zur Anzeige:** Eingegeben wird in Stempeluhr, Historie und Profil.
+- **Vergangenes bleibt richtig:** Ändern sich Arbeitszeit, Arbeitsort oder Zuhause, legt man einen neuen Zeitraum oder Ort an. Ältere Einträge behalten ihre Werte.
+- **Daten bleiben auf dem Gerät:** Es gibt kein Konto und keinen eigenen Server. Nur beim Festlegen eines Standorts lädt die App Karten von OpenStreetMap und nutzt den Adressdienst des Geräts. Ein Cloud-Backup von Android enthält die Daten nur, wenn es Ende-zu-Ende-verschlüsselt ist.
+
+## Funktionen
+
+**Stempeluhr**
+- Ein- und Ausstempeln und Pausen per Knopf oder NFC. Der Arbeitsort wird anhand des Standorts vorgeschlagen.
+- Jeder Arbeitsort kann einen eigenen NFC-Tag haben, dazu gibt es einen Tag ohne festen Ort. Unbekannte Tags werden ignoriert.
+
+**Historie**
+- Kalender und Liste mit Arbeitszeiten, Urlaub, Krankheit, Sonderurlaub und Feiertagen.
+- Einträge legt man über den ausgewählten Tag an. Ein leeres Enddatum bedeutet: gleich Startdatum.
+- Transportmittel je Eintrag: Auto (eigenes oder Dienstwagen), Fahrrad, Mitfahrt, Motorrad, öffentliche Verkehrsmittel oder zu Fuß.
+- „Weg weicht ab“ für Tage ohne normalen Hin- und Rückweg: nur Hinweg, nur Rückweg oder kein Weg ab Zuhause.
+
+**Übersicht** (Monat und Jahr)
+- Arbeitszeit, Überstunden, Urlaub, Krankheit und Tage je Arbeitsort.
+- Karte „Für die Steuererklärung“, siehe unten.
+- Bericht zum Teilen als Text.
+
+**Profil**
+- Arbeitszeit in Zeiträumen mit „gültig ab“: Soll, Arbeitstage, Rundung, Bundesland, Jahresurlaub, Verfall von Resturlaub und erste Tätigkeitsstätte.
+- Urlaubsanspruch je Jahr, monatsweise berechnet, mit automatischem Übertrag und Zusatztagen.
+- Arbeitsorte mit Standort, NFC-Tag und Straßenstrecke ab Zuhause. Es gibt genau ein aktives Zuhause, frühere Orte bleiben archiviert.
+
+## Für die Steuererklärung
+
+Einmal einrichten:
+
+1. Im Profil unter „Arbeitszeit“ die erste Tätigkeitsstätte festlegen, falls es eine gibt.
+2. Bei jedem Arbeitsort die kürzeste Straßenstrecke eintragen, einfache Fahrt.
+
+Danach zeigt die Übersicht je Monat und Jahr:
+
+| Angabe | So wird gezählt |
+|---|---|
+| Erste Tätigkeitsstätte | Tage mit Hin- und Rückweg, aufgeteilt nach Transportmittel. Einfache Strecke in vollen Kilometern. Tage mit nur einer Richtung stehen getrennt. |
+| Homeoffice | Tage, an denen mehr als die Hälfte der Arbeitszeit zu Hause lag und die erste Tätigkeitsstätte nicht besucht wurde. |
+| Auswärtige Arbeitsorte | Tage und einfache Strecke, aufgeteilt nach Transportmittel. |
+
+Mehrere Einträge am selben Tag und Ort zählen als ein Tag. Für das Transportmittel gilt der erste Eintrag des Tages, bei dem eins angegeben ist.
+
+### Grenzen bei der Steuererklärung
+
+Nicht abgebildet sind unter anderem:
+
+- Euro-Beträge, Pauschalsätze und Höchstbeträge
+- ob ein Ort steuerlich die erste Tätigkeitsstätte ist, das legt man selbst fest
+- Reisekosten: tatsächlich gefahrene Kilometer, Verpflegung, Übernachtung
+- mehrere Transportmittel auf einem Weg und Ticketkosten
+- Zuschüsse des Arbeitgebers, z. B. Jobticket
+- Homeoffice ohne anderen Arbeitsplatz: Dann können auch Tage mit Fahrt zur ersten Tätigkeitsstätte zählen.
+- Arbeitszimmer, Arbeitsmittel, Fortbildung und doppelte Haushaltsführung
+
+Die Regeln können sich ändern. Vor dem Übertragen bitte die Zahlen und die aktuelle Rechtslage prüfen.
 
 ## Bauen
 
