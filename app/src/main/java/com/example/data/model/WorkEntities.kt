@@ -48,8 +48,7 @@ data class WorkSession(
     val notes: String = "",
     val triggeredByTagUid: String? = null, // RFID/NFC tag UID if stamped via RFID
     val homeId: Long? = null, // the home that applied, null at home or if there was none
-    val commuteTrips: CommuteTrips? = null, // null = from home and back
-    val drivenKm: Double? = null // entered by hand if the way differed, not for the primary workplace
+    val commuteTrips: CommuteTrips? = null // null = from home and back
 )
 
 /**

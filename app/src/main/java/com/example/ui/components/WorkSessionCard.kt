@@ -76,9 +76,8 @@ fun WorkSessionCard(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    val distanceText = session.drivenKm?.let { "${TimeUtils.formatKm(it)} km gefahren" }
-                        ?: locations.commuteDistance(session, roadDistances)
-                            ?.takeIf { session.commuteTrips != CommuteTrips.NONE }?.let { TimeUtils.formatDistance(it) }
+                    val distanceText = locations.commuteDistance(session, roadDistances)
+                        ?.takeIf { session.commuteTrips != CommuteTrips.NONE }?.let { TimeUtils.formatDistance(it) }
                     listOfNotNull(distanceText, session.commuteTrips?.label).forEach {
                         Badge(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant,

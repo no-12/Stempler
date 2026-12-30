@@ -3,14 +3,14 @@ package com.example
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
-import com.example.ui.components.HomeOfficeCard
+import com.example.ui.components.TaxCard
 import com.example.util.HomeOffice
 import com.example.util.HomeOfficeSummary
 import com.example.util.WorkBalance
@@ -81,17 +81,20 @@ class HomeOfficeTest {
     @Test
     fun `card explains what does not count`() {
         var summary by mutableStateOf(HomeOfficeSummary(1, 0))
-        var hasPrimaryWorkplace by mutableStateOf(true)
-        compose.setContent { HomeOfficeCard(summary, hasPrimaryWorkplace) }
-        compose.onNodeWithTag("home_office_days").assertTextEquals("1 Tag")
-        compose.onNodeWithTag("home_office_primary_hint").assertDoesNotExist()
-        compose.onNodeWithText("Arbeit zu Hause", substring = true).assertDoesNotExist()
+        compose.setContent { TaxCard(emptyList(), summary, hasPrimaryWorkplace = false) }
+        compose.onNodeWithText("1 Tag").assertExists()
+        // Nothing to set without any workplace but home
+        compose.onNodeWithTag("primary_workplace_hint").assertDoesNotExist()
+        compose.onNodeWithTag("tax_info").assertDoesNotExist()
 
         summary = HomeOfficeSummary(211, 3)
-        hasPrimaryWorkplace = false
-        compose.onNodeWithTag("home_office_days").assertTextEquals("211 Tage")
-        compose.onNodeWithText("3 weitere Tage mit Arbeit zu Hause zählen nicht.").assertExists()
-        compose.onNodeWithText("Für die Pauschale zählen höchstens 210 Tage im Jahr.").assertExists()
-        compose.onNodeWithTag("home_office_primary_hint").assertExists()
+        compose.onNodeWithText("211 Tage").assertExists()
+        compose.onNodeWithText("höchstens 210 Tage", substring = true).assertExists()
+        compose.onNodeWithTag("tax_info_toggle").performClick()
+        compose.onNodeWithText("3 weitere Tage mit Arbeit zu Hause", substring = true).assertExists()
+
+        summary = HomeOfficeSummary(0, 0)
+        compose.onNodeWithTag("home_office_row").assertDoesNotExist()
+        compose.onNodeWithText("Keine Arbeitstage in diesem Zeitraum.").assertExists()
     }
 }

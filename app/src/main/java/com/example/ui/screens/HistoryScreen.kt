@@ -157,7 +157,6 @@ fun HistoryScreen(
         EditSessionDialog(
             session = sessionToEdit!!,
             locations = locations,
-            schedule = schedule,
             onDismiss = { sessionToEdit = null },
             onSave = { updated ->
                 onUpdateSession(updated)
@@ -184,7 +183,6 @@ fun HistoryScreen(
             initialLocationId = defaultLocation.id,
             defaultTransportation = profile.defaultTransportation,
             locations = locations,
-            schedule = schedule,
             onDismiss = { newSessionDate = null },
             onSave = {
                 onManualAdd(it)

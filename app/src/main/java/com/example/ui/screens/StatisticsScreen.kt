@@ -31,12 +31,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Absence
 import com.example.data.model.RoadDistance
-import com.example.data.model.TransportOptions
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.ui.MainViewModel
-import com.example.ui.components.CommutesCard
-import com.example.ui.components.HomeOfficeCard
+import com.example.ui.components.TaxCard
 import com.example.ui.rememberToday
 import com.example.util.Commutes
 import com.example.util.HomeOffice
@@ -433,84 +431,7 @@ fun StatisticsScreen(
             }
         }
 
-        item { CommutesCard(commutes, schedule.hasPrimaryWorkplace(from, to)) }
-
-        item { HomeOfficeCard(homeOffice, schedule.hasPrimaryWorkplace(from, to)) }
-
-        // Commute Transport Breakdown (Transportmittel)
-        item {
-            val periodPrefix = if (isYearlyView) {
-                String.format(Locale.ROOT, "%04d", selectedYear)
-            } else {
-                String.format(Locale.ROOT, "%04d-%02d", selectedYear, selectedMonth)
-            }
-            val periodSessions = sessions.filter { it.date.startsWith(periodPrefix) && !it.transportation.isNullOrBlank() }
-            val transportCounts = mutableMapOf<String, Int>()
-            periodSessions.forEach { s ->
-                s.transportation?.let { t ->
-                    transportCounts[t] = (transportCounts[t] ?: 0) + 1
-                }
-            }
-            val totalCommutes = transportCounts.values.sum().coerceAtLeast(1)
-
-            Card(
-                modifier = Modifier.fillMaxWidth().testTag("transport_distribution_card"),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Gewählte Transportmittel (Anreise)",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    if (periodSessions.isEmpty()) {
-                        Text(
-                            text = "Keine Anreisen außerhalb von Home Office im gewählten Zeitraum.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        TransportOptions.OPTIONS.filter { it in transportCounts }.forEach { mode ->
-                            val count = transportCounts[mode] ?: 0
-                            val fraction = count.toFloat() / totalCommutes.toFloat()
-                            val pct = (fraction * 100).toInt()
-
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "${TimeUtils.getTransportEmoji(mode)} $mode",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = "$count Fahrten ($pct %)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                LinearProgressIndicator(
-                                    progress = { fraction },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(8.dp)
-                                        .clip(RoundedCornerShape(4.dp)),
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        item { TaxCard(commutes, homeOffice, schedule.hasPrimaryWorkplace(from, to)) }
 
         // Export / Share Button
         item {

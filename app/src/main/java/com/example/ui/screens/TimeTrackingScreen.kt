@@ -56,7 +56,6 @@ import com.example.ui.components.RfidTestDialog
 import com.example.ui.components.TransportSelectionDialog
 import com.example.ui.components.WorkSessionCard
 import com.example.util.TimeUtils
-import com.example.util.WorkSchedule
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,7 +64,7 @@ fun TimeTrackingScreen(
     activeSession: WorkSession?,
     liveDurationSeconds: Long,
     profile: UserProfile,
-    schedule: WorkSchedule,
+    period: WorkPeriod, // settings of today
     locations: List<WorkLocation>,
     roadDistances: List<RoadDistance>,
     today: String,
@@ -81,7 +80,6 @@ fun TimeTrackingScreen(
     onDeleteSession: (Long) -> Unit,
     onRefreshLocation: () -> Unit
 ) {
-    val period = schedule.settingsAt(today)
     // A manual choice wins over suggestions that arrive later
     var chosenLocationId by remember { mutableStateOf<Long?>(null) }
     val activeLocations = locations.filter { !it.isArchived }
@@ -455,7 +453,6 @@ fun TimeTrackingScreen(
             initialLocationId = suggestedLocation.id,
             defaultTransportation = profile.defaultTransportation,
             locations = locations,
-            schedule = schedule,
             onDismiss = { showManualDialog = false },
             onSave = {
                 onManualAdd(it)
@@ -479,7 +476,6 @@ fun TimeTrackingScreen(
         EditSessionDialog(
             session = sessionToEdit!!,
             locations = locations,
-            schedule = schedule,
             onDismiss = { sessionToEdit = null },
             onSave = { updated ->
                 onUpdateSession(updated)
