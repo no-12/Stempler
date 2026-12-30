@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -78,7 +79,7 @@ fun StatisticsScreen(
     onDateChange: (String) -> Unit
 ) {
     val context = LocalContext.current
-    var unit by remember { mutableStateOf(PeriodUnit.MONTH) }
+    var unit by rememberSaveable { mutableStateOf(PeriodUnit.MONTH) }
 
     val today = rememberToday()
     val (from, to) = unit.rangeAt(date)

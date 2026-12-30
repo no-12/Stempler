@@ -1,6 +1,7 @@
 package com.example.util
 
 import com.example.data.model.WorkSession
+import java.io.Serializable
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -15,15 +16,19 @@ data class SessionInput(
     val endDate: String?,
     val endTime: String?,
     val pauseMinutes: String
-) {
-    /** Returns a user-facing message, or null if the input is valid. */
-    fun validate(): String? {
+) : Serializable {
+    /**
+     * Returns a user-facing message, or null if the input is valid.
+     *
+     * @param stored the input before editing. Its times are accepted even if they lie within the same minute.
+     */
+    fun validate(stored: SessionInput? = null): String? {
         val pause = parsePause() ?: return "Pause bitte in ganzen Minuten angeben (z. B. 30)"
         val end = endMillis() ?: return null
         val durationMinutes = (end - startMillis()) / 60_000L
         return when {
-            durationMinutes <= 0 -> "Das Ende muss nach dem Start liegen. Bei Nachtschichten bitte das Enddatum anpassen."
-            pause > durationMinutes -> "Die Pause ist länger als die Arbeitszeit"
+            durationMinutes <= 0 && !(hasSameStart(stored) && hasSameEnd(stored)) -> "Das Ende muss nach dem Start liegen. Bei Nachtschichten bitte das Enddatum anpassen."
+            pause > durationMinutes.coerceAtLeast(0) -> "Die Pause ist länger als die Arbeitszeit"
             else -> null
         }
     }
@@ -39,22 +44,22 @@ data class SessionInput(
     /** Applies the input to [session]. Untouched times keep their seconds. */
     fun applyTo(session: WorkSession): WorkSession {
         val before = from(session)
-        val start = if (startTime == before.startTime) session.startTimeMillis else startMillis()
-        val end = if (endDate == before.endDate && endTime == before.endTime) session.endTimeMillis else endMillis()
+        val start = if (hasSameStart(before)) session.startTimeMillis else startMillis()
+        val end = if (hasSameEnd(before)) session.endTimeMillis else endMillis()
 
-        // Ending a session during a pause also ends the pause
-        val pauseStart = session.currentPauseStartMillis
-        val openPause = if (end != null && pauseStart != null) {
-            ((end - maxOf(pauseStart, start)) / 60_000L).toInt().coerceAtLeast(0)
-        } else 0
-
-        return session.copy(
+        val edited = session.copy(
             startTimeMillis = start,
             endTimeMillis = end,
-            pauseDurationMinutes = (parsePause() ?: 0) + openPause,
-            currentPauseStartMillis = if (end == null) pauseStart else null
+            pauseDurationMinutes = parsePause() ?: 0,
+            currentPauseStartMillis = session.currentPauseStartMillis?.coerceAtLeast(start)
         )
+        // Ending a session during a pause also ends the pause
+        return if (end == null) edited else edited.withPauseEnded(end)
     }
+
+    private fun hasSameStart(other: SessionInput?) = other != null && date == other.date && startTime == other.startTime
+
+    private fun hasSameEnd(other: SessionInput?) = other != null && endDate == other.endDate && endTime == other.endTime
 
     private fun parsePause(): Int? =
         if (pauseMinutes.isBlank()) 0 else pauseMinutes.trim().toIntOrNull()?.takeIf { it >= 0 }

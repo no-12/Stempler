@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -39,8 +40,8 @@ fun WorkPeriodsCard(
     onSave: (WorkPeriod) -> Unit,
     onDelete: (WorkPeriod) -> Unit
 ) {
-    var editing by remember { mutableStateOf<WorkPeriod?>(null) }
-    var deleting by remember { mutableStateOf<WorkPeriod?>(null) }
+    var editing by rememberSaveable { mutableStateOf<WorkPeriod?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<WorkPeriod?>(null) }
     val current = schedule.periodAt(today)
 
     SettingsListCard(
@@ -111,14 +112,14 @@ fun WorkPeriodDialog(
     onDismiss: () -> Unit,
     onSave: (WorkPeriod) -> Unit
 ) {
-    var validFrom by remember { mutableStateOf(period.validFrom) }
-    var hours by remember { mutableStateOf(formatHours(period.dailyTargetHours)) }
-    var workDays by remember { mutableStateOf(TimeUtils.parseWorkDaysCsv(period.regularWorkDaysCsv)) }
-    var rounding by remember { mutableStateOf(period.roundingMode) }
-    var federalState by remember { mutableStateOf(period.federalState) }
-    var leftoverExpiry by remember { mutableStateOf(period.leftoverExpiry) }
-    var primaryWorkplaceId by remember { mutableStateOf(period.primaryWorkplaceId) }
-    var vacation by remember { mutableStateOf(period.yearlyVacationAllowance.toString()) }
+    var validFrom by rememberSaveable { mutableStateOf(period.validFrom) }
+    var hours by rememberSaveable { mutableStateOf(TimeUtils.formatForInput(period.dailyTargetHours)) }
+    var workDays by rememberSaveable { mutableStateOf(TimeUtils.parseWorkDaysCsv(period.regularWorkDaysCsv)) }
+    var rounding by rememberSaveable { mutableStateOf(period.roundingMode) }
+    var federalState by rememberSaveable { mutableStateOf(period.federalState) }
+    var leftoverExpiry by rememberSaveable { mutableStateOf(period.leftoverExpiry) }
+    var primaryWorkplaceId by rememberSaveable { mutableStateOf(period.primaryWorkplaceId) }
+    var vacation by rememberSaveable { mutableStateOf(period.yearlyVacationAllowance.toString()) }
 
     val parsedHours = parseDecimal(hours)?.takeIf { it > 0 && it <= 24 }
     val parsedVacation = vacation.trim().toIntOrNull()?.takeIf { it in 0..366 }
@@ -295,8 +296,8 @@ fun VacationCard(
     initialYear: Int,
     onSaveAdjustment: (year: Int, days: Double) -> Unit
 ) {
-    var year by remember { mutableIntStateOf(initialYear) }
-    var showDialog by remember { mutableStateOf(false) }
+    var year by rememberSaveable { mutableIntStateOf(initialYear) }
+    var showDialog by rememberSaveable { mutableStateOf(false) }
     val account = accounts.of(year)
 
     AppCard(
@@ -320,7 +321,7 @@ fun VacationCard(
     }
 
     if (showDialog) {
-        var text by remember { mutableStateOf(if (account.extra == 0.0) "" else formatSigned(account.extra)) }
+        var text by rememberSaveable { mutableStateOf(if (account.extra == 0.0) "" else formatSigned(account.extra)) }
         val days = if (text.isBlank()) 0.0 else parseDecimal(text)?.takeIf { it in -366.0..366.0 }
         AppDialog(
             title = "Zusatztage $year",
@@ -367,7 +368,7 @@ private fun VacationAccount.breakdown(): String = buildString {
     if (extra != 0.0) append(" ${if (extra > 0) "+" else "−"} ${TimeUtils.formatDays(Math.abs(extra))} Zusatztage")
 }
 
-private fun formatSigned(days: Double) = (if (days > 0) "+" else "") + TimeUtils.formatDays(days)
+private fun formatSigned(days: Double) = (if (days > 0) "+" else "") + TimeUtils.formatForInput(days)
 
 /** Read-only field that opens a menu with all options. */
 @OptIn(ExperimentalMaterial3Api::class)

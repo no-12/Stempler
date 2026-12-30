@@ -81,15 +81,8 @@ object TimeUtils {
     fun calculateNetMinutes(session: WorkSession, currentMillis: Long = System.currentTimeMillis()): Int {
         val endTime = session.endTimeMillis ?: currentMillis
         val rawMinutes = ((endTime - session.startTimeMillis) / 60000L).toInt().coerceAtLeast(0)
-        
-        var pause = session.pauseDurationMinutes
-        if (session.currentPauseStartMillis != null) {
-            // Measured up to the end of the session, a pause never outlasts it
-            val ongoingPauseMinutes = ((endTime - session.currentPauseStartMillis) / 60000L).toInt().coerceAtLeast(0)
-            pause += ongoingPauseMinutes
-        }
-
-        return (rawMinutes - pause).coerceAtLeast(0)
+        // Measured up to the end of the session, a pause never outlasts it
+        return (rawMinutes - session.pauseMinutes(endTime)).coerceAtLeast(0)
     }
 
     /**
@@ -108,8 +101,13 @@ object TimeUtils {
     }
 
     /** "30", "26,5" or "29,83": no more decimals than needed. */
-    fun formatDays(days: Double): String =
-        DecimalFormat("0.##", DecimalFormatSymbols(Locale.GERMAN)).format(days)
+    fun formatDays(days: Double): String = formatDecimal(days, maxDecimals = 2)
+
+    /** Text for an input field: not rounded, so that saving an untouched field does not change the value. */
+    fun formatForInput(value: Double): String = formatDecimal(value, maxDecimals = 12)
+
+    private fun formatDecimal(value: Double, maxDecimals: Int): String =
+        DecimalFormat("0." + "#".repeat(maxDecimals), DecimalFormatSymbols(Locale.GERMAN)).format(value)
 
     fun formatDecimalHours(hours: Double): String {
         return String.format(Locale.GERMAN, "%.2f h", hours)
@@ -173,5 +171,5 @@ object TimeUtils {
         if (distance.isRoad) "${formatKm(distance.km)} km" else String.format(Locale.GERMAN, "%.1f km Luftlinie", distance.km)
 
     /** With as many decimals as needed, up to two. */
-    fun formatKm(km: Double): String = DecimalFormat("0.##", DecimalFormatSymbols(Locale.GERMAN)).format(km)
+    fun formatKm(km: Double): String = formatDecimal(km, maxDecimals = 2)
 }

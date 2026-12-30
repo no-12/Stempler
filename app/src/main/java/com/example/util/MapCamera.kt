@@ -1,5 +1,6 @@
 package com.example.util
 
+import java.io.Serializable
 import kotlin.math.PI
 import kotlin.math.atan
 import kotlin.math.cos
@@ -14,7 +15,7 @@ import kotlin.math.tan
  * Visible part of a Web Mercator map: the world is 256 * 2^[zoom] pixels wide.
  * All offsets are pixels from the center of the map.
  */
-data class MapCamera(val latitude: Double, val longitude: Double, val zoom: Double) {
+data class MapCamera(val latitude: Double, val longitude: Double, val zoom: Double) : Serializable {
 
     /** Zoom level of the tiles, which are drawn at one to two times their size. */
     val tileZoom: Int get() = floor(zoom).toInt().coerceAtMost(MAX_TILE_ZOOM)

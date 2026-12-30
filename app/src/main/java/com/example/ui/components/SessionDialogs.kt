@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -92,14 +93,14 @@ private fun SessionFormDialog(
     onDismiss: () -> Unit,
     onSave: (input: SessionInput, edited: WorkSession) -> Unit
 ) {
-    var input by remember { mutableStateOf(initialInput) }
-    var locationId by remember { mutableStateOf(initial.locationId) }
-    var homeId by remember { mutableStateOf(initial.homeId ?: locations.currentHome()?.id) }
-    var transportation by remember { mutableStateOf(initial.transportation) }
-    var tripsDiffer by remember { mutableStateOf(initial.commuteTrips != null) }
-    var commuteTrips by remember { mutableStateOf(initial.commuteTrips) }
-    var notes by remember { mutableStateOf(initial.notes) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var input by rememberSaveable { mutableStateOf(initialInput) }
+    var locationId by rememberSaveable { mutableStateOf(initial.locationId) }
+    var homeId by rememberSaveable { mutableStateOf(initial.homeId ?: locations.currentHome()?.id) }
+    var transportation by rememberSaveable { mutableStateOf(initial.transportation) }
+    var tripsDiffer by rememberSaveable { mutableStateOf(initial.commuteTrips != null) }
+    var commuteTrips by rememberSaveable { mutableStateOf(initial.commuteTrips) }
+    var notes by rememberSaveable { mutableStateOf(initial.notes) }
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
     val isHome = locations.firstOrNull { it.id == locationId }?.isHome == true
     // Previous homes stay selectable for entries from the time before moving
@@ -112,7 +113,7 @@ private fun SessionFormDialog(
         confirmText = saveLabel,
         onConfirm = {
             val differs = tripsDiffer && !isHome
-            errorMessage = input.validate()
+            errorMessage = input.validate(stored = initialInput)
             if (errorMessage == null) {
                 onSave(
                     input,

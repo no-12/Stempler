@@ -17,8 +17,8 @@ import com.example.util.WorkSchedule
 import java.util.Locale
 
 @Composable
-fun AbsenceCard(absence: Absence, schedule: WorkSchedule, onDelete: () -> Unit) {
-    val effectiveDays = WorkBalance.absenceDays(absence, schedule)
+fun AbsenceCard(absence: Absence, allAbsences: List<Absence>, schedule: WorkSchedule, onDelete: () -> Unit) {
+    val effectiveDays = WorkBalance.absenceDays(absence, schedule, allAbsences)
 
     AppCard(modifier = Modifier.testTag("absence_card_${absence.id}"), isCompact = true) {
         Row(

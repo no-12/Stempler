@@ -18,6 +18,9 @@ interface WorkSessionDao {
     @Query("SELECT * FROM work_sessions WHERE date = :date ORDER BY startTimeMillis ASC")
     fun getSessionsForDate(date: String): Flow<List<WorkSession>>
 
+    @Query("SELECT * FROM work_sessions WHERE id = :id")
+    suspend fun getSession(id: Long): WorkSession?
+
     @Query("SELECT * FROM work_sessions WHERE endTimeMillis IS NULL ORDER BY startTimeMillis DESC LIMIT 1")
     suspend fun getActiveSession(): WorkSession?
 

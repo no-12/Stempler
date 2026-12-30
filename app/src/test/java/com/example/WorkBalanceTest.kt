@@ -256,4 +256,23 @@ class WorkBalanceTest {
         val sessions = (1..5).map { WorkSession(date = "2026-06-0$it", startTimeMillis = 0, endTimeMillis = 462 * 60_000L, locationId = 1) }
         assertEquals("0,00 h", TimeUtils.formatDecimalHours(balance(sessions, today = "2026-06-06", schedule = schedule).overtimeHours))
     }
+
+    @Test
+    fun `sickness during a vacation does not use it up`() {
+        fun vacationDays(sick: Absence, vacation: Absence = absence("2026-06-08", "2026-06-12")): Double {
+            val all = listOf(vacation, sick)
+            val total = WorkBalance.absenceDays(all, AbsenceType.URLAUB, fullTime, june.first, june.second)
+            // The card of the vacation shows the same as the statistics
+            assertEquals(total, WorkBalance.absenceDays(vacation, fullTime, all), 0.0)
+            return total
+        }
+        val sick = absence("2026-06-10", "2026-06-10", AbsenceType.KRANKHEIT)
+        assertEquals(4.0, vacationDays(sick), 0.0)
+        assertEquals(4.5, vacationDays(sick.copy(isHalfDay = true)), 0.0)
+        // Half a day off and half a day sick fit into one day
+        assertEquals(0.5, vacationDays(sick.copy(isHalfDay = true), absence("2026-06-10", "2026-06-10", half = true)), 0.0)
+        // Only sickness gives vacation back
+        assertEquals(5.0, vacationDays(sick.copy(type = AbsenceType.SONDERURLAUB)), 0.0)
+        assertEquals(1.0, WorkBalance.absenceDays(sick, fullTime, listOf(absence("2026-06-08", "2026-06-12"))), 0.0)
+    }
 }

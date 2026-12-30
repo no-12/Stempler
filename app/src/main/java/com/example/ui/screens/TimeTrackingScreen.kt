@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -67,12 +68,12 @@ fun TimeTrackingScreen(
     onResumeWork: () -> Unit,
     onStopWork: () -> Unit,
     onSimulateRfid: (String) -> Unit,
-    onUpdateSession: (WorkSession) -> Unit,
+    onUpdateSession: (before: WorkSession, after: WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
     onRefreshLocation: () -> Unit
 ) {
     // A manual choice wins over suggestions that arrive later
-    var chosenLocationId by remember { mutableStateOf<Long?>(null) }
+    var chosenLocationId by rememberSaveable { mutableStateOf<Long?>(null) }
     val activeLocations = locations.filter { !it.isArchived }
     // Null only until the locations are loaded
     val suggestedLocation = activeLocations.firstOrNull { it.id == suggestedLocationId }
@@ -83,10 +84,10 @@ fun TimeTrackingScreen(
     // Calculated here because liveDurationSeconds recomposes this every second, so that a running
     // session keeps counting. The card itself would be skipped as long as the list is the same.
     val netMinutesToday = todaySessions.map { TimeUtils.calculateNetMinutes(it) }
-    var showRfidDialog by remember { mutableStateOf(false) }
-    var showTransportPrompt by remember { mutableStateOf(false) }
-    var sessionToEdit by remember { mutableStateOf<WorkSession?>(null) }
-    var sessionToDelete by remember { mutableStateOf<WorkSession?>(null) }
+    var showRfidDialog by rememberSaveable { mutableStateOf(false) }
+    var showTransportPrompt by rememberSaveable { mutableStateOf(false) }
+    var sessionToEdit by rememberSaveable { mutableStateOf<WorkSession?>(null) }
+    var sessionToDelete by rememberSaveable { mutableStateOf<WorkSession?>(null) }
 
     LaunchedEffect(activeSession?.id) {
         if (activeSession != null) chosenLocationId = null
@@ -427,13 +428,13 @@ fun TimeTrackingScreen(
         )
     }
 
-    if (sessionToEdit != null) {
+    sessionToEdit?.let { session ->
         EditSessionDialog(
-            session = sessionToEdit!!,
+            session = session,
             locations = locations,
             onDismiss = { sessionToEdit = null },
             onSave = { updated ->
-                onUpdateSession(updated)
+                onUpdateSession(session, updated)
                 sessionToEdit = null
             }
         )

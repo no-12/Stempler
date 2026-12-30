@@ -1,5 +1,9 @@
 package com.example
 
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performScrollTo
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -106,5 +110,50 @@ class MainAppTest {
                 runBlocking { repository.updateProfile { it.copy(registeredTagUid = uid) } }
                 waitForState(state)
             }
+    }
+
+    private fun rotate() {
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun `tab and a form that is being filled in survive a rotation`() {
+        compose.onNodeWithTag("nav_item_history").performClick()
+        compose.onNodeWithTag("history_add").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("add_session_item").performClick()
+        compose.onNodeWithTag("manual_notes_input").performScrollTo().performTextReplacement("Kunde")
+        rotate()
+        compose.onNodeWithTag("manual_notes_input").performScrollTo().assertTextContains("Kunde")
+        compose.onNodeWithTag("cancel_manual_session_button").performClick()
+        compose.onNodeWithTag("nav_item_history").assertIsSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun `forms and map of the settings survive a rotation`() {
+        compose.onNodeWithTag("nav_item_profile").performClick()
+        compose.onNodeWithTag("add_location_button").performClick()
+        compose.onNodeWithTag("location_name").performTextReplacement("Kunde X")
+        compose.onNodeWithTag("road_km_1").performScrollTo().performTextReplacement("23,4")
+        compose.onNodeWithTag("location_set_position").performScrollTo().performClick()
+        compose.onNodeWithTag("map_lat_input").performTextReplacement("50.5")
+        compose.onNodeWithTag("map_lng_input").performTextReplacement("8.5")
+        rotate()
+        compose.onNodeWithTag("map_lat_input").assertTextContains("50.5")
+        compose.onNodeWithTag("save_position").performClick()
+        compose.onNodeWithTag("location_name").performScrollTo().assertTextContains("Kunde X")
+        compose.onNodeWithTag("road_km_1").performScrollTo().assertTextContains("23,4")
+        compose.onNodeWithTag("dismiss_dialog").performClick()
+
+        compose.onNodeWithTag("profile_screen").performScrollToNode(hasTestTag("add_period_button"))
+        compose.onNodeWithTag("add_period_button").performClick()
+        compose.onNodeWithTag("period_hours").performScrollTo().performTextReplacement("7,25")
+        compose.onNodeWithTag("period_day_5").performScrollTo().performClick()
+        rotate()
+        compose.onNodeWithTag("period_hours").performScrollTo().assertTextContains("7,25")
+        compose.onNodeWithTag("period_day_5").performScrollTo().assertIsNotSelected()
     }
 }

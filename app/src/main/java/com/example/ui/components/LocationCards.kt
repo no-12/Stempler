@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -52,9 +53,9 @@ fun LocationsCard(
     onDelete: (WorkLocation) -> Unit,
     onRestore: (WorkLocation) -> Unit
 ) {
-    var editing by remember { mutableStateOf<WorkLocation?>(null) }
-    var deleting by remember { mutableStateOf<WorkLocation?>(null) }
-    var showArchived by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<WorkLocation?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<WorkLocation?>(null) }
+    var showArchived by rememberSaveable { mutableStateOf(false) }
     val (archived, active) = locations.partition { it.isArchived }
 
     SettingsListCard(
@@ -166,14 +167,14 @@ private fun LocationDialog(
     onSave: (WorkLocation, roadKm: Map<Long, Double?>) -> Unit
 ) {
     // A new location cannot have been reached from a former home
-    val roadHomes = remember { homes.filter { location.id != 0L || !it.isArchived } }
-    val roadTexts = remember {
-        val known = roadDistances.filter { it.locationId == location.id }.associate { it.homeId to TimeUtils.formatKm(it.km) }
-        mutableStateMapOf<Long, String>().apply { roadHomes.forEach { put(it.id, known[it.id].orEmpty()) } }
+    val roadHomes = remember(homes) { homes.filter { location.id != 0L || !it.isArchived } }
+    var roadTexts by rememberSaveable {
+        val known = roadDistances.filter { it.locationId == location.id }.associate { it.homeId to TimeUtils.formatForInput(it.km) }
+        mutableStateOf(roadHomes.associate { it.id to known[it.id].orEmpty() })
     }
-    var draft by remember { mutableStateOf(location) }
-    var showPicker by remember { mutableStateOf(false) }
-    var tagError by remember { mutableStateOf<String?>(null) }
+    var draft by rememberSaveable { mutableStateOf(location) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    var tagError by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(tagReader.readUid) {
         tagReader.readUid?.let {
@@ -259,9 +260,9 @@ private fun LocationDialog(
             roadHomes.forEach { home ->
                 RoadDistanceField(
                     home = home,
-                    text = roadTexts.getValue(home.id),
+                    text = roadTexts[home.id].orEmpty(),
                     straightLineKm = draft.distanceKmTo(home),
-                    onChange = { roadTexts[home.id] = it }
+                    onChange = { roadTexts = roadTexts + (home.id to it) }
                 )
             }
         }

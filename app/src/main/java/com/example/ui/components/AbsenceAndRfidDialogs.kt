@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -19,13 +20,13 @@ fun AddAbsenceDialog(
     onDismiss: () -> Unit,
     onSave: (Absence) -> Unit
 ) {
-    var startDate by remember { mutableStateOf(initialDate) }
+    var startDate by rememberSaveable { mutableStateOf(initialDate) }
     // null: the absence only lasts one day
-    var endDate by remember { mutableStateOf<String?>(null) }
-    var type by remember { mutableStateOf(AbsenceType.URLAUB) }
-    var isHalfDay by remember { mutableStateOf(false) }
-    var notes by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var endDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var type by rememberSaveable { mutableStateOf(AbsenceType.URLAUB) }
+    var isHalfDay by rememberSaveable { mutableStateOf(false) }
+    var notes by rememberSaveable { mutableStateOf("") }
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
     AppDialog(
         title = "Abwesenheit eintragen",
@@ -116,7 +117,7 @@ fun RfidTestDialog(
     onSimulateScan: (String) -> Unit
 ) {
     val hasTag = registeredUid.isNotBlank()
-    var customUid by remember { mutableStateOf(registeredUid) }
+    var customUid by rememberSaveable { mutableStateOf(registeredUid) }
 
     AppDialog(
         title = "RFID / NFC Scan",
