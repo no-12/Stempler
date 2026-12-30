@@ -38,7 +38,7 @@ class TimeTrackingScreenTest {
         profile = UserProfile(), period = period, locations = emptyList(), roadDistances = emptyList(),
         today = "2026-09-22", todaySessions = sessions, suggestedLocationId = 1,
         onStartWork = { _, _ -> }, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onSimulateRfid = {},
-        onManualAdd = {}, onUpdateSession = {}, onDeleteSession = {}, onRefreshLocation = {}
+        onUpdateSession = {}, onDeleteSession = {}, onRefreshLocation = {}
     )
 
     @Test
