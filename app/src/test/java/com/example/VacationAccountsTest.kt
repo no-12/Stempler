@@ -4,8 +4,8 @@ import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.LeftoverExpiry
 import com.example.data.model.WorkPeriod
-import com.example.util.VacationAccounts
-import com.example.util.WorkSchedule
+import com.example.domain.VacationAccounts
+import com.example.domain.WorkSchedule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

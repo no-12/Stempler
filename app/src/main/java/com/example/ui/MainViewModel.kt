@@ -7,7 +7,7 @@ import com.example.data.repository.TagScanResult
 import com.example.data.repository.WorkRepository
 import com.example.location.PlaceSuggester
 import com.example.ui.theme.ThemeMode
-import com.example.util.TagScanFilter
+import com.example.nfc.TagScanFilter
 import com.example.util.TimeUtils
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted

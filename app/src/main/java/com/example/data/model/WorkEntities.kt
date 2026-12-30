@@ -153,7 +153,11 @@ data class RoadDistance(
 )
 
 /** @property isRoad false for the straight line, which is only used until a road distance is entered. */
-data class CommuteDistance(val km: Double, val isRoad: Boolean)
+data class CommuteDistance(val km: Double, val isRoad: Boolean) {
+    /** "23,4 km", or "11,1 km Luftlinie" as long as no road distance is entered. */
+    val text: String
+        get() = if (isRoad) "${TimeUtils.formatKm(km)} km" else String.format(Locale.GERMAN, "%.1f km Luftlinie", km)
+}
 
 fun WorkLocation.commuteDistance(home: WorkLocation, roads: List<RoadDistance>): CommuteDistance? =
     roads.firstOrNull { it.homeId == home.id && it.locationId == id }?.let { CommuteDistance(it.km, isRoad = true) }
@@ -187,7 +191,9 @@ data class Absence(
     val type: AbsenceType,
     val isHalfDay: Boolean = false,
     val notes: String = ""
-) : Serializable
+) : Serializable {
+    val label: String get() = if (isHalfDay) "${type.displayName} (halber Tag)" else type.displayName
+}
 
 enum class RoundingMode(val minutes: Int, val displayName: String) {
     EXACT(1, "Minutengenau (keine Rundung)"),

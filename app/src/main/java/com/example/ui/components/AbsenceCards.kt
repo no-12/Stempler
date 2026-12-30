@@ -12,8 +12,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.Absence
 import com.example.util.TimeUtils
-import com.example.util.WorkBalance
-import com.example.util.WorkSchedule
+import com.example.domain.WorkBalance
+import com.example.domain.WorkSchedule
 import java.util.Locale
 
 @Composable

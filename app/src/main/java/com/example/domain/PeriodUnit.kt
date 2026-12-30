@@ -1,4 +1,4 @@
-package com.example.util
+package com.example.domain
 
 import java.text.SimpleDateFormat
 import java.util.GregorianCalendar

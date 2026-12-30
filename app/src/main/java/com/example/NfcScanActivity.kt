@@ -4,7 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
-import com.example.util.scannedTagUid
+import com.example.nfc.scannedTagUid
 import kotlinx.coroutines.launch
 
 /**

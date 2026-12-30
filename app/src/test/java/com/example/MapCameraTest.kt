@@ -1,7 +1,7 @@
 package com.example
 
-import com.example.util.MapCamera
-import com.example.util.TileKey
+import com.example.location.MapCamera
+import com.example.location.TileKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

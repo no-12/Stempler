@@ -54,8 +54,8 @@ import com.example.ui.components.RfidTestDialog
 import com.example.ui.components.TransportSelectionDialog
 import com.example.ui.components.WorkSessionCard
 import com.example.util.TimeUtils
-import com.example.util.WorkedTime
-import com.example.util.workedTime
+import com.example.domain.WorkedTime
+import com.example.domain.workedTime
 import java.util.Locale
 
 @Composable

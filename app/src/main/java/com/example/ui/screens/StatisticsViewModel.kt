@@ -6,9 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.repository.WorkRepository
 import com.example.ui.asScreenState
 import com.example.ui.today
-import com.example.util.PeriodReport
-import com.example.util.PeriodUnit
-import com.example.util.WorkBalance
+import com.example.domain.PeriodReport
+import com.example.domain.PeriodUnit
+import com.example.domain.WorkBalance
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

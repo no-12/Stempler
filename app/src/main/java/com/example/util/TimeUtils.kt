@@ -1,19 +1,11 @@
 package com.example.util
 
-import com.example.data.model.CommuteDistance
-import com.example.data.model.Absence
-import com.example.data.model.AbsenceType
-import com.example.data.model.RoundingMode
-import com.example.data.model.UserProfile
-import com.example.data.model.WorkLocation
-import com.example.data.model.WorkSession
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import kotlin.math.roundToInt
 
 object TimeUtils {
 
@@ -75,25 +67,6 @@ object TimeUtils {
     private fun utcDateFormat() =
         SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }
 
-    /**
-     * Calculates net worked minutes for a session.
-     */
-    fun calculateNetMinutes(session: WorkSession, currentMillis: Long = System.currentTimeMillis()): Int {
-        val endTime = session.endTimeMillis ?: currentMillis
-        val rawMinutes = ((endTime - session.startTimeMillis) / 60000L).toInt().coerceAtLeast(0)
-        // Measured up to the end of the session, a pause never outlasts it
-        return (rawMinutes - session.pauseMinutes(endTime)).coerceAtLeast(0)
-    }
-
-    /**
-     * Rounds minutes according to the specified RoundingMode.
-     */
-    fun roundMinutes(minutes: Int, mode: RoundingMode): Int {
-        if (mode == RoundingMode.EXACT || mode.minutes <= 1) return minutes
-        val step = mode.minutes.toDouble()
-        return ((minutes / step).roundToInt() * mode.minutes).coerceAtLeast(0)
-    }
-
     fun formatDuration(totalMinutes: Int): String {
         val hours = totalMinutes / 60
         val mins = totalMinutes % 60
@@ -148,10 +121,9 @@ object TimeUtils {
         return (results[0] / 1000.0)
     }
 
-    /** "23,4 km", or "11,1 km Luftlinie" as long as no road distance is entered. */
-    fun formatDistance(distance: CommuteDistance): String =
-        if (distance.isRoad) "${formatKm(distance.km)} km" else String.format(Locale.GERMAN, "%.1f km Luftlinie", distance.km)
-
     /** With as many decimals as needed, up to two. */
     fun formatKm(km: Double): String = formatDecimal(km, maxDecimals = 2)
 }
+
+/** Accepts "7,5" as well as "7.5". */
+fun parseDecimal(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }

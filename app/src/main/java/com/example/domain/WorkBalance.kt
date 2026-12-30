@@ -1,4 +1,4 @@
-package com.example.util
+package com.example.domain
 
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
@@ -232,7 +232,7 @@ object WorkBalance {
                 absences = if (schedule.isWorkDay(day)) {
                     normalizedAbsences.filter { day in it.startDate..it.endDate }
                 } else emptyList(),
-                workedMinutes = sessionsByDate[day]?.sumOf { TimeUtils.calculateNetMinutes(it) }
+                workedMinutes = sessionsByDate[day]?.sumOf { it.netMinutes() }
             )
         }
     }

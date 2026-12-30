@@ -19,7 +19,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
@@ -103,17 +102,17 @@ class TimeTrackingViewModel(
         }
     }
 
-    fun pauseWork() = changeActiveSession("Pause gestartet") { repository.pauseWork(it) }
+    fun pauseWork() = changeActiveSession("Pause gestartet") { repository.pauseWork() }
 
-    fun resumeWork() = changeActiveSession("Pause beendet – Weiter geht's!") { repository.resumeWork(it) }
+    fun resumeWork() = changeActiveSession("Pause beendet – Weiter geht's!") { repository.resumeWork() }
 
-    fun stopWork() = changeActiveSession("Arbeitstag beendet und gespeichert") { repository.stopWork(it) }
+    fun stopWork() = changeActiveSession("Arbeitstag beendet und gespeichert") { repository.stopWork() }
 
-    fun endForgottenWork() = changeActiveSession("Ende geschätzt, bitte prüfen") { repository.endForgottenWork(it) }
+    fun endForgottenWork() = changeActiveSession("Ende geschätzt, bitte prüfen") { repository.endForgottenWork() }
 
-    private fun changeActiveSession(message: String, change: suspend (WorkSession) -> Unit) {
+    private fun changeActiveSession(message: String, change: suspend () -> WorkSession?) {
         viewModelScope.launch {
-            change(repository.activeSession.first() ?: return@launch)
+            change() ?: return@launch // e.g. a tag scan was faster
             notifier.vibrate()
             notifier.show(message)
         }

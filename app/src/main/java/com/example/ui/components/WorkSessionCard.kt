@@ -20,7 +20,7 @@ import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.data.model.commuteDistance
 import com.example.util.TimeUtils
-import com.example.util.workedTime
+import com.example.domain.workedTime
 
 /**
  * Shared card component for displaying and editing recorded work sessions.
@@ -62,7 +62,7 @@ fun WorkSessionCard(
                     fontWeight = FontWeight.Bold
                 )
                 val distanceText = locations.commuteDistance(session, roadDistances)
-                    ?.takeIf { session.commuteTrips != CommuteTrips.NONE }?.let { TimeUtils.formatDistance(it) }
+                    ?.takeIf { session.commuteTrips != CommuteTrips.NONE }?.text
                 listOfNotNull(distanceText, session.commuteTrips?.label).forEach {
                     Badge(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,

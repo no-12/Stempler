@@ -1,4 +1,4 @@
-package com.example.util
+package com.example.domain
 
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
@@ -34,8 +34,8 @@ object HomeOffice {
             .groupBy { it.date }
             .filterValues { day -> day.any { it.locationId in homeIds } }
         val counting = daysAtHome.count { (date, day) ->
-            val atHome = day.filter { it.locationId in homeIds }.sumOf { TimeUtils.calculateNetMinutes(it) }
-            val total = day.sumOf { TimeUtils.calculateNetMinutes(it) }
+            val atHome = day.filter { it.locationId in homeIds }.sumOf { it.netMinutes() }
+            val total = day.sumOf { it.netMinutes() }
             val primaryId = schedule.settingsAt(date).primaryWorkplaceId
             atHome * 2 > total && day.none { it.locationId == primaryId }
         }

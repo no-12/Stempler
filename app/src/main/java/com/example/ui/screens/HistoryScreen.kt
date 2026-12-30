@@ -47,9 +47,9 @@ import com.example.ui.components.MonthCalendarCard
 import com.example.ui.components.WorkSessionCard
 import com.example.ui.components.collapsingHeight
 import com.example.util.TimeUtils
-import com.example.util.WorkBalance
-import com.example.util.WorkSchedule
-import com.example.util.workedTime
+import com.example.domain.WorkBalance
+import com.example.domain.WorkSchedule
+import com.example.domain.workedTime
 
 private enum class HistoryFilter(val label: String) {
     ALL("Alle"),

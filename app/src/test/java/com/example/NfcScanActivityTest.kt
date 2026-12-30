@@ -15,8 +15,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.WorkDatabase
 import com.example.data.model.UserProfile
 import com.example.data.repository.WorkRepository
-import com.example.util.NfcScanComponent
-import com.example.util.scannedTagUid
+import com.example.nfc.NfcScanComponent
+import com.example.nfc.scannedTagUid
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

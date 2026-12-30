@@ -1,4 +1,4 @@
-package com.example.util
+package com.example.nfc
 
 /**
  * Holding a tag to the phone can report it several times in a row. Every report extends the time

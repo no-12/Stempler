@@ -1,4 +1,4 @@
-package com.example.util
+package com.example.nfc
 
 import android.content.Intent
 import android.nfc.NfcAdapter

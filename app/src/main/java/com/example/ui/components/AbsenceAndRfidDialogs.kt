@@ -139,7 +139,7 @@ fun RfidTestDialog(
         HintText(
             "Halte deinen RFID-Chip an die Geräterückseite – die App erfasst Start, Pause oder Ende sofort ohne manuelle Klicks."
         )
-        Divider()
+        HorizontalDivider()
         Text(
             text = "Emulator- / Schnelltest:",
             style = MaterialTheme.typography.titleSmall

@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.util.DayHours
+import com.example.domain.DayHours
 import com.example.util.TimeUtils
 
 /** The working time of every day of a week, with absences and public holidays. */
@@ -25,7 +25,7 @@ fun WeekDaysCard(days: List<DayHours>) {
         days.forEach { (day, worked) ->
             val isWorked = day.workedMinutes != null
             val notes = listOfNotNull(day.holiday) +
-                day.absences.map { it.type.displayName + if (it.isHalfDay) " (halber Tag)" else "" }
+                day.absences.map { it.label }
             Column(
                 Modifier
                     // Days off stay in the background, as in the calendar

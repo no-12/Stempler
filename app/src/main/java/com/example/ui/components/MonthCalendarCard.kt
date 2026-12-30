@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
@@ -29,7 +27,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -38,11 +35,11 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.WorkSession
-import com.example.util.CalendarDay
-import com.example.util.PeriodUnit
+import com.example.domain.CalendarDay
+import com.example.domain.PeriodUnit
 import com.example.util.TimeUtils
-import com.example.util.WorkBalance
-import com.example.util.WorkSchedule
+import com.example.domain.WorkBalance
+import com.example.domain.WorkSchedule
 import java.text.SimpleDateFormat
 import java.util.GregorianCalendar
 import java.util.Locale
@@ -71,7 +68,7 @@ private fun CalendarDay.marks(): List<DayMark> = buildList {
 
 private fun CalendarDay.details(): List<String> = buildList {
     holiday?.let { add("Feiertag: $it") }
-    absences.forEach { add(it.type.displayName + if (it.isHalfDay) " (halber Tag)" else "") }
+    absences.forEach { add(it.label) }
     workedMinutes?.let { add("Arbeit: ${TimeUtils.formatDuration(it)}") }
     if (isEmpty()) add("Keine Einträge")
 }

@@ -11,10 +11,10 @@ import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
 import com.example.ui.components.WorkplacesCard
-import com.example.util.Commutes
-import com.example.util.HomeOfficeSummary
-import com.example.util.WorkBalance
-import com.example.util.WorkSchedule
+import com.example.domain.Commutes
+import com.example.domain.HomeOfficeSummary
+import com.example.domain.WorkBalance
+import com.example.domain.WorkSchedule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

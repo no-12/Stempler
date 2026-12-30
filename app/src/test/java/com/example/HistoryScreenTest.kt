@@ -21,8 +21,7 @@ import com.example.ui.screens.HistoryContent
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HistoryUiState
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import com.example.util.WorkSchedule
+import com.example.domain.WorkSchedule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

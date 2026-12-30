@@ -8,8 +8,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.TrendingDown
-import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.components.KpiCard
-import com.example.util.PeriodUnit
+import com.example.domain.PeriodUnit
 import com.example.ui.components.PeriodSwitcher
 import com.example.ui.components.AppCard
 import com.example.ui.components.WeekDaysCard
@@ -106,7 +106,7 @@ fun StatisticsScreen(
                     )
                     KpiCard(
                         label = "Überstunden",
-                        icon = if (isPositiveOvertime) Icons.Default.TrendingUp else Icons.Default.TrendingDown,
+                        icon = if (isPositiveOvertime) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
                         value = (if (overtime > 0) "+" else "") + TimeUtils.formatDecimalHours(overtime),
                         hints = listOf(overview.balance.countedUntil?.let { "Stand: ${TimeUtils.formatShortDate(it)}" } ?: "Noch kein Soll fällig"),
                         iconTint = overtimeColor,

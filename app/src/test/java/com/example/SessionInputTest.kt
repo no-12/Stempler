@@ -1,7 +1,8 @@
 package com.example
 
 import com.example.data.model.WorkSession
-import com.example.util.SessionInput
+import com.example.domain.SessionInput
+import com.example.domain.netMinutes
 import com.example.util.TimeUtils
 import com.example.util.parseDecimal
 import org.junit.Assert.assertEquals
@@ -13,7 +14,7 @@ class SessionInputTest {
 
     private val day = SessionInput("2026-06-01", "08:00", null, "16:30", "30")
 
-    private fun netMinutes(session: WorkSession) = TimeUtils.calculateNetMinutes(session)
+    private fun netMinutes(session: WorkSession) = session.netMinutes()
 
     @Test
     fun `valid input becomes a session`() {

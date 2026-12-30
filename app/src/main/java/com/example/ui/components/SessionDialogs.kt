@@ -19,11 +19,11 @@ import com.example.data.model.CommuteTrips
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.data.model.currentHome
-import com.example.util.SessionInput
+import com.example.domain.SessionInput
 import com.example.util.TimeUtils
-import com.example.util.WorkBalance
-import com.example.util.findOverlap
-import com.example.util.overlapMessage
+import com.example.domain.WorkBalance
+import com.example.domain.findOverlap
+import com.example.domain.overlapMessage
 
 /** Which session is being corrected or deleted. */
 @Stable

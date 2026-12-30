@@ -1,6 +1,6 @@
 package com.example
 
-import com.example.util.SessionInput
+import com.example.domain.SessionInput
 import com.example.data.model.WorkPeriod
 import android.content.Context
 import androidx.room.Room
@@ -11,6 +11,8 @@ import com.example.data.model.UserProfile
 import com.example.data.model.WorkSession
 import com.example.data.repository.TagScanResult
 import com.example.data.repository.WorkRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -53,11 +55,48 @@ class TagScanTest {
     fun `scan during a pause resumes work`() = runBlocking {
         registerTag()
         repository.startWork(locationId("Office"))
-        repository.pauseWork(sessions().single())
+        repository.pauseWork()
         assertEquals(TagScanResult.Resumed, scan("04:5B"))
         val session = sessions().single()
         assertNull(session.currentPauseStartMillis)
         assertNull(session.endTimeMillis)
+    }
+
+    @Test
+    fun `buttons only change what the database says, not what the screen still shows`() = runBlocking {
+        registerTag()
+        assertNull(repository.pauseWork())
+        assertNull(repository.stopWork())
+
+        repository.startWork(locationId("Office"))
+        assertNull(repository.resumeWork())
+        val paused = repository.pauseWork()
+        assertNull(repository.pauseWork())
+        assertEquals(paused, sessions().single())
+
+        // The forgotten session was ended by a scan, which started a new one
+        repository.stopWork()
+        repository.insertManualSession(
+            WorkSession(date = "2026-01-05", startTimeMillis = System.currentTimeMillis() - 20 * 3_600_000L, locationId = locationId("Office"))
+        )
+        scan("04:5B")
+        assertNull(repository.endForgottenWork())
+        assertEquals(1, sessions().count { it.endTimeMillis == null })
+    }
+
+    @Test
+    fun `a pause and a scan at the same moment do not overwrite each other`() = runBlocking {
+        registerTag()
+        repeat(20) {
+            repository.startWork(locationId("Office"))
+            val pause = async(Dispatchers.IO) { repository.pauseWork() }
+            val scan = async(Dispatchers.IO) { scan("04:5B") }
+            val wasPaused = pause.await() != null
+            val expected = if (wasPaused) TagScanResult.Resumed else TagScanResult.Stopped
+            assertEquals(expected, scan.await())
+            assertNull(sessions().first().currentPauseStartMillis)
+            assertEquals(wasPaused, repository.stopWork() != null)
+        }
     }
 
     @Test

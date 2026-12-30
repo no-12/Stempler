@@ -15,9 +15,6 @@ interface WorkSessionDao {
     @Query("SELECT * FROM work_sessions ORDER BY startTimeMillis DESC")
     fun getAllSessions(): Flow<List<WorkSession>>
 
-    @Query("SELECT * FROM work_sessions WHERE date = :date ORDER BY startTimeMillis ASC")
-    fun getSessionsForDate(date: String): Flow<List<WorkSession>>
-
     @Query("SELECT * FROM work_sessions WHERE id = :id")
     suspend fun getSession(id: Long): WorkSession?
 
@@ -26,12 +23,6 @@ interface WorkSessionDao {
 
     @Query("SELECT * FROM work_sessions WHERE endTimeMillis IS NULL ORDER BY startTimeMillis DESC LIMIT 1")
     fun observeActiveSession(): Flow<WorkSession?>
-
-    @Query("SELECT * FROM work_sessions WHERE date LIKE :monthPrefix || '%' ORDER BY date ASC, startTimeMillis ASC")
-    fun getSessionsForMonth(monthPrefix: String): Flow<List<WorkSession>>
-
-    @Query("SELECT * FROM work_sessions WHERE date LIKE :yearPrefix || '%' ORDER BY date ASC, startTimeMillis ASC")
-    fun getSessionsForYear(yearPrefix: String): Flow<List<WorkSession>>
 
     @Query("SELECT EXISTS(SELECT 1 FROM work_sessions WHERE locationId = :locationId OR homeId = :locationId)")
     suspend fun isLocationUsed(locationId: Long): Boolean
@@ -46,9 +37,6 @@ interface WorkSessionDao {
     @Update
     suspend fun updateSession(session: WorkSession)
 
-    @Delete
-    suspend fun deleteSession(session: WorkSession)
-
     @Query("DELETE FROM work_sessions WHERE id = :id")
     suspend fun deleteSessionById(id: Long)
 }
@@ -57,9 +45,6 @@ interface WorkSessionDao {
 interface AbsenceDao {
     @Query("SELECT * FROM absences ORDER BY startDate DESC")
     fun getAllAbsences(): Flow<List<Absence>>
-
-    @Query("SELECT * FROM absences WHERE startDate LIKE :yearPrefix || '%' OR endDate LIKE :yearPrefix || '%'")
-    fun getAbsencesForYear(yearPrefix: String): Flow<List<Absence>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAbsence(absence: Absence): Long
@@ -97,9 +82,6 @@ interface WorkLocationDao {
 
     @Query("SELECT * FROM work_locations ORDER BY id ASC")
     suspend fun getAllLocationsList(): List<WorkLocation>
-
-    @Query("SELECT * FROM work_locations WHERE id = :id LIMIT 1")
-    suspend fun getLocationById(id: Long): WorkLocation?
 
     @Upsert
     suspend fun saveLocation(location: WorkLocation): Long // the new id, -1 for an update

@@ -25,7 +25,7 @@ import com.example.ui.MainApp
 import com.example.ui.MainViewModel
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.ThemeMode
-import com.example.util.scannedTagUid
+import com.example.nfc.scannedTagUid
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {

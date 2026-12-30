@@ -15,11 +15,11 @@ import com.example.data.model.LeftoverExpiry
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
-import com.example.util.PeriodUnit
+import com.example.domain.PeriodUnit
 import com.example.util.TimeUtils
-import com.example.util.VacationAccount
-import com.example.util.VacationAccounts
-import com.example.util.WorkSchedule
+import com.example.domain.VacationAccount
+import com.example.domain.VacationAccounts
+import com.example.domain.WorkSchedule
 import com.example.util.parseDecimal
 
 private fun formatHours(hours: Double) = TimeUtils.formatDays(hours)

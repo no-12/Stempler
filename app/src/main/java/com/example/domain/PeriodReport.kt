@@ -1,10 +1,11 @@
-package com.example.util
+package com.example.domain
 
 import com.example.data.model.Absence
 import com.example.data.model.RoadDistance
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
+import com.example.util.TimeUtils
 
 /** @property workedHours rounded */
 data class DayHours(val day: CalendarDay, val workedHours: Double, val targetHours: Double)

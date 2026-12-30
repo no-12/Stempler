@@ -1,4 +1,4 @@
-package com.example.util
+package com.example.domain
 
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType

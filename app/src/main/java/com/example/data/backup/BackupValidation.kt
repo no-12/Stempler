@@ -11,7 +11,7 @@ import com.example.data.model.RoundingMode
 import com.example.data.model.Transport
 import com.example.data.model.WorkSession
 import com.example.util.TimeUtils
-import com.example.util.findOverlap
+import com.example.domain.findOverlap
 import java.util.Locale
 import kotlin.math.abs
 

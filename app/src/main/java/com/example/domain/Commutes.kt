@@ -1,4 +1,4 @@
-package com.example.util
+package com.example.domain
 
 import com.example.data.model.CommuteDistance
 import com.example.data.model.CommuteTrips
@@ -39,7 +39,7 @@ data class CommuteSummary(
     /** One way, null if no road distance is entered. Only full kilometers count for the commuter allowance. */
     val roadText: String?
         get() = distance?.takeIf { it.isRoad }?.let {
-            TimeUtils.formatDistance(if (isPrimary) it.copy(km = floor(it.km)) else it)
+            (if (isPrimary) it.copy(km = floor(it.km)) else it).text
         }
 
     /** False if there were no ways from or to home. */
