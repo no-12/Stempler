@@ -16,6 +16,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 **Stempeluhr**
 - Ein- und Ausstempeln und Pausen per Knopf oder NFC. Der Arbeitsort wird anhand des Standorts vorgeschlagen.
 - Jeder Arbeitsort kann einen eigenen NFC-Tag haben, dazu gibt es einen Tag ohne festen Ort. Unbekannte Tags werden ignoriert.
+- Ausstempeln vergessen: Läuft ein Eintrag länger als 16 Stunden, beginnt der nächste Scan einen neuen Eintrag. Der alte endet mit Beginn der offenen Pause oder nach der Sollzeit und bleibt markiert, bis man das geschätzte Ende bestätigt oder korrigiert.
 
 **Kalender**
 - Kalender und Liste mit Arbeitszeiten, Urlaub, Krankheit, Sonderurlaub und Feiertagen.

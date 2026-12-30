@@ -23,11 +23,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
-/** @property period settings of today */
+/**
+ * @property uncheckedSessions sessions of any day whose end is only estimated
+ * @property period settings of today
+ */
 data class TimeTrackingUiState(
     val today: String,
     val activeSession: WorkSession? = null,
     val todaySessions: List<WorkSession> = emptyList(),
+    val uncheckedSessions: List<WorkSession> = emptyList(),
     val profile: UserProfile = UserProfile(),
     val period: WorkPeriod = WorkPeriod(),
     val locations: List<WorkLocation> = emptyList(),
@@ -45,7 +49,14 @@ class TimeTrackingViewModel(
         combine(
             today, repository.activeSession, repository.allSessions, repository.profile, repository.schedule
         ) { today, active, sessions, profile, schedule ->
-            TimeTrackingUiState(today, active, sessions.filter { it.date == today }, profile, schedule.settingsAt(today))
+            TimeTrackingUiState(
+                today = today,
+                activeSession = active,
+                todaySessions = sessions.filter { it.date == today },
+                uncheckedSessions = sessions.filter { it.isEndEstimated },
+                profile = profile,
+                period = schedule.settingsAt(today)
+            )
         },
         repository.allLocations,
         repository.roadDistances,
@@ -86,6 +97,8 @@ class TimeTrackingViewModel(
     fun resumeWork() = changeActiveSession("Pause beendet – Weiter geht's!") { repository.resumeWork(it) }
 
     fun stopWork() = changeActiveSession("Arbeitstag beendet und gespeichert") { repository.stopWork(it) }
+
+    fun endForgottenWork() = changeActiveSession("Ende geschätzt, bitte prüfen") { repository.endForgottenWork(it) }
 
     private fun changeActiveSession(message: String, change: suspend (WorkSession) -> Unit) {
         viewModelScope.launch {

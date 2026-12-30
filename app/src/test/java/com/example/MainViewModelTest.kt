@@ -75,12 +75,14 @@ class MainViewModelTest {
     fun `a new tag is saved first and stamps once per touch afterwards`() {
         shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_NFC, true)
         shadowOf(NfcAdapter.getDefaultAdapter(context)).setEnabled(true)
-        scope.launch { notifier.messages.collect { messages += it } }
 
         tagReader.start(TagTarget.AnyPlace)
         waitUntil { viewModel.isNfcNeeded.value }
         scanAfter(10)
-        waitUntil { messages.size == 1 && isTagScanEnabled }
+        // Saved before the UI is ready to show messages
+        waitUntil { isTagScanEnabled }
+        scope.launch { notifier.messages.collect { messages += it } }
+        waitUntil { messages.size == 1 }
         assertEquals("Tag gespeichert", messages.single())
         assertEquals("04:5B", runBlocking { repository.profile.first() }.registeredTagUid)
 

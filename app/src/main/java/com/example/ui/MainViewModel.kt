@@ -8,7 +8,8 @@ import com.example.data.repository.WorkRepository
 import com.example.location.PlaceSuggester
 import com.example.ui.theme.ThemeMode
 import com.example.util.TagScanFilter
-import kotlinx.coroutines.flow.SharedFlow
+import com.example.util.TimeUtils
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -26,7 +27,7 @@ class MainViewModel(
     setTagScanEnabled: (Boolean) -> Unit
 ) : ViewModel() {
 
-    val messages: SharedFlow<String> = notifier.messages
+    val messages: Flow<String> = notifier.messages
 
     /** Whether the app wants to receive tags while it is in the foreground. */
     val isNfcNeeded: StateFlow<Boolean> = combine(
@@ -68,7 +69,8 @@ class MainViewModel(
         val result = repository.handleTagScan(tagUid, placeSuggester::suggestNow)
         val message = when (result) {
             is TagScanResult.Started ->
-                "RFID-Tag erkannt: $tagUid\nEingestempelt: ${result.location.nameWith(result.session.transportation)}"
+                "RFID-Tag erkannt: $tagUid\nEingestempelt: ${result.location.nameWith(result.session.transportation)}" +
+                    result.forgotten?.let { "\nAusstempeln vergessen: Bitte das Ende vom ${TimeUtils.formatShortDate(it.date)} prüfen" }.orEmpty()
             TagScanResult.Resumed -> "RFID-Tag erkannt: $tagUid\nPause beendet"
             TagScanResult.Stopped -> "RFID-Tag erkannt: $tagUid\nAusgestempelt und Feierabend!"
             TagScanResult.UnknownTag -> return

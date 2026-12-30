@@ -4,16 +4,19 @@ import android.content.Context
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /** Tells the user what happened. */
 class Notifier(private val context: Context) {
-    private val _messages = MutableSharedFlow<String>()
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
+    // Keeps messages until the UI is ready: a scanned tag can stamp while the app is still starting
+    private val _messages = Channel<String>(Channel.BUFFERED)
 
-    suspend fun show(message: String) = _messages.emit(message)
+    /** Every message is delivered once, so only one part of the UI may collect them. */
+    val messages: Flow<String> = _messages.receiveAsFlow()
+
+    suspend fun show(message: String) = _messages.send(message)
 
     /** Confirms stamping, also if nobody looks at the display. */
     @Suppress("DEPRECATION")

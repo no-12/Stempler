@@ -26,7 +26,13 @@ import kotlinx.coroutines.flow.map
 
 /** Outcome of an RFID / NFC tag scan. */
 sealed interface TagScanResult {
-    data class Started(val session: WorkSession, val location: WorkLocation, val isPlaceFixedByTag: Boolean) : TagScanResult
+    /** @property forgotten the previous session, which was ended first because clocking out was forgotten */
+    data class Started(
+        val session: WorkSession,
+        val location: WorkLocation,
+        val isPlaceFixedByTag: Boolean,
+        val forgotten: WorkSession?
+    ) : TagScanResult
     data object Resumed : TagScanResult
     data object Stopped : TagScanResult
     data object UnknownTag : TagScanResult
@@ -232,6 +238,7 @@ class WorkRepository(private val db: WorkDatabase) {
 
     /**
      * Clocks in, ends the pause or clocks out, depending on the state stored in the database.
+     * If clocking out was forgotten, the scan belongs to a new session and not to the old one.
      * The tag of a location also decides the location, but only when clocking in.
      * Must not rely on cached UI state: a scan can cold-start the app before any state is loaded.
      */
@@ -244,7 +251,9 @@ class WorkRepository(private val db: WorkDatabase) {
         if (!isRegistered(tagUid, profile, locations)) return@withTransaction TagScanResult.UnknownTag
         val tagLocation = locations.findByTag(tagUid)
 
-        val active = sessionDao.getActiveSession()
+        val running = sessionDao.getActiveSession()
+        val forgotten = running?.takeIf { it.isForgotten(System.currentTimeMillis()) }?.let { endForgottenWork(it) }
+        val active = running.takeIf { forgotten == null }
         when {
             active == null -> {
                 val place = tagLocation ?: suggestLocation(locations)
@@ -252,7 +261,8 @@ class WorkRepository(private val db: WorkDatabase) {
                 TagScanResult.Started(
                     checkNotNull(startWork(place.id, tagUid, transport)),
                     location = place,
-                    isPlaceFixedByTag = tagLocation != null
+                    isPlaceFixedByTag = tagLocation != null,
+                    forgotten = forgotten
                 )
             }
             active.currentPauseStartMillis != null -> {
@@ -299,6 +309,14 @@ class WorkRepository(private val db: WorkDatabase) {
             notes = notes ?: session.notes
         )
         sessionDao.updateSession(updated)
+    }
+
+    /** Ends a session whose real end is unknown. The estimate stays marked until the user has checked it. */
+    suspend fun endForgottenWork(session: WorkSession): WorkSession {
+        val target = WorkSchedule(periodDao.getPeriods()).settingsAt(session.date).dailyTargetHours
+        val ended = session.withEstimatedEnd(target, System.currentTimeMillis())
+        sessionDao.updateSession(ended)
+        return ended
     }
 
     suspend fun insertManualSession(session: WorkSession): Long =

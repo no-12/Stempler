@@ -1,5 +1,7 @@
 package com.example
 
+import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,11 +34,13 @@ class TimeTrackingScreenTest {
     private fun summary(label: String) =
         compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("today_summary_card")))
 
+    private var endedForgotten = 0
+
     @Composable
     private fun Screen(period: WorkPeriod, sessions: List<WorkSession>, liveSeconds: Long = 0) = TimeTrackingScreen(
         TimeTrackingUiState("2026-09-22", sessions.firstOrNull { it.endTimeMillis == null }, sessions, period = period),
         liveDurationSeconds = liveSeconds,
-        onStartWork = { _, _ -> }, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onSimulateRfid = {},
+        onStartWork = { _, _ -> }, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onEndForgottenWork = { endedForgotten++ }, onSimulateRfid = {},
         onUpdateSession = { _, _ -> }, onDeleteSession = {}, onRefreshLocation = {}
     )
 
@@ -73,5 +77,16 @@ class TimeTrackingScreenTest {
         Thread.sleep((start + 60_500 - System.currentTimeMillis()).coerceAtLeast(0))
         liveSeconds = 60
         summary("Erfasst").assertTextEquals("Erfasst", "0h 01m")
+    }
+
+    @Test
+    fun `only a session that runs far too long offers to add its end`() {
+        fun since(hours: Int) = listOf(WorkSession(1, "2026-09-21", System.currentTimeMillis() - hours * 3_600_000L, locationId = 1))
+        var sessions by mutableStateOf(since(hours = 15))
+        compose.setContent { Screen(WorkPeriod(), sessions) }
+        compose.onNodeWithTag("forgotten_work_card").assertDoesNotExist()
+        sessions = since(hours = 17)
+        compose.onNodeWithTag("end_forgotten_work").performClick()
+        assertEquals(1, endedForgotten)
     }
 }
