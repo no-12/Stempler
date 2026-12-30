@@ -86,6 +86,8 @@ Danach:
 ./gradlew :app:testDebugUnitTest
 ```
 
+Bei jedem Push baut GitHub Actions die App und führt die Tests aus. Dabei wird auch geprüft, ob die Schemadateien der Datenbank eingecheckt sind.
+
 Eine App lässt sich nur aktualisieren, wenn der Schlüssel gleich bleibt. Mit einem neuen `debug.keystore` muss eine vorhandene Installation vorher deinstalliert werden, dabei gehen die Daten verloren.
 
 ## Datenbank ändern
