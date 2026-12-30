@@ -7,7 +7,12 @@ import com.example.data.model.WorkSession
  * @property days days that count for the home office allowance ("Homeoffice-Pauschale")
  * @property otherDays days with work at home that do not count
  */
-data class HomeOfficeSummary(val days: Int, val otherDays: Int)
+data class HomeOfficeSummary(val days: Int, val otherDays: Int) {
+    val totalDays: Int get() = days + otherDays
+
+    /** Only if not all days count. */
+    val detail: String? get() = "Für die Homeoffice-Pauschale: ${formatDays(days)}".takeIf { otherDays > 0 }
+}
 
 object HomeOffice {
     /** The allowance is limited to this many days a year. */

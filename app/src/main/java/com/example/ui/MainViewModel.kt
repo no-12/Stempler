@@ -55,7 +55,6 @@ data class MonthOverviewData(
     val balanceUntil: String?, // last day included in target and overtime
     val sickDaysCount: Double,
     val vacationDaysCount: Double,
-    val locationDistribution: Map<Long, Int>, // location id to days
     val sessionsInMonth: List<WorkSession>
 )
 
@@ -67,8 +66,7 @@ data class YearOverviewData(
     val overtimeHours: Double,
     val balanceUntil: String?,
     val totalSickDays: Double,
-    val totalVacationDays: Double,
-    val locationDistribution: Map<Long, Int>
+    val totalVacationDays: Double
 )
 
 /** What a tag is being read for. */
@@ -486,7 +484,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             balanceUntil = balance.countedUntil,
             sickDaysCount = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, schedule, from, to),
             vacationDaysCount = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, schedule, from, to),
-            locationDistribution = daysPerLocation(sessionsInMonth),
             sessionsInMonth = sessionsInMonth
         )
     }
@@ -521,13 +518,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             overtimeHours = balance.overtimeHours,
             balanceUntil = balance.countedUntil,
             totalSickDays = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, schedule, from, to),
-            totalVacationDays = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, schedule, from, to),
-            locationDistribution = daysPerLocation(sessionsInYear)
+            totalVacationDays = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, schedule, from, to)
         )
     }
-
-    private fun daysPerLocation(sessions: List<WorkSession>): Map<Long, Int> =
-        sessions.groupBy { it.locationId }.mapValues { (_, entries) -> entries.distinctBy { it.date }.size }
 
     @Suppress("DEPRECATION")
     private fun vibrateFeedback() {
