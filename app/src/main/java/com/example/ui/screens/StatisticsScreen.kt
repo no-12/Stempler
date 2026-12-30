@@ -72,8 +72,8 @@ fun StatisticsScreen(
     val (from, to) = if (isYearlyView) WorkBalance.yearRange(selectedYear)
     else WorkBalance.monthRange(selectedYear, selectedMonth)
     val roundingModes = remember(schedule, from, to) { schedule.roundingModes(from, to) }
-    val commutes = remember(sessions, locations, roadDistances, from, to) {
-        Commutes.summarize(sessions, locations, roadDistances, from, to)
+    val commutes = remember(sessions, locations, roadDistances, schedule, from, to) {
+        Commutes.summarize(sessions, locations, roadDistances, schedule, from, to)
     }
 
     LazyColumn(
@@ -427,7 +427,7 @@ fun StatisticsScreen(
             }
         }
 
-        item { CommutesCard(commutes) }
+        item { CommutesCard(commutes, schedule.hasPrimaryWorkplace(from, to)) }
 
         // Commute Transport Breakdown (Transportmittel)
         item {
@@ -534,11 +534,12 @@ fun StatisticsScreen(
                             val place = locations.firstOrNull { it.id == locationId }?.label.orEmpty()
                             appendLine("• $place: $count Tage")
                         }
-                        if (commutes.isNotEmpty()) {
-                            appendLine("\nArbeitswege (einfache Straßenstrecke):")
-                            commutes.forEach { commute ->
-                                val distance = commute.fullRoadKm?.let { "$it km" } ?: "Strecke fehlt"
-                                appendLine("• ${commute.label}: ${formatDays(commute.days)}, $distance")
+                        val (toPrimary, toOthers) = commutes.partition { it.isPrimary }
+                        listOf("Wege zur ersten Tätigkeitsstätte" to toPrimary, "Auswärtige Arbeitsorte" to toOthers).forEach { (title, group) ->
+                            if (group.isNotEmpty()) appendLine("\n$title (einfache Straßenstrecke):")
+                            group.forEach { commute ->
+                                appendLine("• ${commute.label}: ${formatDays(commute.days)}, ${commute.roadText ?: "Strecke fehlt"}")
+                                appendLine("  ${commute.transportText}")
                             }
                         }
                     }

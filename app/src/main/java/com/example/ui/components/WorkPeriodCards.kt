@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.FederalState
 import com.example.data.model.LeftoverExpiry
 import com.example.data.model.RoundingMode
+import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.util.TimeUtils
 import com.example.util.VacationAccount
@@ -40,6 +41,7 @@ private fun WorkPeriod.leftoverText() = when (leftoverExpiry) {
 @Composable
 fun WorkPeriodsCard(
     schedule: WorkSchedule,
+    locations: List<WorkLocation>,
     today: String,
     onSave: (WorkPeriod) -> Unit,
     onDelete: (WorkPeriod) -> Unit
@@ -63,7 +65,8 @@ fun WorkPeriodsCard(
                 badge = "Aktuell".takeIf { period == current },
                 summary = "${formatHours(period.dailyTargetHours)} Std. / Tag, $days",
                 details = "${period.yearlyVacationAllowance} Urlaubstage / Jahr, ${period.leftoverText()} • ${period.roundingMode.displayName} • " +
-                    (period.federalState?.displayName ?: "bundesweite Feiertage"),
+                    (period.federalState?.displayName ?: "bundesweite Feiertage") +
+                    locations.firstOrNull { it.id == period.primaryWorkplaceId }?.let { " • Erste Tätigkeitsstätte: ${it.label}" }.orEmpty(),
                 onEdit = { editing = period },
                 testTag = "period_${period.id}",
                 action = {
@@ -79,6 +82,7 @@ fun WorkPeriodsCard(
         WorkPeriodDialog(
             period = period,
             others = schedule.periods.filter { it.id != period.id },
+            locations = locations,
             today = today,
             onDismiss = { editing = null },
             onSave = {
@@ -109,6 +113,7 @@ fun WorkPeriodsCard(
 fun WorkPeriodDialog(
     period: WorkPeriod,
     others: List<WorkPeriod>,
+    locations: List<WorkLocation>,
     today: String,
     onDismiss: () -> Unit,
     onSave: (WorkPeriod) -> Unit
@@ -119,6 +124,7 @@ fun WorkPeriodDialog(
     var rounding by remember { mutableStateOf(period.roundingMode) }
     var federalState by remember { mutableStateOf(period.federalState) }
     var leftoverExpiry by remember { mutableStateOf(period.leftoverExpiry) }
+    var primaryWorkplaceId by remember { mutableStateOf(period.primaryWorkplaceId) }
     var vacation by remember { mutableStateOf(period.yearlyVacationAllowance.toString()) }
 
     val parsedHours = parseDecimal(hours)?.takeIf { it > 0 && it <= 24 }
@@ -190,6 +196,19 @@ fun WorkPeriodDialog(
                     onSelect = { rounding = it },
                     testTag = "period_rounding",
                     optionTestTag = { "rounding_${it.name}" }
+                )
+
+                // Archived ones may have been it in former periods
+                val workplaces = locations.filter { !it.isHome }.sortedBy { it.isArchived }
+                DropdownField(
+                    label = "Erste Tätigkeitsstätte",
+                    options = listOf(null) + workplaces.map { it.id },
+                    selected = primaryWorkplaceId,
+                    optionLabel = { id -> workplaces.firstOrNull { it.id == id }?.label ?: "Keine" },
+                    onSelect = { primaryWorkplaceId = it },
+                    testTag = "period_primary_workplace",
+                    optionTestTag = { "primary_workplace_${it ?: "none"}" },
+                    supportingText = "Der Ort, dem dein Arbeitgeber dich dauerhaft zugeordnet hat. Wichtig für die Entfernungspauschale."
                 )
 
                 Text("Arbeitstage", style = MaterialTheme.typography.labelMedium)
@@ -280,7 +299,8 @@ fun WorkPeriodDialog(
                             roundingMode = rounding,
                             federalState = federalState,
                             yearlyVacationAllowance = parsedVacation,
-                            leftoverExpiry = leftoverExpiry
+                            leftoverExpiry = leftoverExpiry,
+                            primaryWorkplaceId = primaryWorkplaceId
                         )
                     )
                 },

@@ -348,3 +348,14 @@ internal val MIGRATION_13_14 = object : Migration(13, 14) {
         db.execSQL("CREATE INDEX `index_road_distances_locationId` ON `road_distances` (`locationId`)")
     }
 }
+
+/** Which workplace is the "erste Tätigkeitsstätte" cannot be derived from the sessions, so the user chooses it. */
+internal val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `work_periods` ADD COLUMN `primaryWorkplaceId` INTEGER " +
+                "REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL"
+        )
+        db.execSQL("CREATE INDEX `index_work_periods_primaryWorkplaceId` ON `work_periods` (`primaryWorkplaceId`)")
+    }
+}

@@ -61,7 +61,7 @@ fun LocationsCard(
 
     SettingsListCard(
         title = "Locations & Arbeitsstätten",
-        hint = "Zieht eine Arbeitsstätte um, lege sie neu an und lösche die alte. Ziehst du um, lege ein neues Zuhause an. Vorhandene Einträge behalten ihren Ort. Zum Bearbeiten auf eine Location tippen.",
+        hint = "Zieht eine Arbeitsstätte um, lege sie neu an und lösche die alte. Ist sie deine erste Tätigkeitsstätte, lege dafür auch einen neuen Zeitraum bei „Arbeitszeit“ an. Ziehst du um, lege ein neues Zuhause an. Vorhandene Einträge behalten ihren Ort. Zum Bearbeiten auf eine Location tippen.",
         onAdd = { editing = WorkLocation(name = "") },
         testTag = "locations_card",
         addTestTag = "add_location_button"

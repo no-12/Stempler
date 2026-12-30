@@ -24,8 +24,13 @@ data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeri
     fun roundingAt(day: String): RoundingMode = settingsAt(day).roundingMode
 
     /** The rounding modes used in the given time, usually only one. */
-    fun roundingModes(from: String, to: String): Set<RoundingMode> =
-        (listOf(settingsAt(from)) + periods.filter { it.validFrom.orEmpty() in from..to }).map { it.roundingMode }.toSet()
+    fun roundingModes(from: String, to: String): Set<RoundingMode> = settingsIn(from, to).map { it.roundingMode }.toSet()
+
+    /** Whether a primary workplace is set for any part of the given time. */
+    fun hasPrimaryWorkplace(from: String, to: String): Boolean = settingsIn(from, to).any { it.primaryWorkplaceId != null }
+
+    private fun settingsIn(from: String, to: String): List<WorkPeriod> =
+        listOf(settingsAt(from)) + periods.filter { it.validFrom.orEmpty() in from..to }
 
     fun holidayAt(day: String): String? =
         WorkBalance.publicHolidays(day.take(4).toInt(), settingsAt(day).federalState)[day]
