@@ -10,8 +10,7 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.WorkSession
@@ -22,14 +21,13 @@ import com.example.ui.screens.TimeTrackingScreen
 import com.example.util.VacationAccounts
 import kotlinx.coroutines.flow.collectLatest
 
-enum class AppScreen(val title: String) {
-    TIMER("Stempeluhr"),
-    HISTORY("Historie"),
-    STATS("Übersicht"),
-    PROFILE("Profil")
+enum class AppScreen(val title: String, val icon: ImageVector) {
+    TIMER("Stempeluhr", Icons.Default.Timer),
+    HISTORY("Historie", Icons.Default.History),
+    STATS("Übersicht", Icons.Default.BarChart),
+    PROFILE("Profil", Icons.Default.Person)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainApp(
     viewModel: MainViewModel,
@@ -43,6 +41,7 @@ fun MainApp(
     val allAbsences by viewModel.allAbsences.collectAsStateWithLifecycle()
     val allLocations by viewModel.allLocations.collectAsStateWithLifecycle()
     val roadDistances by viewModel.roadDistances.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val schedule by viewModel.schedule.collectAsStateWithLifecycle()
     val vacationAdjustments by viewModel.vacationAdjustments.collectAsStateWithLifecycle()
@@ -82,69 +81,24 @@ fun MainApp(
         }
     }
 
-    // The title bar makes room while scrolling down and returns when scrolling up
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    LaunchedEffect(currentScreen) {
-        scrollBehavior.state.heightOffset = 0f
-    }
-
     Scaffold(
-        modifier = modifier
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .testTag("main_app_scaffold"),
+        modifier = modifier.testTag("main_app_scaffold"),
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = currentScreen.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier
-                            .graphicsLayer { alpha = 1f - scrollBehavior.state.collapsedFraction }
-                            .testTag("main_title")
-                    )
-                },
-                modifier = Modifier.testTag("main_top_bar"),
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        },
         bottomBar = {
             NavigationBar(
                 modifier = Modifier.testTag("main_bottom_nav"),
                 windowInsets = WindowInsets.navigationBars
             ) {
-                NavigationBarItem(
-                    selected = currentScreen == AppScreen.TIMER,
-                    onClick = { currentScreen = AppScreen.TIMER },
-                    icon = { Icon(Icons.Default.Timer, contentDescription = "Stempeluhr") },
-                    label = { Text("Stempeluhr") },
-                    modifier = Modifier.testTag("nav_item_timer")
-                )
-                NavigationBarItem(
-                    selected = currentScreen == AppScreen.HISTORY,
-                    onClick = { currentScreen = AppScreen.HISTORY },
-                    icon = { Icon(Icons.Default.History, contentDescription = "Historie") },
-                    label = { Text("Historie") },
-                    modifier = Modifier.testTag("nav_item_history")
-                )
-                NavigationBarItem(
-                    selected = currentScreen == AppScreen.STATS,
-                    onClick = { currentScreen = AppScreen.STATS },
-                    icon = { Icon(Icons.Default.BarChart, contentDescription = "Übersicht") },
-                    label = { Text("Übersicht") },
-                    modifier = Modifier.testTag("nav_item_stats")
-                )
-                NavigationBarItem(
-                    selected = currentScreen == AppScreen.PROFILE,
-                    onClick = { currentScreen = AppScreen.PROFILE },
-                    icon = { Icon(Icons.Default.Person, contentDescription = "Profil") },
-                    label = { Text("Profil") },
-                    modifier = Modifier.testTag("nav_item_profile")
-                )
+                // Also names the current screen, so there is no title bar
+                AppScreen.entries.forEach { screen ->
+                    NavigationBarItem(
+                        selected = currentScreen == screen,
+                        onClick = { currentScreen = screen },
+                        icon = { Icon(screen.icon, contentDescription = null) },
+                        label = { Text(screen.title) },
+                        modifier = Modifier.testTag("nav_item_${screen.name.lowercase()}")
+                    )
+                }
             }
         }
     ) { innerPadding ->
@@ -209,6 +163,8 @@ fun MainApp(
                 AppScreen.PROFILE -> {
                     ProfileScreen(
                         profile = profile,
+                        themeMode = themeMode,
+                        onThemeModeChange = { viewModel.setThemeMode(it) },
                         schedule = schedule,
                         vacationAccounts = vacationAccounts,
                         today = todayDateStr,

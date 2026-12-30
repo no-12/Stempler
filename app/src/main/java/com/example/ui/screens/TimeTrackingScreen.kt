@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Pause
@@ -35,6 +34,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.AddEntryButton
 import com.example.ui.components.HintText
 import com.example.ui.components.AppCard
 import com.example.data.model.UserProfile
@@ -152,12 +152,14 @@ fun TimeTrackingScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // Status Badge
+                    val badgeContent = if (activeSession != null) MaterialTheme.colorScheme.surface
+                    else MaterialTheme.colorScheme.onSurfaceVariant
                     Surface(
                         shape = CircleShape,
                         color = when {
                             isRunning -> MaterialTheme.colorScheme.primary
                             isPaused -> MaterialTheme.colorScheme.tertiary
-                            else -> MaterialTheme.colorScheme.outlineVariant
+                            else -> MaterialTheme.colorScheme.surfaceVariant
                         }
                     ) {
                         Row(
@@ -172,7 +174,7 @@ fun TimeTrackingScreen(
                                     else -> Icons.Outlined.Timer
                                 },
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.surface,
+                                tint = badgeContent,
                                 modifier = Modifier.size(16.dp)
                             )
                             val statusPlace = locations.firstOrNull { it.id == activeSession?.locationId }?.name.orEmpty()
@@ -187,7 +189,7 @@ fun TimeTrackingScreen(
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.surface
+                                color = badgeContent
                             )
                         }
                     }
@@ -368,14 +370,7 @@ fun TimeTrackingScreen(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                TextButton(
-                    onClick = { showManualDialog = true },
-                    modifier = Modifier.testTag("manual_add_button")
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Eintragen")
-                }
+                AddEntryButton(onClick = { showManualDialog = true }, testTag = "manual_add_button")
             }
         }
 

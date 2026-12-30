@@ -15,6 +15,9 @@ private val DarkColorScheme = darkColorScheme(
     onPrimary = NavyOnPrimaryContainer,
     primaryContainer = DarkNavyPrimaryContainer,
     secondary = DarkCyanSecondary,
+    // Selected chips, tabs and filters; the default is hardly visible on the cards
+    secondaryContainer = DarkCyanSecondaryContainer,
+    onSecondaryContainer = DarkCyanOnSecondaryContainer,
     tertiary = DarkTealTertiary,
     background = SlateBackgroundDark,
     surface = SlateSurfaceDark

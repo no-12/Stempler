@@ -32,6 +32,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Arbeitszeit in Zeiträumen mit „gültig ab“: Soll, Arbeitstage, Rundung, Bundesland, Jahresurlaub, Verfall von Resturlaub und erste Tätigkeitsstätte.
 - Urlaubsanspruch je Jahr, monatsweise berechnet, mit automatischem Übertrag und Zusatztagen.
 - Arbeitsorte mit Standort, NFC-Tag und Straßenstrecke ab Zuhause. Es gibt genau ein aktives Zuhause, frühere Orte bleiben archiviert.
+- Darstellung hell, dunkel oder wie das System.
 
 ## Für die Steuererklärung
 

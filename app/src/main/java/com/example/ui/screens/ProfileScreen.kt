@@ -23,6 +23,7 @@ import com.example.ui.components.LocationTagReader
 import com.example.ui.components.LocationsCard
 import com.example.ui.components.VacationCard
 import com.example.ui.components.WorkPeriodsCard
+import com.example.ui.theme.ThemeMode
 import com.example.util.VacationAccounts
 import com.example.util.WorkSchedule
 
@@ -30,6 +31,8 @@ import com.example.util.WorkSchedule
 @Composable
 fun ProfileScreen(
     profile: UserProfile,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
     schedule: WorkSchedule,
     vacationAccounts: VacationAccounts,
     today: String,
@@ -133,6 +136,21 @@ fun ProfileScreen(
                         OutlinedButton(onClick = onRemoveTag, modifier = Modifier.testTag("remove_tag_button")) {
                             Text("Entfernen")
                         }
+                    }
+                }
+            }
+        }
+
+        item {
+            AppCard(modifier = Modifier.testTag("appearance_card"), title = "Darstellung") {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    ThemeMode.entries.forEachIndexed { index, mode ->
+                        SegmentedButton(
+                            selected = mode == themeMode,
+                            onClick = { onThemeModeChange(mode) },
+                            shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                            modifier = Modifier.testTag("theme_${mode.name}")
+                        ) { Text(mode.label) }
                     }
                 }
             }

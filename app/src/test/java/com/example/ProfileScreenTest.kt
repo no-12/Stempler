@@ -26,6 +26,7 @@ import com.example.ui.TagTarget
 import com.example.ui.screens.ProfileScreen
 import com.example.util.VacationAccounts
 import com.example.util.WorkSchedule
+import com.example.ui.theme.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +59,8 @@ class ProfileScreenTest {
     private fun showProfile() = compose.setContent {
         ProfileScreen(
             profile = profile,
+            themeMode = ThemeMode.SYSTEM,
+            onThemeModeChange = {},
             schedule = schedule,
             vacationAccounts = VacationAccounts(schedule, adjustments, absences, firstYear, "2026-12-29"),
             today = "2026-12-29",
