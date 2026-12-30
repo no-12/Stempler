@@ -78,4 +78,41 @@ class SessionInputTest {
     fun `date picker conversion is independent of the time zone`() {
         assertEquals("2026-03-29", TimeUtils.utcMillisToIsoDate(TimeUtils.isoDateToUtcMillis("2026-03-29")!!))
     }
+
+    @Test
+    fun `entry within one minute can be edited as long as its times stay the same`() {
+        val start = day.toSession(locationId = 1).startTimeMillis
+        val session = day.toSession(locationId = 1)
+            .copy(startTimeMillis = start + 5_000, endTimeMillis = start + 50_000, pauseDurationMinutes = 0)
+        val stored = SessionInput.from(session)
+        assertNull(stored.validate(stored))
+        assertEquals(session, stored.applyTo(session))
+        assertNotNull(stored.copy(pauseMinutes = "1").validate(stored))
+        assertNotNull(stored.copy(startTime = "08:01").validate(stored))
+        assertNotNull(stored.validate())
+    }
+
+    @Test
+    fun `running pause is added to the completed ones in full minutes`() {
+        val session = day.toSession(locationId = 1).let {
+            it.copy(endTimeMillis = null, currentPauseStartMillis = it.startTimeMillis + 3_600_000L)
+        }
+        val now = session.currentPauseStartMillis!! + 119_000
+        assertEquals(119_000L, session.openPauseMillis(now))
+        assertEquals(31, session.pauseMinutes(now))
+        assertEquals(30, session.pauseMinutes(session.startTimeMillis))
+        val ended = session.withPauseEnded(now)
+        assertEquals(31, ended.pauseDurationMinutes)
+        assertNull(ended.currentPauseStartMillis)
+        assertEquals(ended, ended.withPauseEnded(now + 3_600_000L))
+    }
+
+    @Test
+    fun `input fields show the exact value`() {
+        listOf(7.6667 to "7,6667", 23.0 / 3 to null, 7.5 to "7,5", 8.0 to "8").forEach { (value, text) ->
+            val shown = TimeUtils.formatForInput(value)
+            text?.let { assertEquals(it, shown) }
+            assertEquals(value, parseDecimal(shown)!!, 1e-11)
+        }
+    }
 }

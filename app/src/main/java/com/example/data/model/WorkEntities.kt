@@ -5,6 +5,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.util.TimeUtils
+import java.io.Serializable
 import java.util.GregorianCalendar
 import java.util.Locale
 
@@ -49,7 +50,38 @@ data class WorkSession(
     val triggeredByTagUid: String? = null, // RFID/NFC tag UID if stamped via RFID
     val homeId: Long? = null, // the home that applied, null at home or if there was none
     val commuteTrips: CommuteTrips? = null // null = from home and back
-)
+) : Serializable { // so that open dialogs survive a rotation
+
+    /** Length of the pause that is still running at [now], 0 if there is none. */
+    fun openPauseMillis(now: Long): Long =
+        currentPauseStartMillis?.let { (now - it).coerceAtLeast(0) } ?: 0
+
+    /** All pauses up to [now] in full minutes, including one that is still running. */
+    fun pauseMinutes(now: Long): Int = pauseDurationMinutes + (openPauseMillis(now) / 60_000L).toInt()
+
+    /** Adds a running pause to the completed ones. */
+    fun withPauseEnded(now: Long): WorkSession =
+        copy(pauseDurationMinutes = pauseMinutes(now), currentPauseStartMillis = null)
+
+    /**
+     * Applies only what the user changed from [before] to [after]. Everything else keeps its value, because
+     * it can have changed meanwhile, e.g. by clocking out with a tag while the entry was being edited.
+     */
+    fun withChanges(before: WorkSession, after: WorkSession): WorkSession {
+        fun <T> pick(field: (WorkSession) -> T): T = field(if (field(before) == field(after)) this else after)
+        return copy(
+            startTimeMillis = pick { it.startTimeMillis },
+            endTimeMillis = pick { it.endTimeMillis },
+            pauseDurationMinutes = pick { it.pauseDurationMinutes },
+            currentPauseStartMillis = pick { it.currentPauseStartMillis },
+            locationId = pick { it.locationId },
+            homeId = pick { it.homeId },
+            transportation = pick { it.transportation },
+            commuteTrips = pick { it.commuteTrips },
+            notes = pick { it.notes }
+        )
+    }
+}
 
 /**
  * Represents a configurable workplace location.
@@ -66,7 +98,7 @@ data class WorkLocation(
     val isHome: Boolean = false, // no commute; reference point for distances
     val tagUid: String = "", // scanning this tag clocks in at this location, empty = no tag
     val isArchived: Boolean = false // only kept for recorded sessions, no longer selectable
-) {
+) : Serializable {
     /** Tells an archived location apart from an active one with the same name. */
     val label: String get() = if (isArchived) "$name (archiviert)" else name
 }
@@ -133,7 +165,7 @@ data class Absence(
     val type: AbsenceType,
     val isHalfDay: Boolean = false,
     val notes: String = ""
-)
+) : Serializable
 
 enum class RoundingMode(val minutes: Int, val displayName: String) {
     EXACT(1, "Minutengenau (keine Rundung)"),
@@ -200,7 +232,7 @@ data class WorkPeriod(
     val leftoverExpiry: String? = LeftoverExpiry.DEFAULT,
     // "Erste Tätigkeitsstätte": the workplace the employer assigned permanently, which decides how commutes are taxed. Null = none
     val primaryWorkplaceId: Long? = null
-)
+) : Serializable
 
 object LeftoverExpiry {
     const val DEFAULT = "03-31"

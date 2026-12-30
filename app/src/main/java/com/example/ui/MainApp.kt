@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -36,7 +37,7 @@ fun MainApp(
     viewModel: MainViewModel,
     modifier: Modifier = Modifier
 ) {
-    var currentScreen by remember { mutableStateOf(AppScreen.TIMER) }
+    var currentScreen by rememberSaveable { mutableStateOf(AppScreen.TIMER) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val activeSession by viewModel.activeSession.collectAsStateWithLifecycle()
@@ -142,7 +143,7 @@ fun MainApp(
                         onResumeWork = { viewModel.resumeWork() },
                         onStopWork = { viewModel.stopWork() },
                         onSimulateRfid = { uid -> viewModel.handleRfidScan(uid) },
-                        onUpdateSession = { updated -> viewModel.updateSession(updated) },
+                        onUpdateSession = { before, after -> viewModel.updateSession(before, after) },
                         onDeleteSession = { id -> viewModel.deleteSession(id) },
                         onRefreshLocation = { viewModel.refreshSuggestedLocation() }
                     )
@@ -156,7 +157,7 @@ fun MainApp(
                         roadDistances = roadDistances,
                         profile = profile,
                         schedule = schedule,
-                        onUpdateSession = { updated -> viewModel.updateSession(updated) },
+                        onUpdateSession = { before, after -> viewModel.updateSession(before, after) },
                         onDeleteSession = { id -> viewModel.deleteSession(id) },
                         onManualAdd = { viewModel.addManualSession(it) },
                         onAddAbsence = { abs -> viewModel.addAbsence(abs) },

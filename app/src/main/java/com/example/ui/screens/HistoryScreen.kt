@@ -127,17 +127,17 @@ fun HistoryScreen(
     roadDistances: List<RoadDistance>,
     profile: UserProfile,
     schedule: WorkSchedule,
-    onUpdateSession: (WorkSession) -> Unit,
+    onUpdateSession: (before: WorkSession, after: WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
     onManualAdd: (WorkSession) -> Unit,
     onAddAbsence: (Absence) -> Unit,
     onDeleteAbsence: (Absence) -> Unit
 ) {
-    var sessionToEdit by remember { mutableStateOf<WorkSession?>(null) }
-    var sessionToDelete by remember { mutableStateOf<WorkSession?>(null) }
-    var absenceToDelete by remember { mutableStateOf<Absence?>(null) }
-    var newSessionDate by remember { mutableStateOf<String?>(null) }
-    var newAbsenceDate by remember { mutableStateOf<String?>(null) }
+    var sessionToEdit by rememberSaveable { mutableStateOf<WorkSession?>(null) }
+    var sessionToDelete by rememberSaveable { mutableStateOf<WorkSession?>(null) }
+    var absenceToDelete by rememberSaveable { mutableStateOf<Absence?>(null) }
+    var newSessionDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var newAbsenceDate by rememberSaveable { mutableStateOf<String?>(null) }
 
     HistoryContent(
         sessions = sessions,
@@ -153,13 +153,13 @@ fun HistoryScreen(
         onDeleteAbsence = { absenceToDelete = it }
     )
 
-    if (sessionToEdit != null) {
+    sessionToEdit?.let { session ->
         EditSessionDialog(
-            session = sessionToEdit!!,
+            session = session,
             locations = locations,
             onDismiss = { sessionToEdit = null },
             onSave = { updated ->
-                onUpdateSession(updated)
+                onUpdateSession(session, updated)
                 sessionToEdit = null
             }
         )
@@ -336,7 +336,7 @@ internal fun HistoryContent(
                         isSelected = day.date == selectedDate
                     )
                     day.absences.forEach { absence ->
-                        AbsenceCard(absence, schedule, onDelete = { onDeleteAbsence(absence) })
+                        AbsenceCard(absence, absences, schedule, onDelete = { onDeleteAbsence(absence) })
                     }
                     day.sessions.forEach { session ->
                         WorkSessionCard(

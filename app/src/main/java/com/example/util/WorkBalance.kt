@@ -82,7 +82,10 @@ object WorkBalance {
         )
     }
 
-    /** Absence days of [type] in the period. Only the user's work days count, no public holidays. */
+    /**
+     * Absence days of [type] in the period. Only the user's work days count, no public holidays.
+     * Being sick during a vacation does not use it up.
+     */
     fun absenceDays(
         absences: List<Absence>,
         type: AbsenceType,
@@ -92,13 +95,18 @@ object WorkBalance {
     ): Double {
         val ofType = normalize(absences.filter { it.type == type })
         if (ofType.isEmpty()) return 0.0
-        return daysBetween(from, to).filter { schedule.isWorkDay(it) }.sumOf { absentFraction(it, ofType) }
+        val sickLeave = if (type == AbsenceType.URLAUB) {
+            normalize(absences.filter { it.type == AbsenceType.KRANKHEIT })
+        } else emptyList()
+        return daysBetween(from, to).filter { schedule.isWorkDay(it) }.sumOf { day ->
+            minOf(absentFraction(day, ofType), 1.0 - absentFraction(day, sickLeave))
+        }
     }
 
-    /** Length of a single absence in work days. */
-    fun absenceDays(absence: Absence, schedule: WorkSchedule): Double {
+    /** Length of a single absence in work days. [others] are needed for sickness during a vacation. */
+    fun absenceDays(absence: Absence, schedule: WorkSchedule, others: List<Absence> = emptyList()): Double {
         val (normalized) = normalize(listOf(absence)).ifEmpty { return 0.0 }
-        return absenceDays(listOf(normalized), absence.type, schedule, normalized.startDate, normalized.endDate)
+        return absenceDays(listOf(normalized) + others.filter { it.type != absence.type }, absence.type, schedule, normalized.startDate, normalized.endDate)
     }
 
     fun monthRange(year: Int, month: Int): Pair<String, String> {

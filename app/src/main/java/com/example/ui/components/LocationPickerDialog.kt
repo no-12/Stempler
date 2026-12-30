@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,17 +106,17 @@ internal fun LocationPicker(
 ) {
     val savedPosition = location.latitude?.let { latitude -> location.longitude?.let { latitude to it } }
     // Null until the user has chosen a position
-    var pin by remember { mutableStateOf(savedPosition) }
-    var camera by remember {
+    var pin by rememberSaveable { mutableStateOf(savedPosition) }
+    var camera by rememberSaveable {
         val start = savedPosition ?: deviceCoordinates
         mutableStateOf(
             if (start != null) MapCamera(start.first, start.second, PLACE_ZOOM)
             else MapCamera(51.1657, 10.4515, 6.5) // Germany
         )
     }
-    var latitudeText by remember { mutableStateOf(savedPosition?.first.toCoordinateText()) }
-    var longitudeText by remember { mutableStateOf(savedPosition?.second.toCoordinateText()) }
-    var query by remember { mutableStateOf("") }
+    var latitudeText by rememberSaveable { mutableStateOf(savedPosition?.first.toCoordinateText()) }
+    var longitudeText by rememberSaveable { mutableStateOf(savedPosition?.second.toCoordinateText()) }
+    var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf(emptyList<FoundAddress>()) }
     var message by remember { mutableStateOf<String?>(null) }
     // Search or positioning; a new one replaces the one before

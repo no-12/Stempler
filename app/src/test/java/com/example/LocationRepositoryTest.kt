@@ -78,9 +78,9 @@ class LocationRepositoryTest {
         move(home, 50.05)
         assertEquals(listOf(5.6, null), distances())
 
-        repository.updateSession(sessions()[0].copy(locationId = home))
+        sessions()[0].let { repository.updateSession(it, it.copy(locationId = home)) }
         assertEquals(listOf(null, null), sessions().map { it.homeId })
-        repository.updateSession(sessions()[0].copy(locationId = office))
+        sessions()[0].let { repository.updateSession(it, it.copy(locationId = office)) }
         assertEquals(listOf(5.6, null), distances())
     }
 
@@ -143,9 +143,9 @@ class LocationRepositoryTest {
         assertEquals(home.id, sessions()[1].homeId)
 
         // An entry from the time before moving can use the previous home
-        repository.updateSession(sessions()[1].copy(homeId = old))
+        sessions()[1].let { repository.updateSession(it, it.copy(homeId = old)) }
         assertEquals(11.1, distances()[1]!!, 0.0)
-        repository.updateSession(sessions()[1].copy(homeId = home.id))
+        sessions()[1].let { repository.updateSession(it, it.copy(homeId = home.id)) }
         assertEquals(5.6, distances()[1]!!, 0.0)
         repository.insertManualSession(
             WorkSession(date = "2026-05-01", startTimeMillis = 0, endTimeMillis = 1, locationId = location("Office").id, homeId = old)

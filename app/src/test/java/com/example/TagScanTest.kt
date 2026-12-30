@@ -142,4 +142,30 @@ class TagScanTest {
         // The session no longer looks like it did when it was started
         assertFalse(repository.correctLocation(started, location("Office")))
     }
+
+    @Test
+    fun `saving an edited entry does not undo clocking out meanwhile`() = runBlocking {
+        registerTag()
+        scan("04:5B")
+        val shown = sessions().single()
+        assertEquals(TagScanResult.Stopped, scan("04:5B"))
+        val end = sessions().single().endTimeMillis
+
+        repository.updateSession(shown, shown.copy(notes = "Kunde"))
+        assertNotNull(end)
+        assertEquals(end, sessions().single().endTimeMillis)
+        assertEquals("Kunde", sessions().single().notes)
+
+        // What was changed counts, also an earlier end
+        repository.updateSession(shown, shown.copy(endTimeMillis = end!! - 1))
+        assertEquals(end - 1, sessions().single().endTimeMillis)
+    }
+
+    @Test
+    fun `saving an entry that was deleted meanwhile does nothing`() = runBlocking {
+        val session = repository.startWork(locationId("Office"))!!
+        repository.deleteSession(session.id)
+        repository.updateSession(session, session.copy(notes = "Kunde"))
+        assertTrue(sessions().isEmpty())
+    }
 }

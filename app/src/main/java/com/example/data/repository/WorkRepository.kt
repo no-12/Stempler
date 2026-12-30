@@ -279,27 +279,14 @@ class WorkRepository(private val db: WorkDatabase) {
     }
 
     suspend fun resumeWork(session: WorkSession) {
-        val pauseStart = session.currentPauseStartMillis ?: return
-        val now = System.currentTimeMillis()
-        val additionalMinutes = ((now - pauseStart) / 60000L).toInt().coerceAtLeast(0)
-        val updated = session.copy(
-            currentPauseStartMillis = null,
-            pauseDurationMinutes = session.pauseDurationMinutes + additionalMinutes
-        )
-        sessionDao.updateSession(updated)
+        if (session.currentPauseStartMillis == null) return
+        sessionDao.updateSession(session.withPauseEnded(System.currentTimeMillis()))
     }
 
     suspend fun stopWork(session: WorkSession, notes: String? = null) {
         val now = System.currentTimeMillis()
-        var totalPause = session.pauseDurationMinutes
-        if (session.currentPauseStartMillis != null) {
-            val additionalMinutes = ((now - session.currentPauseStartMillis) / 60000L).toInt().coerceAtLeast(0)
-            totalPause += additionalMinutes
-        }
-        val updated = session.copy(
+        val updated = session.withPauseEnded(now).copy(
             endTimeMillis = now,
-            currentPauseStartMillis = null,
-            pauseDurationMinutes = totalPause,
             notes = notes ?: session.notes
         )
         sessionDao.updateSession(updated)
@@ -308,7 +295,10 @@ class WorkRepository(private val db: WorkDatabase) {
     suspend fun insertManualSession(session: WorkSession): Long =
         sessionDao.insertSession(session.withHome())
 
-    suspend fun updateSession(session: WorkSession) = db.withTransaction { sessionDao.updateSession(session.withHome()) }
+    /** Saves what was edited from [before] to [after], see [WorkSession.withChanges]. */
+    suspend fun updateSession(before: WorkSession, after: WorkSession) = db.withTransaction {
+        sessionDao.getSession(before.id)?.let { sessionDao.updateSession(it.withChanges(before, after).withHome()) }
+    }
 
     suspend fun deleteSession(id: Long) =
         sessionDao.deleteSessionById(id)

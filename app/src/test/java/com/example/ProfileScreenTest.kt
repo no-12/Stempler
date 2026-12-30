@@ -306,4 +306,15 @@ class ProfileScreenTest {
         compose.onNodeWithTag("save_location").performClick()
         assertEquals(emptyMap<Long, Double?>(), savedRoadKm)
     }
+
+    @Test
+    fun `target hours are not rounded when something else is corrected`() {
+        val exact = WorkPeriod(1, dailyTargetHours = 7.6667)
+        schedule = WorkSchedule(listOf(exact))
+        showProfile()
+        scrollTo("period_1").performClick()
+        compose.onNodeWithTag("period_vacation").performScrollTo().performTextReplacement("28")
+        compose.onNodeWithTag("save_period").performClick()
+        assertEquals(exact.copy(yearlyVacationAllowance = 28), savedPeriod)
+    }
 }

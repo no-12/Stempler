@@ -21,6 +21,7 @@ import com.example.location.LocationHelper
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.ThemeSetting
 import com.example.util.NfcScanComponent
+import com.example.util.TagScanFilter
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
 import com.example.util.WorkSchedule
@@ -117,8 +118,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         hasTag || target != null
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    private var lastScannedUid: String? = null
-    private var lastScanMillis = 0L
+    private val tagScanFilter = TagScanFilter()
 
     // The overview shows the week, month or year this day lies in
     private val _overviewDate = MutableStateFlow(WorkBalance.today())
@@ -144,10 +144,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (current != null) {
                     val now = System.currentTimeMillis()
                     val totalSec = ((now - current.startTimeMillis) / 1000L).coerceAtLeast(0)
-                    var pauseSec = (current.pauseDurationMinutes * 60).toLong()
-                    if (current.currentPauseStartMillis != null) {
-                        pauseSec += ((now - current.currentPauseStartMillis) / 1000L).coerceAtLeast(0)
-                    }
+                    val pauseSec = current.pauseDurationMinutes * 60L + current.openPauseMillis(now) / 1000L
                     _liveDurationSeconds.value = (totalSec - pauseSec).coerceAtLeast(0)
                 } else {
                     _liveDurationSeconds.value = 0L
@@ -218,11 +215,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Automatically suggests the location from coordinates and configured locations.
      */
     fun handleRfidScan(tagUid: String) {
-        // Holding a tag to the phone can report it several times in a row
-        val now = SystemClock.elapsedRealtime()
-        if (tagUid == lastScannedUid && now - lastScanMillis < SCAN_DEBOUNCE_MILLIS) return
-        lastScannedUid = tagUid
-        lastScanMillis = now
+        if (tagScanFilter.isRepeated(tagUid, SystemClock.elapsedRealtime())) return
 
         _learningTagFor.value?.let { target ->
             _learningTagFor.value = null
@@ -291,9 +284,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _learnedTagUid.value = null
     }
 
-    fun updateSession(session: WorkSession) {
+    fun updateSession(before: WorkSession, after: WorkSession) {
         viewModelScope.launch {
-            repository.updateSession(session)
+            repository.updateSession(before, after)
             _notificationMessage.emit("Eintrag aktualisiert")
         }
     }
@@ -425,9 +418,5 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: Exception) {
             // Non-fatal
         }
-    }
-
-    private companion object {
-        const val SCAN_DEBOUNCE_MILLIS = 3000L
     }
 }
