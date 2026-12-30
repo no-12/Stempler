@@ -10,11 +10,19 @@ import java.util.GregorianCalendar
 import java.util.Locale
 
 /**
- * Alphabetically sorted transport options when not working from home. "Auto" is the own or a company car,
- * the tax return separates it from all others.
+ * How to get to work when not working from home, sorted by name. The tax return separates [CAR] from all others.
+ *
+ * @property displayName is also stored in the database, so it must not change without a migration
  */
-object TransportOptions {
-    val OPTIONS = listOf("Auto", "Fahrrad", "Mitfahrt", "Motorrad", "Öffentliche Verkehrsmittel", "Zu Fuß")
+enum class Transport(val displayName: String, val emoji: String, val description: String) {
+    CAR("Auto", "🚗", "Eigenes Auto / Dienstwagen"),
+    BICYCLE("Fahrrad", "🚲", "Fahrrad / E-Bike"),
+    PASSENGER("Mitfahrt", "👥", "Bei anderen mitgefahren"),
+    MOTORCYCLE("Motorrad", "🏍️", "Motorrad / Roller"),
+    PUBLIC("Öffentliche Verkehrsmittel", "🚆", "Bahn, Bus, Tram"),
+    WALK("Zu Fuß", "🚶", "Den ganzen Weg gelaufen");
+
+    val label: String get() = "$emoji $displayName"
 }
 
 /** Ways between home and workplace on days that differ from the usual way there and back. */
@@ -45,7 +53,7 @@ data class WorkSession(
     val pauseDurationMinutes: Int = 0, // accumulated completed pauses
     val currentPauseStartMillis: Long? = null, // non-null if currently on pause
     val locationId: Long,
-    val transportation: String? = null, // one of TransportOptions (only when not from home)
+    val transportation: Transport? = null, // only when not from home
     val notes: String = "",
     val triggeredByTagUid: String? = null, // RFID/NFC tag UID if stamped via RFID
     val homeId: Long? = null, // the home that applied, null at home or if there was none
@@ -101,6 +109,9 @@ data class WorkLocation(
 ) : Serializable {
     /** Tells an archived location apart from an active one with the same name. */
     val label: String get() = if (isArchived) "$name (archiviert)" else name
+
+    /** Where and how, e.g. "Office (🚗 Auto)". */
+    fun nameWith(transport: Transport?): String = if (transport == null) name else "$name (${transport.label})"
 }
 
 /** Distance between [location] and the current home, null at home or if a position is missing. */
@@ -201,7 +212,7 @@ enum class FederalState(val displayName: String) {
 data class UserProfile(
     @PrimaryKey
     val id: Int = 1,
-    val defaultTransportation: String = "Auto",
+    val defaultTransportation: Transport = Transport.CAR,
     val registeredTagUid: String = ""
 )
 

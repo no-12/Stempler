@@ -15,24 +15,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.example.data.model.Transport
+
+private val Transport.icon: ImageVector
+    get() = when (this) {
+        Transport.CAR -> Icons.Default.DirectionsCar
+        Transport.BICYCLE -> Icons.Default.PedalBike
+        Transport.PASSENGER -> Icons.Default.People
+        Transport.MOTORCYCLE -> Icons.Default.TwoWheeler
+        Transport.PUBLIC -> Icons.Default.DirectionsBus
+        Transport.WALK -> Icons.AutoMirrored.Filled.DirectionsWalk
+    }
 
 @Composable
 fun TransportSelectionDialog(
     workplaceName: String,
     onDismiss: () -> Unit,
-    onSelectTransport: (String) -> Unit
+    onSelectTransport: (Transport) -> Unit
 ) {
-    // Same order as TransportOptions
-    val transportItems = listOf(
-        Triple("Auto", Icons.Default.DirectionsCar, "Eigenes Auto / Dienstwagen"),
-        Triple("Fahrrad", Icons.Default.PedalBike, "Fahrrad / E-Bike"),
-        Triple("Mitfahrt", Icons.Default.People, "Bei anderen mitgefahren"),
-        Triple("Motorrad", Icons.Default.TwoWheeler, "Motorrad / Roller"),
-        Triple("Öffentliche Verkehrsmittel", Icons.Default.DirectionsBus, "Bahn, Bus, Tram"),
-        Triple("Zu Fuß", Icons.AutoMirrored.Filled.DirectionsWalk, "Den ganzen Weg gelaufen")
-    )
-
     AppDialog(
         title = "Transportmittel wählen",
         onDismiss = onDismiss,
@@ -43,11 +45,11 @@ fun TransportSelectionDialog(
             style = MaterialTheme.typography.bodyMedium
         )
 
-        transportItems.forEach { (name, icon, subtitle) ->
+        Transport.entries.forEach { transport ->
             AppCard(
-                modifier = Modifier.testTag("transport_option_$name"),
+                modifier = Modifier.testTag("transport_option_${transport.name}"),
                 isCompact = true,
-                onClick = { onSelectTransport(name) }
+                onClick = { onSelectTransport(transport) }
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -60,7 +62,7 @@ fun TransportSelectionDialog(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = icon,
+                                imageVector = transport.icon,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(22.dp)
@@ -69,11 +71,11 @@ fun TransportSelectionDialog(
                     }
                     Column {
                         Text(
-                            text = name,
+                            text = transport.displayName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        HintText(subtitle)
+                        HintText(transport.description)
                     }
                 }
             }

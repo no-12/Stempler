@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import com.example.data.model.Transport
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.FederalState
@@ -38,6 +39,12 @@ class Converters {
     @TypeConverter
     fun toFederalState(value: String?): FederalState? =
         FederalState.values().firstOrNull { it.name == value }
+
+    @TypeConverter
+    fun fromTransport(transport: Transport?): String? = transport?.displayName
+
+    @TypeConverter
+    fun toTransport(value: String?): Transport? = Transport.entries.firstOrNull { it.displayName == value }
 }
 
 @Database(
