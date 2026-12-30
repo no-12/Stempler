@@ -1,6 +1,6 @@
 package com.example.ui
 
-import com.example.domain.WorkBalance
+import com.example.util.Dates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -17,7 +17,7 @@ fun <T : Any> Flow<T>.asScreenState(scope: CoroutineScope): StateFlow<T?> =
 /** Current date as "yyyy-MM-dd"; changes at midnight while the app stays open. */
 val today: Flow<String> = flow {
     while (true) {
-        emit(WorkBalance.today())
+        emit(Dates.today())
         delay(15_000L)
     }
 }.distinctUntilChanged()

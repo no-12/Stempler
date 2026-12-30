@@ -37,7 +37,7 @@ fun WeekDaysCard(days: List<DayHours>) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        "${TimeUtils.getDayOfWeekDisplay(day.date).take(2)}, ${TimeUtils.formatDayAndMonth(day.date)}",
+                        "${TimeUtils.formatDayOfWeek(day.date)}, ${TimeUtils.formatDayAndMonth(day.date)}",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.widthIn(min = 72.dp)

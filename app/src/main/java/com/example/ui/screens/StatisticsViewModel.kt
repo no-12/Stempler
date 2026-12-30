@@ -8,7 +8,7 @@ import com.example.ui.asScreenState
 import com.example.ui.today
 import com.example.domain.PeriodReport
 import com.example.domain.PeriodUnit
-import com.example.domain.WorkBalance
+import com.example.util.Dates
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +21,7 @@ class StatisticsViewModel(repository: WorkRepository, private val savedState: Sa
     private val unit: StateFlow<PeriodUnit> = savedState.getStateFlow(UNIT, PeriodUnit.MONTH)
 
     /** Any day of the period shown. */
-    private val date = MutableStateFlow(WorkBalance.today())
+    private val date = MutableStateFlow(Dates.today())
 
     private data class Period(val unit: PeriodUnit, val date: String, val today: String)
 
@@ -47,7 +47,7 @@ class StatisticsViewModel(repository: WorkRepository, private val savedState: Sa
 
     /** @param step 1 for the next period, -1 for the previous one */
     fun move(step: Int) {
-        date.value = unit.value.move(date.value, step, WorkBalance.today())
+        date.value = unit.value.move(date.value, step, Dates.today())
     }
 
     private companion object {

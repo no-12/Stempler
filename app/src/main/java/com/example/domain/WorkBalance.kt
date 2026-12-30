@@ -5,11 +5,11 @@ import com.example.data.model.AbsenceType
 import com.example.data.model.FederalState
 import com.example.data.model.FederalState.*
 import com.example.data.model.WorkSession
-import java.text.ParseException
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.GregorianCalendar
-import java.util.Locale
+import com.example.util.Dates
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.temporal.TemporalAdjusters
 import java.util.concurrent.ConcurrentHashMap
 
 /** @property workedMinutes net working time, null if nothing was recorded */
@@ -53,22 +53,21 @@ object WorkBalance {
         schedule: WorkSchedule,
         from: String,
         to: String,
-        today: String = today()
+        today: String = Dates.today()
     ): Balance {
-        val sessionsByDate = sessions.groupBy { normalizeDate(it.date) ?: it.date }
+        val sessionsByDate = sessions.groupBy { it.date }
         val firstSession = sessionsByDate.keys.minOrNull()
         val countToday = today in sessionsByDate && sessions.none { it.endTimeMillis == null }
 
-        val dueDays = daysBetween(from, to).filter {
+        val dueDays = Dates.daysBetween(from, to).filter {
             firstSession != null && it >= firstSession && (it < today || (it == today && countToday))
         }
 
         val targetDays = dueDays.filter { schedule.isWorkDay(it) }
         fun target(day: String) = schedule.settingsAt(day).dailyTargetHours
-        val normalizedAbsences = normalize(absences)
 
         val targetHours = targetDays.sumOf { target(it) }
-        val creditedHours = targetDays.sumOf { absentFraction(it, normalizedAbsences) * target(it) }
+        val creditedHours = targetDays.sumOf { absentFraction(it, absences) * target(it) }
         val workedMinutes = dueDays.sumOf { day ->
             sessionsByDate[day].orEmpty().workedTime(schedule.roundingAt(day)).roundedMinutes
         }
@@ -91,45 +90,19 @@ object WorkBalance {
         from: String,
         to: String
     ): Double {
-        val ofType = normalize(absences.filter { it.type == type })
+        val ofType = absences.filter { it.type == type }
         if (ofType.isEmpty()) return 0.0
         val sickLeave = if (type == AbsenceType.URLAUB) {
-            normalize(absences.filter { it.type == AbsenceType.KRANKHEIT })
+            absences.filter { it.type == AbsenceType.KRANKHEIT }
         } else emptyList()
-        return daysBetween(from, to).filter { schedule.isWorkDay(it) }.sumOf { day ->
+        return Dates.daysBetween(from, to).filter { schedule.isWorkDay(it) }.sumOf { day ->
             minOf(absentFraction(day, ofType), 1.0 - absentFraction(day, sickLeave))
         }
     }
 
     /** Length of a single absence in work days. [others] are needed for sickness during a vacation. */
-    fun absenceDays(absence: Absence, schedule: WorkSchedule, others: List<Absence> = emptyList()): Double {
-        val (normalized) = normalize(listOf(absence)).ifEmpty { return 0.0 }
-        return absenceDays(listOf(normalized) + others.filter { it.type != absence.type }, absence.type, schedule, normalized.startDate, normalized.endDate)
-    }
-
-    fun monthRange(year: Int, month: Int): Pair<String, String> {
-        val lastDay = GregorianCalendar(year, month - 1, 1).getActualMaximum(Calendar.DAY_OF_MONTH)
-        return isoDate(year, month, 1) to isoDate(year, month, lastDay)
-    }
-
-    /** Monday to Sunday of the week [date] lies in. */
-    fun weekRange(date: String): Pair<String, String> {
-        val monday = plusDays(date, 1 - dayOfWeek(date))
-        return monday to plusDays(monday, 6)
-    }
-
-    /** Calendar week as used in Germany (ISO 8601). */
-    fun weekNumber(date: String): Int = calendarOf(date).apply {
-        firstDayOfWeek = Calendar.MONDAY
-        minimalDaysInFirstWeek = 4
-    }.get(Calendar.WEEK_OF_YEAR)
-
-    fun plusDays(date: String, days: Int): String =
-        isoDate(calendarOf(date).apply { add(Calendar.DAY_OF_MONTH, days) })
-
-    fun yearRange(year: Int): Pair<String, String> = isoDate(year, 1, 1) to isoDate(year, 12, 31)
-
-    fun today(): String = isoDate(Calendar.getInstance())
+    fun absenceDays(absence: Absence, schedule: WorkSchedule, others: List<Absence> = emptyList()): Double =
+        absenceDays(listOf(absence) + others.filter { it.type != absence.type }, absence.type, schedule, absence.startDate, absence.endDate)
 
     /**
      * Date and name of the public holidays observed in all of Germany plus, if given, those of the federal [state].
@@ -151,8 +124,10 @@ object WorkBalance {
         val month = (h + l - 7 * m + 114) / 31
         val day = (h + l - 7 * m + 114) % 31 + 1
 
-        fun date(month: Int, day: Int) = isoDate(year, month, day)
-        fun easterPlus(days: Int) = isoDate(GregorianCalendar(year, month - 1, day + days))
+        val easter = LocalDate.of(year, month, day)
+
+        fun date(month: Int, day: Int) = LocalDate.of(year, month, day).toString()
+        fun easterPlus(days: Long) = easter.plusDays(days).toString()
 
         return buildMap {
             put(date(1, 1), "Neujahr")
@@ -185,13 +160,8 @@ object WorkBalance {
     }
 
     /** Buß- und Bettag: the last Wednesday before November 23rd. */
-    private fun repentanceDay(year: Int): String {
-        val calendar = GregorianCalendar(year, Calendar.NOVEMBER, 22)
-        while (calendar.get(Calendar.DAY_OF_WEEK) != Calendar.WEDNESDAY) {
-            calendar.add(Calendar.DAY_OF_MONTH, -1)
-        }
-        return isoDate(calendar)
-    }
+    private fun repentanceDay(year: Int): String =
+        LocalDate.of(year, 11, 23).with(TemporalAdjusters.previous(DayOfWeek.WEDNESDAY)).toString()
 
     /** Overlapping absences never add up to more than one day. */
     private fun absentFraction(day: String, absences: List<Absence>): Double =
@@ -204,10 +174,9 @@ object WorkBalance {
         sessions: List<WorkSession>,
         absences: List<Absence>,
         schedule: WorkSchedule,
-        year: Int,
-        month: Int
+        month: YearMonth
     ): List<CalendarDay> {
-        val (from, to) = monthRange(year, month)
+        val (from, to) = Dates.monthRange(month)
         return calendarDays(sessions, absences, schedule, from, to)
     }
 
@@ -220,67 +189,22 @@ object WorkBalance {
         to: String
     ): List<CalendarDay> {
         val sessionsByDate = sessions.groupBy { it.date }
-        val normalizedAbsences = normalize(absences)
 
-        return daysBetween(from, to).map { day ->
+        return Dates.daysBetween(from, to).map { day ->
             CalendarDay(
                 date = day,
-                dayOfWeek = dayOfWeek(day),
+                dayOfWeek = Dates.dayOfWeek(day),
                 isRegularWorkDay = schedule.isRegularWorkDay(day),
                 holiday = schedule.holidayAt(day),
                 // As in the statistics, absences only count on work days
                 absences = if (schedule.isWorkDay(day)) {
-                    normalizedAbsences.filter { day in it.startDate..it.endDate }
+                    absences.filter { day in it.startDate..it.endDate }
                 } else emptyList(),
                 workedMinutes = sessionsByDate[day]?.sumOf { it.netMinutes() }
             )
         }
     }
 
-    /** 1 = Monday .. 7 = Sunday */
-    internal fun dayOfWeek(day: String): Int {
-        val dayOfWeek = calendarOf(day).get(Calendar.DAY_OF_WEEK)
-        return if (dayOfWeek == Calendar.SUNDAY) 7 else dayOfWeek - 1
-    }
-
     /** Adding up targets like 7.7 hours must not show as "-0,00". */
     private fun withoutRoundingNoise(hours: Double): Double = Math.round(hours * 1e6) / 1e6
-
-    internal fun daysBetween(from: String, to: String): List<String> {
-        val calendar = calendarOf(from)
-        return generateSequence(from) {
-            calendar.add(Calendar.DAY_OF_MONTH, 1)
-            isoDate(calendar)
-        }.takeWhile { it <= to }.toList()
-    }
-
-    private fun normalize(absences: List<Absence>): List<Absence> = absences.mapNotNull {
-        val start = normalizeDate(it.startDate) ?: return@mapNotNull null
-        val end = normalizeDate(it.endDate) ?: return@mapNotNull null
-        it.copy(startDate = start, endDate = end)
-    }
-
-    /** Older versions accepted typed dates like "2026-1-5". */
-    private fun normalizeDate(date: String): String? {
-        val parsed = try {
-            SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(date)
-        } catch (e: ParseException) {
-            null
-        } ?: return null
-        return isoDate(Calendar.getInstance().apply { time = parsed })
-    }
-
-    private fun calendarOf(day: String): Calendar {
-        val (year, month, dayOfMonth) = day.split("-").map { it.toInt() }
-        return GregorianCalendar(year, month - 1, dayOfMonth)
-    }
-
-    private fun isoDate(calendar: Calendar): String = isoDate(
-        calendar.get(Calendar.YEAR),
-        calendar.get(Calendar.MONTH) + 1,
-        calendar.get(Calendar.DAY_OF_MONTH)
-    )
-
-    private fun isoDate(year: Int, month: Int, day: Int): String =
-        String.format(Locale.ROOT, "%04d-%02d-%02d", year, month, day)
 }

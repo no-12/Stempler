@@ -13,8 +13,9 @@ import com.example.data.model.WorkSession
 import com.example.ui.components.WorkplacesCard
 import com.example.domain.Commutes
 import com.example.domain.HomeOfficeSummary
-import com.example.domain.WorkBalance
 import com.example.domain.WorkSchedule
+import com.example.util.Dates
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,7 +65,7 @@ class CommutesTest {
 
     @Test
     fun `days are counted per workplace, home and transport`() {
-        val year = summarize(WorkBalance.yearRange(2026))
+        val year = summarize(Dates.yearRange(2026))
         assertEquals(listOf("Office, ab Alt (archiviert)", "Kunde, ab Home", "Office, ab Home"), year.map { it.label })
         assertEquals(listOf(3, 1, 1), year.map { it.days })
         assertEquals(listOf(true, false, false), year.map { it.isPrimary })
@@ -72,13 +73,13 @@ class CommutesTest {
         assertEquals(listOf("23 km", null, "7,5 km"), year.map { it.roadText })
         assertEquals(listOf("🚗 Auto: 2 • 🚲 Fahrrad: 1", "Ohne Transportmittel: 1", "🚗 Auto: 1"), year.map { it.details.single() })
 
-        assertEquals(listOf(1), summarize(WorkBalance.monthRange(2026, 1)).map { it.days })
-        assertEquals(emptyList<Any>(), summarize(WorkBalance.monthRange(2026, 3)))
+        assertEquals(listOf(1), summarize(Dates.monthRange(YearMonth.of(2026, 1))).map { it.days })
+        assertEquals(emptyList<Any>(), summarize(Dates.monthRange(YearMonth.of(2026, 3))))
     }
 
     @Test
     fun `primary workplace and other places are separated`() {
-        compose.setContent { WorkplacesCard(summarize(WorkBalance.yearRange(2026)), HomeOfficeSummary(1, 0), hasPrimaryWorkplace = true) }
+        compose.setContent { WorkplacesCard(summarize(Dates.yearRange(2026)), HomeOfficeSummary(1, 0), hasPrimaryWorkplace = true) }
         compose.onNodeWithText("Erste Tätigkeitsstätte").assertExists()
         compose.onNodeWithText("Auswärtige Arbeitsorte").assertExists()
         compose.onNodeWithText("23 km").assertExists()
@@ -91,7 +92,7 @@ class CommutesTest {
     @Test
     fun `missing primary workplace is pointed out`() {
         val none = WorkSchedule()
-        val (from, to) = WorkBalance.yearRange(2026)
+        val (from, to) = Dates.yearRange(2026)
         assertFalse(none.hasPrimaryWorkplace(from, to))
         assertTrue(schedule.hasPrimaryWorkplace(from, to))
         compose.setContent { WorkplacesCard(summarize(from to to, none), HomeOfficeSummary(1, 0), hasPrimaryWorkplace = false) }
@@ -106,7 +107,7 @@ class CommutesTest {
             session("2026-03-%02d".format(day), locationId, 1, start = start).copy(commuteTrips = trips)
 
         val primary = WorkSchedule(listOf(WorkPeriod(1, primaryWorkplaceId = 3)))
-        val (from, to) = WorkBalance.monthRange(2026, 3)
+        val (from, to) = Dates.monthRange(YearMonth.of(2026, 3))
         fun summarize(vararg sessions: WorkSession) = Commutes.summarize(sessions.toList(), locations, roads, primary, from, to)
         val office = summarize(
             day(1, 3, null),

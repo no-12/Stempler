@@ -1,9 +1,12 @@
 package com.example.domain
 
 import com.example.data.model.WorkSession
+import com.example.util.TimeUtils
+import com.example.util.localDateTime
+import com.example.util.toMillis
 import java.io.Serializable
-import java.text.SimpleDateFormat
-import java.util.Locale
+import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * What the user entered for a session. Dates ("yyyy-MM-dd") and times ("HH:mm") come from pickers
@@ -85,14 +88,10 @@ data class SessionInput(
             )
         }
 
-        private fun formatter() = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT)
-
         private fun toMillis(date: String, time: String): Long =
-            checkNotNull(formatter().parse("$date $time")).time
+            LocalDate.parse(date).atTime(LocalTime.parse(time)).toMillis()
 
-        private fun format(millis: Long): Pair<String, String> {
-            val (date, time) = formatter().format(millis).split(" ")
-            return date to time
-        }
+        private fun format(millis: Long): Pair<String, String> =
+            localDateTime(millis).toLocalDate().toString() to TimeUtils.formatTime(millis)
     }
 }

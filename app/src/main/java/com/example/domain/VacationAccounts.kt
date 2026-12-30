@@ -3,6 +3,7 @@ package com.example.domain
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.LeftoverExpiry
+import com.example.util.Dates
 
 /**
  * Vacation of one year in days.
@@ -39,17 +40,17 @@ class VacationAccounts(
     private val extraDays: Map<Int, Double> = emptyMap(),
     private val absences: List<Absence> = emptyList(),
     private val firstYear: Int? = null,
-    private val today: String = WorkBalance.today()
+    private val today: String = Dates.today()
 ) {
-    private val currentYear = today.take(4).toInt()
+    private val currentYear = Dates.yearOf(today)
     private val accounts = mutableMapOf<Int, VacationAccount>()
 
     fun of(year: Int): VacationAccount = accounts.getOrPut(year) { calculate(year) }
 
     private fun calculate(year: Int): VacationAccount {
-        val (from, to) = WorkBalance.yearRange(year)
+        val (from, to) = Dates.yearRange(year)
         // The rule that applied when the year before ended
-        val expiry = schedule.settingsAt(WorkBalance.yearRange(year - 1).second).leftoverExpiry
+        val expiry = schedule.settingsAt(Dates.yearRange(year - 1).second).leftoverExpiry
         val until = LeftoverExpiry.dateIn(year, expiry)
         val isCarriedOver = firstYear != null && year > firstYear && year <= currentYear + 1 &&
             expiry != LeftoverExpiry.YEAR_END

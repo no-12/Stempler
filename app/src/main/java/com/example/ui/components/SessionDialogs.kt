@@ -20,8 +20,8 @@ import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.data.model.currentHome
 import com.example.domain.SessionInput
+import com.example.util.Dates
 import com.example.util.TimeUtils
-import com.example.domain.WorkBalance
 import com.example.domain.findOverlap
 import com.example.domain.overlapMessage
 
@@ -105,7 +105,7 @@ fun ManualSessionDialog(
     defaultTransportation: Transport,
     sessions: List<WorkSession>,
     locations: List<WorkLocation>,
-    initialDate: String = WorkBalance.today(),
+    initialDate: String = Dates.today(),
     onDismiss: () -> Unit,
     onSave: (WorkSession) -> Unit
 ) {

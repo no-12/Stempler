@@ -2,7 +2,9 @@ package com.example.domain
 
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkPeriod
+import com.example.util.Dates
 import com.example.util.TimeUtils
+import java.time.YearMonth
 
 /** All [WorkPeriod]s; answers which settings applied on a certain day ("yyyy-MM-dd"). */
 data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeriod())) {
@@ -34,11 +36,11 @@ data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeri
         listOf(settingsAt(from)) + periods.filter { it.validFrom.orEmpty() in from..to }
 
     fun holidayAt(day: String): String? =
-        WorkBalance.publicHolidays(day.take(4).toInt(), settingsAt(day).federalState)[day]
+        WorkBalance.publicHolidays(Dates.yearOf(day), settingsAt(day).federalState)[day]
 
     /** Regular work day, even if it is a public holiday. */
     fun isRegularWorkDay(day: String): Boolean =
-        periodAt(day)?.let { WorkBalance.dayOfWeek(day) in workDays.getValue(it) } ?: false
+        periodAt(day)?.let { Dates.dayOfWeek(day) in workDays.getValue(it) } ?: false
 
     /** Regular work day that is no public holiday; only these have target hours and use up vacation. */
     fun isWorkDay(day: String): Boolean = isRegularWorkDay(day) && holidayAt(day) == null
@@ -49,6 +51,6 @@ data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeri
      */
     fun vacationEntitlement(year: Int): Double =
         (1..12).sumOf { month ->
-            periodAt(WorkBalance.monthRange(year, month).first)?.yearlyVacationAllowance ?: 0
+            periodAt(Dates.monthRange(YearMonth.of(year, month)).first)?.yearlyVacationAllowance ?: 0
         } / 12.0
 }

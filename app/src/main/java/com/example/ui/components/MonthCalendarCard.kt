@@ -37,12 +37,11 @@ import com.example.data.model.AbsenceType
 import com.example.data.model.WorkSession
 import com.example.domain.CalendarDay
 import com.example.domain.PeriodUnit
+import com.example.util.Dates
 import com.example.util.TimeUtils
 import com.example.domain.WorkBalance
 import com.example.domain.WorkSchedule
-import java.text.SimpleDateFormat
-import java.util.GregorianCalendar
-import java.util.Locale
+import java.time.YearMonth
 
 /** What a day can be marked with. The letter keeps the meaning readable without colors. */
 internal enum class DayMark(val letter: String, val label: String, val light: Color, val dark: Color) {
@@ -98,26 +97,21 @@ fun MonthCalendarCard(
     today: String,
     selectedDate: String,
     onSelect: (date: String) -> Unit,
-    onMonthChange: (year: Int, month: Int) -> Unit,
+    onMonthChange: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
     collapse: () -> Float = { 0f }
 ) {
-    val year = selectedDate.substring(0, 4).toInt()
-    val month = selectedDate.substring(5, 7).toInt()
+    val month = Dates.monthOf(selectedDate)
     var showLegend by rememberSaveable { mutableStateOf(false) }
-    val days = remember(sessions, absences, schedule, year, month) {
-        WorkBalance.calendarMonth(sessions, absences, schedule, year, month)
+    val days = remember(sessions, absences, schedule, month) {
+        WorkBalance.calendarMonth(sessions, absences, schedule, month)
     }
 
     AppCard(modifier = modifier, isCompact = true, spacing = 4.dp) {
         CalendarHeader(
-            year = year,
             month = month,
             showLegend = showLegend,
-            onMove = { months ->
-                val index = year * 12 + (month - 1) + months
-                onMonthChange(index / 12, index % 12 + 1)
-            },
+            onMove = { onMonthChange(month.plusMonths(it.toLong())) },
             onToday = { onSelect(today) },
             onToggleLegend = { showLegend = !showLegend }
         )
@@ -129,8 +123,7 @@ fun MonthCalendarCard(
 /** Month navigation and calendar actions in a single line. */
 @Composable
 private fun CalendarHeader(
-    year: Int,
-    month: Int,
+    month: YearMonth,
     showLegend: Boolean,
     onMove: (Int) -> Unit,
     onToday: () -> Unit,
@@ -138,7 +131,7 @@ private fun CalendarHeader(
 ) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PeriodSwitcher(
-            label = SimpleDateFormat("MMMM yyyy", Locale.GERMAN).format(GregorianCalendar(year, month - 1, 1).time),
+            label = TimeUtils.formatMonth(month),
             unit = PeriodUnit.MONTH,
             onMove = onMove,
             testTag = "calendar",

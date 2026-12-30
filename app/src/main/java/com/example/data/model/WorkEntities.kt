@@ -6,7 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.util.TimeUtils
 import java.io.Serializable
-import java.util.GregorianCalendar
+import java.time.Year
 import java.util.Locale
 
 /**
@@ -271,9 +271,12 @@ object LeftoverExpiry {
     /** The last day in [year], or null if there is none. February 29th is the 28th in other years. */
     fun dateIn(year: Int, expiry: String?): String? = when {
         expiry == null || expiry == YEAR_END -> null
-        expiry == "02-29" && !GregorianCalendar().isLeapYear(year) -> "$year-02-28"
+        expiry == "02-29" && !Year.isLeap(year.toLong()) -> "$year-02-28"
         else -> "$year-$expiry"
     }
+
+    /** E.g. "31.03." */
+    fun format(expiry: String): String = TimeUtils.formatDayAndMonth("2024-$expiry") // a leap year, which has all days
 }
 
 /** Days added to (or taken from) the calculated vacation of a year, e.g. left over from the last one. */

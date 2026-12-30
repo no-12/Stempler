@@ -13,8 +13,9 @@ import com.example.data.model.WorkSession
 import com.example.ui.components.WorkplacesCard
 import com.example.domain.HomeOffice
 import com.example.domain.HomeOfficeSummary
-import com.example.domain.WorkBalance
 import com.example.domain.WorkSchedule
+import com.example.util.Dates
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -45,7 +46,7 @@ class HomeOfficeTest {
         date = date, startTimeMillis = 0, endTimeMillis = hours * 3_600_000L, pauseDurationMinutes = pause, locationId = locationId
     )
 
-    private fun summarize(vararg sessions: WorkSession, range: Pair<String, String> = WorkBalance.yearRange(2026)) =
+    private fun summarize(vararg sessions: WorkSession, range: Pair<String, String> = Dates.yearRange(2026)) =
         HomeOffice.summarize(sessions.toList(), locations, schedule, range.first, range.second)
 
     private val counts = HomeOfficeSummary(1, 0)
@@ -75,7 +76,7 @@ class HomeOfficeTest {
         val sessions = listOf("2025-12-31", "2026-01-01", "2026-01-31", "2026-02-01", "2026-12-31", "2027-01-01")
             .map { session(2, 8, it) }.toTypedArray()
         assertEquals(HomeOfficeSummary(4, 0), summarize(*sessions))
-        assertEquals(HomeOfficeSummary(2, 0), summarize(*sessions, range = WorkBalance.monthRange(2026, 1)))
+        assertEquals(HomeOfficeSummary(2, 0), summarize(*sessions, range = Dates.monthRange(YearMonth.of(2026, 1))))
     }
 
     @Test

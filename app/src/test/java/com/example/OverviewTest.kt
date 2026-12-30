@@ -25,10 +25,10 @@ import com.example.domain.Overview
 import com.example.domain.PeriodReport
 import com.example.domain.PeriodUnit
 import com.example.domain.VacationAccounts
-import com.example.domain.WorkBalance
 import com.example.domain.WorkSchedule
 import com.example.domain.WorkedTime
 import com.example.domain.workedTime
+import com.example.util.Dates
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -121,14 +121,14 @@ class OverviewTest {
     @Test
     fun `weeks start on monday and can cross the turn of the year`() {
         for (day in listOf("2026-12-28", "2026-12-31", "2027-01-01", "2027-01-03")) {
-            assertEquals("2026-12-28" to "2027-01-03", WorkBalance.weekRange(day))
-            assertEquals(53, WorkBalance.weekNumber(day))
+            assertEquals("2026-12-28" to "2027-01-03", Dates.weekRange(day))
+            assertEquals(53, Dates.weekNumber(day))
         }
-        assertEquals(1, WorkBalance.weekNumber("2027-01-04"))
-        assertEquals(1, WorkBalance.weekNumber("2024-12-30"))
-        assertEquals("2028-02-28" to "2028-03-05", WorkBalance.weekRange("2028-02-29"))
+        assertEquals(1, Dates.weekNumber("2027-01-04"))
+        assertEquals(1, Dates.weekNumber("2024-12-30"))
+        assertEquals("2028-02-28" to "2028-03-05", Dates.weekRange("2028-02-29"))
         // Switch to daylight saving time
-        assertEquals("2026-03-23" to "2026-03-29", WorkBalance.weekRange("2026-03-29"))
+        assertEquals("2026-03-23" to "2026-03-29", Dates.weekRange("2026-03-29"))
     }
 
     @Test

@@ -11,8 +11,8 @@ import com.example.data.model.BackupData
 import com.example.data.repository.WorkRepository
 import com.example.location.PlaceSuggester
 import com.example.ui.Notifier
+import com.example.util.Dates
 import com.example.util.TimeUtils
-import com.example.domain.WorkBalance
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,7 +41,7 @@ class BackupViewModel(
     private val _uiState = MutableStateFlow(BackupUiState())
     val uiState: StateFlow<BackupUiState> = _uiState.asStateFlow()
 
-    fun suggestedFileName(): String = "stempler-${WorkBalance.today()}.sql"
+    fun suggestedFileName(): String = "stempler-${Dates.today()}.sql"
 
     fun export(uri: Uri) = whileBusy("Die Datei konnte nicht gespeichert werden.") {
         backupFile.write(uri, repository.exportDump())

@@ -10,7 +10,7 @@ import com.example.data.model.LeftoverExpiry
 import com.example.data.model.RoundingMode
 import com.example.data.model.Transport
 import com.example.data.model.WorkSession
-import com.example.util.TimeUtils
+import com.example.util.Dates
 import com.example.domain.findOverlap
 import java.util.Locale
 import kotlin.math.abs
@@ -60,17 +60,17 @@ internal fun checkRawValues(db: RoomDatabase) {
 
 /** Checks the rules that the app relies on. */
 internal fun BackupData.check() {
-    sessions.forEach { if (!isDate(it.date)) invalid("work_sessions", it.id, "ungültiges Datum") }
+    sessions.forEach { if (!Dates.isValid(it.date)) invalid("work_sessions", it.id, "ungültiges Datum") }
     absences.forEach {
-        if (!isDate(it.startDate) || !isDate(it.endDate) || it.endDate < it.startDate) {
+        if (!Dates.isValid(it.startDate) || !Dates.isValid(it.endDate) || it.endDate < it.startDate) {
             invalid("absences", it.id, "ungültiges Datum")
         }
     }
     periods.forEach { period ->
-        if (period.validFrom?.let(::isDate) == false) invalid("work_periods", period.id, "ungültiges Datum")
+        if (period.validFrom?.let(Dates::isValid) == false) invalid("work_periods", period.id, "ungültiges Datum")
         val expiry = period.leftoverExpiry
         // A leap year, so that February 29th is accepted
-        if (expiry != null && expiry != LeftoverExpiry.YEAR_END && !isDate("2024-$expiry")) {
+        if (expiry != null && expiry != LeftoverExpiry.YEAR_END && !Dates.isValid("2024-$expiry")) {
             invalid("work_periods", period.id, "ungültiger Verfall")
         }
         if (!period.regularWorkDaysCsv.matches(Regex("([1-7](,[1-7])*)?"))) {
@@ -105,16 +105,12 @@ fun BackupData.warnings(now: Long): List<String> {
         },
         warning("Datum passt nicht zum Beginn") {
             // Up to a day can be explained by another time zone
-            abs(it.startTimeMillis - (TimeUtils.isoDateToUtcMillis(it.date) ?: 0) - NOON) > 36 * 3_600_000L
+            abs(it.startTimeMillis - Dates.toUtcMillis(it.date) - NOON) > 36 * 3_600_000L
         }
     )
 }
 
 private const val NOON = 12 * 3_600_000L
-
-/** Whether [date] is an existing day like "2026-01-05". */
-private fun isDate(date: String): Boolean =
-    TimeUtils.isoDateToUtcMillis(date)?.let { TimeUtils.utcMillisToIsoDate(it) } == date
 
 private fun invalid(table: String, id: Any, problem: String): Nothing =
     throw InvalidBackupException("$table, Nummer $id: $problem.")
