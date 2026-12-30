@@ -13,15 +13,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
+import com.example.data.model.RoadDistance
+import com.example.data.model.Transport
+import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
-import com.example.ui.components.PeriodUnit
 import com.example.ui.screens.StatisticsScreen
 import com.example.ui.screens.StatisticsUiState
-import com.example.ui.screens.move
-import com.example.ui.screens.rangeAt
-import com.example.ui.screens.titleAt
 import com.example.util.Overview
+import com.example.util.PeriodReport
+import com.example.util.PeriodUnit
 import com.example.util.VacationAccounts
 import com.example.util.WorkBalance
 import com.example.util.WorkSchedule
@@ -54,6 +55,48 @@ class OverviewTest {
         session(6, "2027-01-04", 8.0)
     )
     private val absences = listOf(Absence(1, "2026-12-30", "2026-12-31", AbsenceType.URLAUB))
+
+    private fun report(
+        unit: PeriodUnit, date: String, today: String,
+        sessions: List<WorkSession> = this.sessions, locations: List<WorkLocation> = emptyList()
+    ) = PeriodReport.create(
+        unit, date, today, schedule, VacationAccounts(schedule, emptyMap(), absences, 2026, today),
+        sessions, absences, locations, listOf(RoadDistance(homeId = 2, locationId = 1, km = 12.5))
+    )
+
+    @Test
+    fun `report can be shared as text`() {
+        val locations = listOf(WorkLocation(1, "Office"), WorkLocation(2, "Home", isHome = true))
+        val sessions = listOf(
+            session(1, "2026-12-28", 9.0).copy(homeId = 2, transportation = Transport.CAR),
+            session(2, "2026-12-29", 7.0).copy(locationId = 2)
+        )
+        val week = report(PeriodUnit.WEEK, "2026-12-30", "2027-01-10", sessions, locations)
+        assertEquals(
+            """
+            === STEMPLER BERICHT ===
+            Zeitraum: KW 53 (28.12.26 – 03.01.27)
+            Gearbeitet: 16,00 h
+            Soll bisher: 32,00 h
+            Überstunden: 0,00 h
+            Stand: 03.01.27
+            Krankheitstage: 0
+            Urlaubstage: 2
+
+            Auswärtige Arbeitsorte (einfache Straßenstrecke):
+            • Office, ab Home: 1 Tag, 12,5 km
+              🚗 Auto: 1
+
+            Homeoffice: 1 Tag
+
+            """.trimIndent(),
+            week.text
+        )
+        assertEquals(7, week.weekDays.size)
+        val month = report(PeriodUnit.MONTH, "2026-12-30", "2027-01-10", sessions, locations)
+        assertEquals("Zeitraum: Dezember 2026", month.text.lines()[1])
+        assertEquals(0, month.weekDays.size)
+    }
 
     @Test
     fun `weeks start on monday and can cross the turn of the year`() {
@@ -92,18 +135,14 @@ class OverviewTest {
 
     @Test
     fun `the week lists every day`() {
-        var date by mutableStateOf("2026-12-30")
+        val today = "2026-12-30"
+        var unit by mutableStateOf(PeriodUnit.MONTH)
+        var date by mutableStateOf(today)
         compose.setContent {
             StatisticsScreen(
-                StatisticsUiState(
-                    today = "2026-12-30",
-                    date = date,
-                    schedule = schedule,
-                    vacationAccounts = VacationAccounts(schedule, emptyMap(), absences, 2026, "2026-12-30"),
-                    sessions = sessions,
-                    absences = absences
-                ),
-                onDateChange = { date = it }
+                StatisticsUiState(unit, report(unit, date, today)),
+                onUnitChange = { unit = it },
+                onMove = { date = unit.move(date, it, today) }
             )
         }
         compose.onNodeWithTag("period_title").assertTextEquals("Dezember 2026")

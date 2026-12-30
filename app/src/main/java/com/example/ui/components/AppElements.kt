@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.Transport
+import com.example.util.PeriodUnit
 
 // Elements used on several screens, so that they look and behave the same everywhere. For dialogs see AppDialog.kt.
 
@@ -69,12 +70,6 @@ fun AppCard(
     }
     if (onClick == null) Card(modifier.fillMaxWidth(), shape, colors, content = body)
     else Card(onClick, modifier.fillMaxWidth(), shape = shape, colors = colors, content = body)
-}
-
-enum class PeriodUnit(val previous: String, val next: String) {
-    WEEK("Vorherige Woche", "Nächste Woche"),
-    MONTH("Vorheriger Monat", "Nächster Monat"),
-    YEAR("Vorheriges Jahr", "Nächstes Jahr")
 }
 
 /**

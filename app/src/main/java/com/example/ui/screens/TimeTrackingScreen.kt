@@ -44,8 +44,8 @@ import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
 import com.example.data.model.registeredTags
-import com.example.ui.components.DeleteSessionDialog
-import com.example.ui.components.EditSessionDialog
+import com.example.ui.components.SessionEditDialogs
+import com.example.ui.components.rememberSessionEditState
 import com.example.ui.components.RfidTestDialog
 import com.example.ui.components.TransportSelectionDialog
 import com.example.ui.components.WorkSessionCard
@@ -109,8 +109,7 @@ fun TimeTrackingScreen(
     val netMinutesToday = todaySessions.map { TimeUtils.calculateNetMinutes(it) }
     var showRfidDialog by rememberSaveable { mutableStateOf(false) }
     var showTransportPrompt by rememberSaveable { mutableStateOf(false) }
-    var sessionToEdit by rememberSaveable { mutableStateOf<WorkSession?>(null) }
-    var sessionToDelete by rememberSaveable { mutableStateOf<WorkSession?>(null) }
+    val sessionEdit = rememberSessionEditState()
 
     LaunchedEffect(activeSession?.id) {
         if (activeSession != null) chosenLocationId = null
@@ -419,8 +418,8 @@ fun TimeTrackingScreen(
                     locations = locations,
                     roadDistances = roadDistances,
                     roundingMode = period.roundingMode,
-                    onEdit = { sessionToEdit = it },
-                    onDelete = { sessionToDelete = it }
+                    onEdit = { sessionEdit.toEdit = it },
+                    onDelete = { sessionEdit.toDelete = it }
                 )
             }
         }
@@ -449,27 +448,7 @@ fun TimeTrackingScreen(
         )
     }
 
-    sessionToEdit?.let { session ->
-        EditSessionDialog(
-            session = session,
-            locations = locations,
-            onDismiss = { sessionToEdit = null },
-            onSave = { updated ->
-                onUpdateSession(session, updated)
-                sessionToEdit = null
-            }
-        )
-    }
-
-    if (sessionToDelete != null) {
-        DeleteSessionDialog(
-            onConfirm = {
-                sessionToDelete?.let { onDeleteSession(it.id) }
-                sessionToDelete = null
-            },
-            onDismiss = { sessionToDelete = null }
-        )
-    }
+    SessionEditDialogs(sessionEdit, locations, onUpdateSession, onDeleteSession)
 }
 
 /** Date, target and recorded time of today in one card. */

@@ -59,6 +59,8 @@ class MainAppTest {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     }
 
+    private fun isWeekShown() = compose.onAllNodesWithText("KW ", substring = true).fetchSemanticsNodes().isNotEmpty()
+
     /** Opens a tab and waits until its data is loaded. */
     private fun open(tab: String) {
         compose.onNodeWithTag("nav_item_$tab").performClick()
@@ -193,6 +195,10 @@ class MainAppTest {
         compose.waitUntil(20_000) { compose.onAllNodesWithTag("session_card_1").fetchSemanticsNodes().isEmpty() }
 
         open("stats")
+        compose.onNodeWithTag("stats_WEEK").performClick()
+        compose.waitUntil(20_000) { isWeekShown() }
+        rotate()
+        assertTrue(isWeekShown())
         open("timer")
         waitFor("start_work_button")
     }

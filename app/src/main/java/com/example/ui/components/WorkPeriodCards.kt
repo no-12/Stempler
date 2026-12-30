@@ -15,6 +15,7 @@ import com.example.data.model.LeftoverExpiry
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
+import com.example.util.PeriodUnit
 import com.example.util.TimeUtils
 import com.example.util.VacationAccount
 import com.example.util.VacationAccounts
