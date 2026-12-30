@@ -131,12 +131,6 @@ data class WorkLocation(
     fun nameWith(transport: Transport?): String = if (transport == null) name else "$name (${transport.label})"
 }
 
-/** Distance between [location] and the current home, null at home or if a position is missing. */
-fun List<WorkLocation>.distanceToHomeKm(location: WorkLocation): Double? {
-    if (location.isHome) return null
-    return currentHome()?.let { location.distanceKmTo(it) }
-}
-
 fun List<WorkLocation>.currentHome(): WorkLocation? = firstOrNull { it.isHome && !it.isArchived }
 
 /**

@@ -47,11 +47,14 @@ class Converters {
     fun toTransport(value: String?): Transport? = Transport.entries.firstOrNull { it.displayName == value }
 }
 
+/** The first version of a release. Every later one needs a migration, see "Datenbank ändern" in README.md. */
+internal const val DATABASE_VERSION = 1
+
 @Database(
     entities = [WorkSession::class, Absence::class, UserProfile::class, WorkLocation::class,
         WorkPeriod::class, VacationAdjustment::class, RoadDistance::class
     ],
-    version = 18,
+    version = DATABASE_VERSION,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -65,12 +68,16 @@ abstract class WorkDatabase : RoomDatabase() {
     abstract fun roadDistanceDao(): RoadDistanceDao
 
     companion object {
+        // Before the version started again at 1 the file was called "zeiterfassung_db". Room cannot open
+        // that one any more, not even if Android restores it from a backup.
+        private const val FILE_NAME = "stempler_db"
+
         @Volatile
         private var INSTANCE: WorkDatabase? = null
 
         fun getDatabase(context: Context): WorkDatabase {
             return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: buildDatabase(context, "zeiterfassung_db").also { INSTANCE = it }
+                INSTANCE ?: buildDatabase(context, FILE_NAME).also { INSTANCE = it }
             }
         }
 
@@ -78,10 +85,6 @@ abstract class WorkDatabase : RoomDatabase() {
         // silently deleting all recorded working times.
         internal fun buildDatabase(context: Context, name: String): WorkDatabase =
             Room.databaseBuilder(context.applicationContext, WorkDatabase::class.java, name)
-                .addMigrations(*MIGRATIONS_TO_V4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
-                    MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
-                    MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18
-                )
                 .build()
     }
 }

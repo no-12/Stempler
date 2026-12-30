@@ -1,12 +1,12 @@
 {
   "formatVersion": 1,
   "database": {
-    "version": 13,
-    "identityHash": "6de35c7c70878fe81ccd2d99620733fa",
+    "version": 1,
+    "identityHash": "6676299afd75139cf67144d77e68182a",
     "entities": [
       {
         "tableName": "work_sessions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `startTimeMillis` INTEGER NOT NULL, `endTimeMillis` INTEGER, `pauseDurationMinutes` INTEGER NOT NULL, `currentPauseStartMillis` INTEGER, `locationId` INTEGER NOT NULL, `transportation` TEXT, `notes` TEXT NOT NULL, `triggeredByTagUid` TEXT, `homeId` INTEGER, FOREIGN KEY(`locationId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`homeId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `startTimeMillis` INTEGER NOT NULL, `endTimeMillis` INTEGER, `pauseDurationMinutes` INTEGER NOT NULL, `currentPauseStartMillis` INTEGER, `locationId` INTEGER NOT NULL, `transportation` TEXT, `notes` TEXT NOT NULL, `triggeredByTagUid` TEXT, `homeId` INTEGER, `commuteTrips` TEXT, `isEndEstimated` INTEGER NOT NULL, FOREIGN KEY(`locationId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`homeId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
         "fields": [
           {
             "fieldPath": "id",
@@ -68,6 +68,17 @@
             "fieldPath": "homeId",
             "columnName": "homeId",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "commuteTrips",
+            "columnName": "commuteTrips",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isEndEstimated",
+            "columnName": "isEndEstimated",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -253,7 +264,7 @@
       },
       {
         "tableName": "work_periods",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `validFrom` TEXT, `dailyTargetHours` REAL NOT NULL, `regularWorkDaysCsv` TEXT NOT NULL, `roundingMode` TEXT NOT NULL, `federalState` TEXT, `yearlyVacationAllowance` INTEGER NOT NULL, `leftoverExpiry` TEXT)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `validFrom` TEXT, `dailyTargetHours` REAL NOT NULL, `regularWorkDaysCsv` TEXT NOT NULL, `roundingMode` TEXT NOT NULL, `federalState` TEXT, `yearlyVacationAllowance` INTEGER NOT NULL, `leftoverExpiry` TEXT, `primaryWorkplaceId` INTEGER, FOREIGN KEY(`primaryWorkplaceId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -299,6 +310,11 @@
             "fieldPath": "leftoverExpiry",
             "columnName": "leftoverExpiry",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "primaryWorkplaceId",
+            "columnName": "primaryWorkplaceId",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -306,7 +322,31 @@
           "columnNames": [
             "id"
           ]
-        }
+        },
+        "indices": [
+          {
+            "name": "index_work_periods_primaryWorkplaceId",
+            "unique": false,
+            "columnNames": [
+              "primaryWorkplaceId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_work_periods_primaryWorkplaceId` ON `${TABLE_NAME}` (`primaryWorkplaceId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "work_locations",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "primaryWorkplaceId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
       },
       {
         "tableName": "vacation_adjustments",
@@ -331,11 +371,77 @@
             "year"
           ]
         }
+      },
+      {
+        "tableName": "road_distances",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`homeId` INTEGER NOT NULL, `locationId` INTEGER NOT NULL, `km` REAL NOT NULL, PRIMARY KEY(`homeId`, `locationId`), FOREIGN KEY(`homeId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`locationId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "homeId",
+            "columnName": "homeId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "locationId",
+            "columnName": "locationId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "km",
+            "columnName": "km",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "homeId",
+            "locationId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_road_distances_locationId",
+            "unique": false,
+            "columnNames": [
+              "locationId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_road_distances_locationId` ON `${TABLE_NAME}` (`locationId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "work_locations",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "homeId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "work_locations",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "locationId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6de35c7c70878fe81ccd2d99620733fa')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6676299afd75139cf67144d77e68182a')"
     ]
   }
 }

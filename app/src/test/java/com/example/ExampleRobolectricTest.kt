@@ -7,8 +7,6 @@ import com.example.data.local.Converters
 import com.example.data.model.Transport
 import com.example.util.TimeUtils
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -45,16 +43,5 @@ class ExampleRobolectricTest {
         Transport.entries.forEach { assertEquals(it, converters.toTransport(converters.fromTransport(it))) }
         assertEquals("Öffentliche Verkehrsmittel", converters.fromTransport(Transport.PUBLIC))
         assertEquals(null, converters.toTransport(null))
-    }
-
-    @Test
-    fun `test isHomeWorkplace detection`() {
-        assertTrue(TimeUtils.isHomeWorkplace("Home"))
-        assertTrue(TimeUtils.isHomeWorkplace("Home Office"))
-        assertTrue(TimeUtils.isHomeWorkplace("Zuhause"))
-        assertTrue(TimeUtils.isHomeWorkplace("Home-Office"))
-        assertFalse(TimeUtils.isHomeWorkplace("Office"))
-        assertFalse(TimeUtils.isHomeWorkplace("Büro"))
-        assertFalse(TimeUtils.isHomeWorkplace("Kunde"))
     }
 }

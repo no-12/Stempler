@@ -135,12 +135,6 @@ object TimeUtils {
         else days.joinToString(", ") { names.getValue(it) }
     }
 
-    /** Guess by name, only for migrating data that did not mark home locations yet. */
-    fun isHomeWorkplace(workplace: String): Boolean {
-        val name = workplace.lowercase(Locale.GERMAN).filter { it.isLetterOrDigit() }
-        return name == "home" || name.contains("homeoffice") || name.contains("zuhause")
-    }
-
     /**
      * Calculates distance in kilometers between two GPS coordinates using Android's distanceBetween.
      */
