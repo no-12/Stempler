@@ -467,7 +467,7 @@ private fun parseCoordinate(text: String, limit: Double): Double? =
 private fun downloadTile(key: TileKey): Bitmap? = try {
     val connection = URL("https://tile.openstreetmap.org/${key.zoom}/${key.x}/${key.y}.png").openConnection() as HttpURLConnection
     try {
-        connection.setRequestProperty("User-Agent", "Zeiterfassung-App/1.0 (Android)")
+        connection.setRequestProperty("User-Agent", "Stempeluhr-App/1.0 (Android)")
         connection.connectTimeout = 4000
         connection.readTimeout = 4000
         if (connection.responseCode == 200) connection.inputStream.use(BitmapFactory::decodeStream) else null
