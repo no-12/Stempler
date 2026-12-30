@@ -19,6 +19,8 @@ private val DarkColorScheme = darkColorScheme(
     secondaryContainer = DarkCyanSecondaryContainer,
     onSecondaryContainer = DarkCyanOnSecondaryContainer,
     tertiary = DarkTealTertiary,
+    tertiaryContainer = DarkTealTertiaryContainer,
+    onTertiaryContainer = DarkTealOnTertiaryContainer,
     background = BlackBackgroundDark,
     surface = SlateSurfaceDark
 )

@@ -73,6 +73,7 @@ fun AppCard(
 }
 
 enum class PeriodUnit(val previous: String, val next: String) {
+    WEEK("Vorherige Woche", "Nächste Woche"),
     MONTH("Vorheriger Monat", "Nächster Monat"),
     YEAR("Vorheriges Jahr", "Nächstes Jahr")
 }

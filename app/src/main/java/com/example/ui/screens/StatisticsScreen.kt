@@ -25,45 +25,68 @@ import com.example.data.model.Absence
 import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
-import com.example.ui.MainViewModel
+import com.example.ui.components.WeekDaysCard
 import com.example.ui.components.WorkplacesCard
 import com.example.ui.rememberToday
 import com.example.util.Commutes
 import com.example.util.HomeOffice
 import com.example.util.formatDays
+import com.example.util.Overview
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
 import com.example.util.VacationAccounts
 import com.example.util.WorkSchedule
+import java.text.SimpleDateFormat
+import java.util.GregorianCalendar
 import java.util.Locale
 
+/** First and last day of the week, month or year [date] lies in. */
+internal fun PeriodUnit.rangeAt(date: String): Pair<String, String> = when (this) {
+    PeriodUnit.WEEK -> WorkBalance.weekRange(date)
+    PeriodUnit.MONTH -> WorkBalance.monthRange(yearOf(date), monthOf(date))
+    PeriodUnit.YEAR -> WorkBalance.yearRange(yearOf(date))
+}
+
+/** A day in the previous or next period. In the current month it is [today], so that its week is shown next. */
+internal fun PeriodUnit.move(date: String, step: Int, today: String): String {
+    if (this == PeriodUnit.WEEK) return WorkBalance.plusDays(date, step * 7)
+    val months = yearOf(date) * 12 + monthOf(date) - 1 + step * (if (this == PeriodUnit.YEAR) 12 else 1)
+    val (first, last) = WorkBalance.monthRange(months / 12, months % 12 + 1)
+    return if (today in first..last) today else first
+}
+
+internal fun PeriodUnit.titleAt(date: String): String = when (this) {
+    PeriodUnit.WEEK -> "KW ${WorkBalance.weekNumber(date)}"
+    PeriodUnit.MONTH -> SimpleDateFormat("MMMM yyyy", Locale.GERMAN)
+        .format(GregorianCalendar(yearOf(date), monthOf(date) - 1, 1).time)
+    PeriodUnit.YEAR -> date.take(4)
+}
+
+private fun yearOf(date: String) = date.take(4).toInt()
+private fun monthOf(date: String) = date.substring(5, 7).toInt()
+
+/** @param date any day of the period shown */
 @Composable
 fun StatisticsScreen(
-    viewModel: MainViewModel,
     sessions: List<WorkSession>,
     locations: List<WorkLocation>,
     roadDistances: List<RoadDistance>,
     absences: List<Absence>,
     schedule: WorkSchedule,
     vacationAccounts: VacationAccounts,
-    selectedYear: Int,
-    selectedMonth: Int,
-    onPeriodChange: (year: Int, month: Int) -> Unit
+    date: String,
+    onDateChange: (String) -> Unit
 ) {
     val context = LocalContext.current
-    var isYearlyView by remember { mutableStateOf(false) }
+    var unit by remember { mutableStateOf(PeriodUnit.MONTH) }
 
     val today = rememberToday()
-    val monthData = remember(today, sessions, absences, schedule, selectedYear, selectedMonth) {
-        viewModel.calculateMonthlyOverview(sessions, absences, schedule, selectedYear, selectedMonth)
+    val (from, to) = unit.rangeAt(date)
+    val overview = remember(today, sessions, absences, schedule, from, to) {
+        Overview.calculate(sessions, absences, schedule, from, to, today)
     }
-
-    val yearData = remember(today, sessions, absences, schedule, selectedYear) {
-        viewModel.calculateYearlyOverview(sessions, absences, schedule, selectedYear)
-    }
-
-    val (from, to) = if (isYearlyView) WorkBalance.yearRange(selectedYear)
-    else WorkBalance.monthRange(selectedYear, selectedMonth)
+    val periodTitle = unit.titleAt(date)
+    val weekDates = "${TimeUtils.formatShortDate(from)} – ${TimeUtils.formatShortDate(to)}"
     val roundingModes = remember(schedule, from, to) { schedule.roundingModes(from, to) }
     val commutes = remember(sessions, locations, roadDistances, schedule, from, to) {
         Commutes.summarize(sessions, locations, roadDistances, schedule, from, to)
@@ -79,71 +102,53 @@ fun StatisticsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Toggle Month / Year
         item {
+            val units = listOf(PeriodUnit.WEEK to "Woche", PeriodUnit.MONTH to "Monat", PeriodUnit.YEAR to "Jahr")
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier.fillMaxWidth().testTag("stats_view_mode_toggle")
             ) {
-                SegmentedButton(
-                    selected = !isYearlyView,
-                    onClick = { isYearlyView = false },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-                ) {
-                    Text("Monatsüberblick")
-                }
-                SegmentedButton(
-                    selected = isYearlyView,
-                    onClick = { isYearlyView = true },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-                ) {
-                    Text("Jahresüberblick")
+                units.forEachIndexed { index, (option, label) ->
+                    SegmentedButton(
+                        selected = option == unit,
+                        onClick = { unit = option },
+                        shape = SegmentedButtonDefaults.itemShape(index, units.size),
+                        modifier = Modifier.testTag("stats_${option.name}")
+                    ) { Text(label) }
                 }
             }
         }
 
         item {
+            val rounding = "Rundung: " + (roundingModes.singleOrNull()?.displayName ?: "je nach Zeitraum")
             AppCard(isCompact = true) {
                 PeriodSwitcher(
-                    label = if (isYearlyView) "$selectedYear" else "${monthData.monthName} $selectedYear",
-                    unit = if (isYearlyView) PeriodUnit.YEAR else PeriodUnit.MONTH,
-                    onMove = { step ->
-                        if (isYearlyView) onPeriodChange(selectedYear + step, selectedMonth)
-                        else {
-                            val index = selectedYear * 12 + (selectedMonth - 1) + step
-                            onPeriodChange(index / 12, index % 12 + 1)
-                        }
-                    },
+                    label = periodTitle,
+                    unit = unit,
+                    onMove = { step -> onDateChange(unit.move(date, step, today)) },
                     testTag = "period",
-                    subtitle = "Rundung: " + (roundingModes.singleOrNull()?.displayName ?: "je nach Zeitraum")
+                    subtitle = if (unit == PeriodUnit.WEEK) "$weekDates\n$rounding" else rounding
                 )
             }
         }
 
         // Primary KPI Cards Grid (2x2)
         item {
-            val workedHours = if (isYearlyView) yearData.totalWorkedHoursRounded else monthData.totalWorkedHoursRounded
-            val workedHoursExact = if (isYearlyView) yearData.totalWorkedHoursExact else monthData.totalWorkedHoursExact
-            val targetHours = if (isYearlyView) yearData.targetHours else monthData.targetHours
-            val overtime = if (isYearlyView) yearData.overtimeHours else monthData.overtimeHours
-            val balanceUntil = if (isYearlyView) yearData.balanceUntil else monthData.balanceUntil
-            val sickDays = if (isYearlyView) yearData.totalSickDays else monthData.sickDaysCount
-            val vacationDays = if (isYearlyView) yearData.totalVacationDays else monthData.vacationDaysCount
-
+            val overtime = overview.balance.overtimeHours
             val isPositiveOvertime = overtime >= 0.0
             val overtimeColor = if (isPositiveOvertime) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
             val overtimeContainer =
                 if (isPositiveOvertime) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer
-            val account = vacationAccounts.of(selectedYear)
+            val account = vacationAccounts.of(yearOf(date))
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 KpiRow {
                     KpiCard(
                         label = "Gearbeitet",
                         icon = Icons.Default.Schedule,
-                        value = TimeUtils.formatDecimalHours(workedHours),
+                        value = TimeUtils.formatDecimalHours(overview.workedHoursRounded),
                         hints = listOf(
-                            "Soll bisher: ${TimeUtils.formatDecimalHours(targetHours)}",
-                            "(Exakt: ${TimeUtils.formatDecimalHours(workedHoursExact)})"
+                            "Soll bisher: ${TimeUtils.formatDecimalHours(overview.balance.targetHours)}",
+                            "(Exakt: ${TimeUtils.formatDecimalHours(overview.workedHoursExact)})"
                         ),
                         valueColor = MaterialTheme.colorScheme.primary,
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
@@ -153,7 +158,7 @@ fun StatisticsScreen(
                         label = "Überstunden",
                         icon = if (isPositiveOvertime) Icons.Default.TrendingUp else Icons.Default.TrendingDown,
                         value = (if (overtime > 0) "+" else "") + TimeUtils.formatDecimalHours(overtime),
-                        hints = listOf(balanceUntil?.let { "Stand: ${TimeUtils.formatShortDate(it)}" } ?: "Noch kein Soll fällig"),
+                        hints = listOf(overview.balance.countedUntil?.let { "Stand: ${TimeUtils.formatShortDate(it)}" } ?: "Noch kein Soll fällig"),
                         iconTint = overtimeColor,
                         valueColor = overtimeColor,
                         color = overtimeContainer.copy(alpha = 0.5f),
@@ -164,7 +169,7 @@ fun StatisticsScreen(
                     KpiCard(
                         label = "Krankheit",
                         icon = Icons.Default.EventBusy,
-                        value = String.format(Locale.GERMAN, "%.1f Tage", sickDays),
+                        value = String.format(Locale.GERMAN, "%.1f Tage", overview.sickDays),
                         hints = listOf("Lohnfortzahlung"),
                         iconTint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.weight(1f).fillMaxHeight().testTag("kpi_sick_days")
@@ -172,7 +177,7 @@ fun StatisticsScreen(
                     KpiCard(
                         label = "Urlaub",
                         icon = Icons.Default.Work,
-                        value = String.format(Locale.GERMAN, "%.1f Tage", vacationDays),
+                        value = String.format(Locale.GERMAN, "%.1f Tage", overview.vacationDays),
                         hints = listOfNotNull(
                             "Rest: ${TimeUtils.formatDays(account.remaining.coerceAtLeast(0.0))} von ${TimeUtils.formatDays(account.total)}",
                             account.leftoverUntil?.takeIf { account.openLeftover > 0 }?.let {
@@ -185,6 +190,12 @@ fun StatisticsScreen(
             }
         }
 
+        if (unit == PeriodUnit.WEEK) {
+            item {
+                WeekDaysCard(WorkBalance.calendarDays(sessions, absences, schedule, from, to), sessions, schedule)
+            }
+        }
+
         item { WorkplacesCard(commutes, homeOffice, schedule.hasPrimaryWorkplace(from, to)) }
 
         // Export / Share Button
@@ -193,23 +204,13 @@ fun StatisticsScreen(
                 onClick = {
                     val summaryText = buildString {
                         appendLine("=== STEMPLER BERICHT ===")
-                        if (isYearlyView) {
-                            appendLine("Zeitraum: Jahr $selectedYear")
-                            appendLine("Gearbeitet: ${TimeUtils.formatDecimalHours(yearData.totalWorkedHoursRounded)}")
-                            appendLine("Soll bisher: ${TimeUtils.formatDecimalHours(yearData.targetHours)}")
-                            appendLine("Überstunden: ${TimeUtils.formatDecimalHours(yearData.overtimeHours)}")
-                            yearData.balanceUntil?.let { appendLine("Stand: ${TimeUtils.formatShortDate(it)}") }
-                            appendLine("Krankheitstage: ${yearData.totalSickDays} Tage")
-                            appendLine("Urlaubstage: ${yearData.totalVacationDays} Tage")
-                        } else {
-                            appendLine("Zeitraum: ${monthData.monthName} $selectedYear")
-                            appendLine("Gearbeitet: ${TimeUtils.formatDecimalHours(monthData.totalWorkedHoursRounded)}")
-                            appendLine("Soll bisher: ${TimeUtils.formatDecimalHours(monthData.targetHours)}")
-                            appendLine("Überstunden: ${TimeUtils.formatDecimalHours(monthData.overtimeHours)}")
-                            monthData.balanceUntil?.let { appendLine("Stand: ${TimeUtils.formatShortDate(it)}") }
-                            appendLine("Krankheitstage: ${monthData.sickDaysCount} Tage")
-                            appendLine("Urlaubstage: ${monthData.vacationDaysCount} Tage")
-                        }
+                        appendLine("Zeitraum: " + if (unit == PeriodUnit.WEEK) "$periodTitle ($weekDates)" else periodTitle)
+                        appendLine("Gearbeitet: ${TimeUtils.formatDecimalHours(overview.workedHoursRounded)}")
+                        appendLine("Soll bisher: ${TimeUtils.formatDecimalHours(overview.balance.targetHours)}")
+                        appendLine("Überstunden: ${TimeUtils.formatDecimalHours(overview.balance.overtimeHours)}")
+                        overview.balance.countedUntil?.let { appendLine("Stand: ${TimeUtils.formatShortDate(it)}") }
+                        appendLine("Krankheitstage: ${TimeUtils.formatDays(overview.sickDays)}")
+                        appendLine("Urlaubstage: ${TimeUtils.formatDays(overview.vacationDays)}")
                         val (toPrimary, toOthers) = commutes.partition { it.isPrimary }
                         listOf("Erste Tätigkeitsstätte" to toPrimary, "Auswärtige Arbeitsorte" to toOthers).forEach { (title, group) ->
                             if (group.isNotEmpty()) appendLine("\n$title (einfache Straßenstrecke):")
@@ -229,7 +230,7 @@ fun StatisticsScreen(
                         putExtra(Intent.EXTRA_TEXT, summaryText)
                         type = "text/plain"
                     }
-                    val shareIntent = Intent.createChooser(sendIntent, "Monatsbericht teilen")
+                    val shareIntent = Intent.createChooser(sendIntent, "Bericht teilen")
                     context.startActivity(shareIntent)
                 },
                 modifier = Modifier.fillMaxWidth().testTag("share_summary_button"),

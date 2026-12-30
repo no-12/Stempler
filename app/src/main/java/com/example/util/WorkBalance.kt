@@ -106,6 +106,21 @@ object WorkBalance {
         return isoDate(year, month, 1) to isoDate(year, month, lastDay)
     }
 
+    /** Monday to Sunday of the week [date] lies in. */
+    fun weekRange(date: String): Pair<String, String> {
+        val monday = plusDays(date, 1 - dayOfWeek(date))
+        return monday to plusDays(monday, 6)
+    }
+
+    /** Calendar week as used in Germany (ISO 8601). */
+    fun weekNumber(date: String): Int = calendarOf(date).apply {
+        firstDayOfWeek = Calendar.MONDAY
+        minimalDaysInFirstWeek = 4
+    }.get(Calendar.WEEK_OF_YEAR)
+
+    fun plusDays(date: String, days: Int): String =
+        isoDate(calendarOf(date).apply { add(Calendar.DAY_OF_MONTH, days) })
+
     fun yearRange(year: Int): Pair<String, String> = isoDate(year, 1, 1) to isoDate(year, 12, 31)
 
     fun today(): String = isoDate(Calendar.getInstance())
@@ -187,6 +202,17 @@ object WorkBalance {
         month: Int
     ): List<CalendarDay> {
         val (from, to) = monthRange(year, month)
+        return calendarDays(sessions, absences, schedule, from, to)
+    }
+
+    /** All days of a period with what happened on them. */
+    fun calendarDays(
+        sessions: List<WorkSession>,
+        absences: List<Absence>,
+        schedule: WorkSchedule,
+        from: String,
+        to: String
+    ): List<CalendarDay> {
         val sessionsByDate = sessions.groupBy { it.date }
         val normalizedAbsences = normalize(absences)
 
