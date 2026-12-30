@@ -1,14 +1,11 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
+import com.example.data.model.RoundingMode
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,8 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Pause
@@ -32,9 +27,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -42,7 +35,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.model.RoundingMode
+import com.example.ui.components.HintText
+import com.example.ui.components.AppCard
 import com.example.data.model.UserProfile
 import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
@@ -387,17 +381,9 @@ fun TimeTrackingScreen(
 
         if (todaySessions.isEmpty()) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                    ),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
+                AppCard {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -412,12 +398,10 @@ fun TimeTrackingScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
-                        Text(
-                            text = if (tagUids.isNotEmpty()) {
+                        HintText(
+                            if (tagUids.isNotEmpty()) {
                                 "Tippe auf 'Einstempeln' oder halte deinen RFID-Tag an das Smartphone."
-                            } else "Tippe auf 'Einstempeln'.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            } else "Tippe auf 'Einstempeln'."
                         )
                     }
                 }
@@ -505,58 +489,43 @@ private fun TodaySummaryCard(
 ) {
     val isRounded = period.roundingMode != RoundingMode.EXACT
 
-    Card(
-        modifier = Modifier.fillMaxWidth().testTag("today_summary_card"),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        ),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${TimeUtils.getDayOfWeekDisplay(today)}, ${TimeUtils.formatDateDisplay(today)}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = period.roundingMode.displayName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(
-                    onClick = onOpenRfidDialog,
-                    modifier = Modifier.testTag("open_rfid_dialog_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Sensors,
-                        contentDescription = "RFID Test / Scan",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
+    AppCard(modifier = Modifier.testTag("today_summary_card"), spacing = 8.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${TimeUtils.getDayOfWeekDisplay(today)}, ${TimeUtils.formatDateDisplay(today)}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                HintText(period.roundingMode.displayName)
             }
-            Row(modifier = Modifier.fillMaxWidth()) {
-                SummaryValue("Erfasst", TimeUtils.formatDuration(netMinutes.sum()), Modifier.weight(1f))
-                if (isRounded) {
-                    val rounded = netMinutes.sumOf { TimeUtils.roundMinutes(it, period.roundingMode) }
-                    SummaryValue(
-                        "Gerundet",
-                        TimeUtils.formatDecimalHours(rounded / 60.0),
-                        Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                SummaryValue(
-                    "Soll / Tag",
-                    TimeUtils.formatDecimalHours(period.dailyTargetHours),
-                    Modifier.weight(1f)
+            IconButton(
+                onClick = onOpenRfidDialog,
+                modifier = Modifier.testTag("open_rfid_dialog_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Sensors,
+                    contentDescription = "RFID Test / Scan",
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            SummaryValue("Erfasst", TimeUtils.formatDuration(netMinutes.sum()), Modifier.weight(1f))
+            if (isRounded) {
+                val rounded = netMinutes.sumOf { TimeUtils.roundMinutes(it, period.roundingMode) }
+                SummaryValue(
+                    "Gerundet",
+                    TimeUtils.formatDecimalHours(rounded / 60.0),
+                    Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            SummaryValue(
+                "Soll / Tag",
+                TimeUtils.formatDecimalHours(period.dailyTargetHours),
+                Modifier.weight(1f)
+            )
         }
     }
 }

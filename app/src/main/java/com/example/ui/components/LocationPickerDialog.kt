@@ -42,7 +42,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -221,14 +220,10 @@ internal fun LocationPicker(
         }
         val details = listOfNotNull(
             location.name.trim().ifEmpty { null },
-            distance?.let { "${TimeUtils.formatDistance(CommuteDistance(it, isRoad = false))} von Home" }
+            distance?.let { "${TimeUtils.formatDistance(CommuteDistance(it, isRoad = false))} von Zuhause" }
         )
         if (details.isNotEmpty()) {
-            Text(
-                text = details.joinToString(" • "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            HintText(details.joinToString(" • "))
         }
 
         OutlinedTextField(
@@ -250,12 +245,7 @@ internal fun LocationPicker(
             modifier = Modifier.fillMaxWidth().testTag("address_input")
         )
         message?.let {
-            Text(
-                it,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.testTag("picker_message")
-            )
+            ErrorText(it, modifier = Modifier.testTag("picker_message"))
         }
 
         Box(

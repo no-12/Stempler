@@ -1,10 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material3.*
@@ -16,7 +14,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.model.CommuteTrips
-import com.example.data.model.TransportOptions
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.data.model.currentHome
@@ -183,7 +180,7 @@ private fun SessionFormDialog(
             modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_pause_input")
         )
 
-        Text("Arbeitsstätte / Location:", style = MaterialTheme.typography.labelMedium)
+        Text("Arbeitsort", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             locationOptions.forEach { option ->
                 FilterChip(
@@ -196,7 +193,7 @@ private fun SessionFormDialog(
         }
 
         if (!isHome && homes.size > 1) {
-            Text("Zuhause (für die Entfernung):", style = MaterialTheme.typography.labelMedium)
+            Text("Zuhause (für die Entfernung)", style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 homes.forEach { home ->
                     FilterChip(
@@ -211,26 +208,8 @@ private fun SessionFormDialog(
 
         // Transportmittel (nur wenn nicht von Zuhause / Home)
         if (!isHome) {
-            Text(
-                text = "Transportmittel (Anreise):",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TransportOptions.OPTIONS.forEach { transport ->
-                    FilterChip(
-                        selected = transportation == transport,
-                        onClick = { transportation = transport },
-                        label = {
-                            Text(
-                                text = "${TimeUtils.getTransportEmoji(transport)} $transport",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        },
-                        modifier = Modifier.testTag("${tagPrefix}_transport_$transport")
-                    )
-                }
-            }
+            Text("Transportmittel", style = MaterialTheme.typography.labelMedium)
+            TransportChips(transportation, { transportation = it }, tagPrefix)
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -247,7 +226,7 @@ private fun SessionFormDialog(
                 )
             }
             if (tripsDiffer) {
-                Text("Weg zwischen Zuhause und Arbeitsort:", style = MaterialTheme.typography.labelMedium)
+                Text("Weg zwischen Zuhause und Arbeitsort", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (listOf(null) + CommuteTrips.entries).forEach { trips ->
                         FilterChip(
@@ -269,12 +248,7 @@ private fun SessionFormDialog(
         )
 
         errorMessage?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.testTag("${tagPrefix}_error")
-            )
+            ErrorText(it, modifier = Modifier.testTag("${tagPrefix}_error"))
         }
     }
 }

@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.AppDialog
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,10 +44,16 @@ class AppDialogTest {
 
     /** Other dialogs could cut off or hide their buttons. */
     @Test
-    fun `all dialogs use the shared ones`() {
+    fun `all dialogs use the shared ones`() =
+        assertOnlyUsedIn("(Basic)?(AlertDialog|Dialog|DatePickerDialog|TimePickerDialog|ModalBottomSheet)", "AppDialog.kt")
+
+    /** Only the stamp card of the time tracking screen is meant to stand out. */
+    @Test
+    fun `all cards use the shared one`() = assertOnlyUsedIn("(Elevated|Outlined)?Card", "AppElements.kt", "TimeTrackingScreen.kt")
+
+    private fun assertOnlyUsedIn(composable: String, vararg files: String) {
         val sources = File("src/main/java").walk().filter { it.extension == "kt" }.toList()
-        assertTrue(sources.isNotEmpty())
-        val direct = Regex("""\b(Basic)?(AlertDialog|Dialog|DatePickerDialog|TimePickerDialog|ModalBottomSheet)\(""")
-        assertEquals(listOf("AppDialog.kt"), sources.filter { direct.containsMatchIn(it.readText()) }.map { it.name })
+        val usage = Regex("""\b$composable\(""")
+        assertEquals(files.toList(), sources.filter { usage.containsMatchIn(it.readText()) }.map { it.name }.sorted())
     }
 }

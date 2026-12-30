@@ -1,11 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Nfc
-import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -54,7 +51,7 @@ fun AddAbsenceDialog(
         confirmTestTag = "save_absence_button",
         dismissTestTag = "cancel_absence_button"
     ) {
-        Text("Art der Abwesenheit:", style = MaterialTheme.typography.labelMedium)
+        Text("Art der Abwesenheit", style = MaterialTheme.typography.labelMedium)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -107,11 +104,7 @@ fun AddAbsenceDialog(
         )
 
         if (errorMessage != null) {
-            Text(
-                text = errorMessage!!,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
-            )
+            ErrorText(errorMessage!!)
         }
     }
 }
@@ -142,10 +135,8 @@ fun RfidTestDialog(
             style = MaterialTheme.typography.bodyMedium
         )
         if (!hasTag) return@AppDialog
-        Text(
-            text = "Halte deinen RFID-Chip an die Geräterückseite – die App erfasst Start, Pause oder Ende sofort ohne manuelle Klicks.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+        HintText(
+            "Halte deinen RFID-Chip an die Geräterückseite – die App erfasst Start, Pause oder Ende sofort ohne manuelle Klicks."
         )
         Divider()
         Text(

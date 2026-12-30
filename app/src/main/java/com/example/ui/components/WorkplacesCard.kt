@@ -38,47 +38,42 @@ fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary
     val allDays = commutes.sumOf { it.totalDays } + homeOffice.totalDays
     val showHomes = commutes.distinctBy { it.home?.id }.size > 1
 
-    Card(modifier = Modifier.fillMaxWidth().testTag("workplaces_card"), shape = RoundedCornerShape(16.dp)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Arbeitsorte & Steuererklärung",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = { showInfo = !showInfo }, modifier = Modifier.size(32.dp).testTag("tax_info_toggle")) {
-                    Icon(
-                        if (showInfo) Icons.Filled.Info else Icons.Outlined.Info,
-                        contentDescription = if (showInfo) "Erklärung ausblenden" else "Erklärung einblenden"
-                    )
-                }
-            }
-            if (allDays == 0) Hint("Keine Arbeitstage in diesem Zeitraum.")
-
-            CommuteGroup("Erste Tätigkeitsstätte", primary, allDays, showHomes)
-            if (homeOffice.totalDays > 0) {
-                Column(modifier = Modifier.testTag("home_office_row")) {
-                    WorkplaceRow("Homeoffice", homeOffice.totalDays, allDays)
-                    homeOffice.detail?.let { Hint(it) }
-                }
-            }
-            CommuteGroup(if (hasPrimaryWorkplace) "Auswärtige Arbeitsorte" else "Arbeitswege", others, allDays, showHomes)
-
-            if (!hasPrimaryWorkplace && commutes.isNotEmpty()) {
-                Hint(
-                    "Hast du eine erste Tätigkeitsstätte, lege sie im Profil unter „Arbeitszeit“ fest. Erst dann stimmen Arbeitswege und Homeoffice-Tage.",
-                    Modifier.testTag("primary_workplace_hint")
+    AppCard(
+        modifier = Modifier.testTag("workplaces_card"),
+        title = "Arbeitsorte & Steuererklärung",
+        actions = {
+            IconButton(onClick = { showInfo = !showInfo }, modifier = Modifier.size(32.dp).testTag("tax_info_toggle")) {
+                Icon(
+                    if (showInfo) Icons.Filled.Info else Icons.Outlined.Info,
+                    contentDescription = if (showInfo) "Erklärung ausblenden" else "Erklärung einblenden"
                 )
             }
-            if (commutes.any { it.isRoadMissing }) {
-                Hint("Fehlende Strecken trägst du im Profil bei der Arbeitsstätte ein.")
-            }
-            if (homeOffice.days > HomeOffice.MAX_DAYS_PER_YEAR) {
-                Hint("Für die Homeoffice-Pauschale zählen höchstens ${HomeOffice.MAX_DAYS_PER_YEAR} Tage im Jahr.")
-            }
-            if (showInfo) TaxInfo()
         }
+    ) {
+        if (allDays == 0) HintText("Keine Arbeitstage in diesem Zeitraum.")
+
+        CommuteGroup("Erste Tätigkeitsstätte", primary, allDays, showHomes)
+        if (homeOffice.totalDays > 0) {
+            Column(modifier = Modifier.testTag("home_office_row")) {
+                WorkplaceRow("Homeoffice", homeOffice.totalDays, allDays)
+                homeOffice.detail?.let { HintText(it) }
+            }
+        }
+        CommuteGroup(if (hasPrimaryWorkplace) "Auswärtige Arbeitsorte" else "Arbeitswege", others, allDays, showHomes)
+
+        if (!hasPrimaryWorkplace && commutes.isNotEmpty()) {
+            HintText(
+                "Hast du eine erste Tätigkeitsstätte, lege sie im Profil unter „Arbeitszeit“ fest. Erst dann stimmen Arbeitswege und Homeoffice-Tage.",
+                Modifier.testTag("primary_workplace_hint")
+            )
+        }
+        if (commutes.any { it.isRoadMissing }) {
+            HintText("Fehlende Strecken trägst du im Profil beim Arbeitsort ein.")
+        }
+        if (homeOffice.days > HomeOffice.MAX_DAYS_PER_YEAR) {
+            HintText("Für die Homeoffice-Pauschale zählen höchstens ${HomeOffice.MAX_DAYS_PER_YEAR} Tage im Jahr.")
+        }
+        if (showInfo) TaxInfo()
     }
 }
 
@@ -86,11 +81,11 @@ fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary
 private fun TaxInfo() {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("tax_info")) {
         HorizontalDivider()
-        Hint("Die Zahlen sind eine Hilfe zum Übertragen, keine Steuerberatung. Die App deckt nicht alle Aspekte einer Steuererklärung ab.")
-        Hint("Die Kilometer sind die einfache Straßenstrecke, zur ersten Tätigkeitsstätte in vollen Kilometern.")
-        Hint("Tage mit nur einer Richtung zählen für die Entfernungspauschale zur Hälfte.")
-        Hint("Auswärtige Arbeitsorte sind meist Reisekosten, dort zählen Hin- und Rückweg.")
-        Hint("Für die Homeoffice-Pauschale zählen Tage, an denen du überwiegend zu Hause gearbeitet hast und nicht in der ersten Tätigkeitsstätte warst.")
+        HintText("Die Zahlen sind eine Hilfe zum Übertragen, keine Steuerberatung. Die App deckt nicht alle Aspekte einer Steuererklärung ab.")
+        HintText("Die Kilometer sind die einfache Straßenstrecke, zur ersten Tätigkeitsstätte in vollen Kilometern.")
+        HintText("Tage mit nur einer Richtung zählen für die Entfernungspauschale zur Hälfte.")
+        HintText("Auswärtige Arbeitsorte sind meist Reisekosten, dort zählen Hin- und Rückweg.")
+        HintText("Für die Homeoffice-Pauschale zählen Tage, an denen du überwiegend zu Hause gearbeitet hast und nicht in der ersten Tätigkeitsstätte warst.")
     }
 }
 
@@ -101,8 +96,8 @@ private fun CommuteGroup(title: String, commutes: List<CommuteSummary>, allDays:
     commutes.forEach { commute ->
         Column {
             WorkplaceRow(commute.location.label, commute.totalDays, allDays, commute.distanceText, commute.isRoadMissing)
-            if (showHomes) commute.home?.let { Hint("ab ${it.label}") }
-            commute.details.forEach { Hint(it) }
+            if (showHomes) commute.home?.let { HintText("ab ${it.label}") }
+            commute.details.forEach { HintText(it) }
         }
     }
 }
@@ -149,14 +144,4 @@ private fun WorkplaceRow(name: String, days: Int, allDays: Int, distance: String
             modifier = Modifier.widthIn(min = 64.dp)
         )
     }
-}
-
-@Composable
-private fun Hint(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier
-    )
 }

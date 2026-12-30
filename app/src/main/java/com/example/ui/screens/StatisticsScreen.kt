@@ -1,15 +1,10 @@
 package com.example.ui.screens
 
 import android.content.Intent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
@@ -18,15 +13,14 @@ import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.example.ui.components.KpiCard
+import com.example.ui.components.PeriodUnit
+import com.example.ui.components.PeriodSwitcher
+import com.example.ui.components.AppCard
 import com.example.data.model.Absence
 import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
@@ -107,66 +101,21 @@ fun StatisticsScreen(
             }
         }
 
-        // Period Navigator
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = {
-                            if (isYearlyView) {
-                                onPeriodChange(selectedYear - 1, selectedMonth)
-                            } else {
-                                if (selectedMonth == 1) {
-                                    onPeriodChange(selectedYear - 1, 12)
-                                } else {
-                                    onPeriodChange(selectedYear, selectedMonth - 1)
-                                }
-                            }
-                        },
-                        modifier = Modifier.testTag("prev_period_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Vorheriger Zeitraum")
-                    }
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = if (isYearlyView) "Jahr $selectedYear" else "${monthData.monthName} $selectedYear",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Rundung: " + (roundingModes.singleOrNull()?.displayName ?: "je nach Zeitraum"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    IconButton(
-                        onClick = {
-                            if (isYearlyView) {
-                                onPeriodChange(selectedYear + 1, selectedMonth)
-                            } else {
-                                if (selectedMonth == 12) {
-                                    onPeriodChange(selectedYear + 1, 1)
-                                } else {
-                                    onPeriodChange(selectedYear, selectedMonth + 1)
-                                }
-                            }
-                        },
-                        modifier = Modifier.testTag("next_period_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Nächster Zeitraum")
-                    }
-                }
+            AppCard(isCompact = true) {
+                PeriodSwitcher(
+                    label = if (isYearlyView) "$selectedYear" else "${monthData.monthName} $selectedYear",
+                    unit = if (isYearlyView) PeriodUnit.YEAR else PeriodUnit.MONTH,
+                    onMove = { step ->
+                        if (isYearlyView) onPeriodChange(selectedYear + step, selectedMonth)
+                        else {
+                            val index = selectedYear * 12 + (selectedMonth - 1) + step
+                            onPeriodChange(index / 12, index % 12 + 1)
+                        }
+                    },
+                    testTag = "period",
+                    subtitle = "Rundung: " + (roundingModes.singleOrNull()?.displayName ?: "je nach Zeitraum")
+                )
             }
         }
 
@@ -180,173 +129,58 @@ fun StatisticsScreen(
             val sickDays = if (isYearlyView) yearData.totalSickDays else monthData.sickDaysCount
             val vacationDays = if (isYearlyView) yearData.totalVacationDays else monthData.vacationDaysCount
 
+            val isPositiveOvertime = overtime >= 0.0
+            val overtimeColor = if (isPositiveOvertime) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
+            val overtimeContainer =
+                if (isPositiveOvertime) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer
+            val account = vacationAccounts.of(selectedYear)
+
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Row 1: Worked Hours & Overtime
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Gearbeitete Stunden
-                    Card(
-                        modifier = Modifier.weight(1f).testTag("kpi_worked_hours"),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                KpiRow {
+                    KpiCard(
+                        label = "Gearbeitet",
+                        icon = Icons.Default.Schedule,
+                        value = TimeUtils.formatDecimalHours(workedHours),
+                        hints = listOf(
+                            "Soll bisher: ${TimeUtils.formatDecimalHours(targetHours)}",
+                            "(Exakt: ${TimeUtils.formatDecimalHours(workedHoursExact)})"
                         ),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Default.Schedule,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Gearbeitet", style = MaterialTheme.typography.labelMedium)
-                            }
-                            Text(
-                                text = TimeUtils.formatDecimalHours(workedHours),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "Soll bisher: ${TimeUtils.formatDecimalHours(targetHours)}\n(Exakt: ${TimeUtils.formatDecimalHours(workedHoursExact)})",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    // Überstunden
-                    val isPositiveOvertime = overtime >= 0.0
-                    Card(
-                        modifier = Modifier.weight(1f).testTag("kpi_overtime"),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isPositiveOvertime) {
-                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-                            } else {
-                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
-                            }
-                        ),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = if (isPositiveOvertime) Icons.Default.TrendingUp else Icons.Default.TrendingDown,
-                                    contentDescription = null,
-                                    tint = if (isPositiveOvertime) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Überstunden", style = MaterialTheme.typography.labelMedium)
-                            }
-                            val prefix = if (overtime > 0) "+" else ""
-                            Text(
-                                text = "$prefix${TimeUtils.formatDecimalHours(overtime)}",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isPositiveOvertime) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
-                            )
-                            Text(
-                                text = balanceUntil?.let { "Stand: ${TimeUtils.formatShortDate(it)}" } ?: "Noch kein Soll fällig",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                        valueColor = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("kpi_worked_hours")
+                    )
+                    KpiCard(
+                        label = "Überstunden",
+                        icon = if (isPositiveOvertime) Icons.Default.TrendingUp else Icons.Default.TrendingDown,
+                        value = (if (overtime > 0) "+" else "") + TimeUtils.formatDecimalHours(overtime),
+                        hints = listOf(balanceUntil?.let { "Stand: ${TimeUtils.formatShortDate(it)}" } ?: "Noch kein Soll fällig"),
+                        iconTint = overtimeColor,
+                        valueColor = overtimeColor,
+                        color = overtimeContainer.copy(alpha = 0.5f),
+                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("kpi_overtime")
+                    )
                 }
-
-                // Row 2: Sick Days & Vacation Days
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Krankheitstage
-                    Card(
-                        modifier = Modifier.weight(1f).testTag("kpi_sick_days"),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                KpiRow {
+                    KpiCard(
+                        label = "Krankheit",
+                        icon = Icons.Default.EventBusy,
+                        value = String.format(Locale.GERMAN, "%.1f Tage", sickDays),
+                        hints = listOf("Lohnfortzahlung"),
+                        iconTint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("kpi_sick_days")
+                    )
+                    KpiCard(
+                        label = "Urlaub",
+                        icon = Icons.Default.Work,
+                        value = String.format(Locale.GERMAN, "%.1f Tage", vacationDays),
+                        hints = listOfNotNull(
+                            "Rest: ${TimeUtils.formatDays(account.remaining.coerceAtLeast(0.0))} von ${TimeUtils.formatDays(account.total)}",
+                            account.leftoverUntil?.takeIf { account.openLeftover > 0 }?.let {
+                                "davon ${TimeUtils.formatDays(account.openLeftover)} bis ${TimeUtils.formatDayAndMonth(it)}"
+                            }
                         ),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Default.EventBusy,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Krankheit", style = MaterialTheme.typography.labelMedium)
-                            }
-                            Text(
-                                text = String.format(Locale.GERMAN, "%.1f Tage", sickDays),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Lohnfortzahlung",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    // Urlaubstage
-                    Card(
-                        modifier = Modifier.weight(1f).testTag("kpi_vacation_days"),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                        ),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Default.Work,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Urlaub", style = MaterialTheme.typography.labelMedium)
-                            }
-                            Text(
-                                text = String.format(Locale.GERMAN, "%.1f Tage", vacationDays),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            val account = vacationAccounts.of(selectedYear)
-                            Text(
-                                text = "Rest: ${TimeUtils.formatDays(account.remaining.coerceAtLeast(0.0))} von ${TimeUtils.formatDays(account.total)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (account.openLeftover > 0 && account.leftoverUntil != null) {
-                                Text(
-                                    text = "davon ${TimeUtils.formatDays(account.openLeftover)} bis ${TimeUtils.formatDayAndMonth(account.leftoverUntil)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
+                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("kpi_vacation_days")
+                    )
                 }
             }
         }
@@ -407,4 +241,14 @@ fun StatisticsScreen(
             }
         }
     }
+}
+
+/** Two cards of the same height. */
+@Composable
+private fun KpiRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        content = content
+    )
 }
