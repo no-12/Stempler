@@ -2,16 +2,20 @@ package com.example.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.data.model.CommuteTrips
 import com.example.data.model.TransportOptions
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
@@ -19,11 +23,14 @@ import com.example.data.model.currentHome
 import com.example.util.SessionInput
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
+import com.example.util.WorkSchedule
+import com.example.util.parseDecimal
 
 @Composable
 fun EditSessionDialog(
     session: WorkSession,
     locations: List<WorkLocation>,
+    schedule: WorkSchedule,
     onDismiss: () -> Unit,
     onSave: (WorkSession) -> Unit
 ) {
@@ -33,23 +40,12 @@ fun EditSessionDialog(
         saveTag = "save_edit_session_button",
         saveLabel = "Speichern",
         initialInput = remember(session) { SessionInput.from(session) },
-        initialLocationId = session.locationId,
-        initialHomeId = session.homeId,
-        initialTransportation = session.transportation,
-        initialNotes = session.notes,
+        initial = session,
         dateEditable = false,
         locations = locations,
+        schedule = schedule,
         onDismiss = onDismiss,
-        onSave = { input, locationId, homeId, transportation, notes ->
-            onSave(
-                input.applyTo(session).copy(
-                    locationId = locationId,
-                    homeId = homeId,
-                    transportation = transportation,
-                    notes = notes
-                )
-            )
-        }
+        onSave = { input, edited -> onSave(input.applyTo(edited)) }
     )
 }
 
@@ -58,6 +54,7 @@ fun ManualSessionDialog(
     initialLocationId: Long,
     defaultTransportation: String,
     locations: List<WorkLocation>,
+    schedule: WorkSchedule,
     initialDate: String = WorkBalance.today(),
     onDismiss: () -> Unit,
     onSave: (WorkSession) -> Unit
@@ -70,15 +67,23 @@ fun ManualSessionDialog(
         initialInput = remember {
             SessionInput(initialDate, "08:00", null, "16:30", "30")
         },
-        initialLocationId = initialLocationId,
-        initialHomeId = null,
-        initialTransportation = defaultTransportation,
-        initialNotes = "",
+        initial = WorkSession(
+            date = initialDate, startTimeMillis = 0, locationId = initialLocationId, transportation = defaultTransportation
+        ),
         dateEditable = true,
         locations = locations,
+        schedule = schedule,
         onDismiss = onDismiss,
-        onSave = { input, locationId, homeId, transportation, notes ->
-            onSave(input.toSession(locationId).copy(homeId = homeId, transportation = transportation, notes = notes))
+        onSave = { input, edited ->
+            onSave(
+                input.toSession(edited.locationId).copy(
+                    homeId = edited.homeId,
+                    transportation = edited.transportation,
+                    commuteTrips = edited.commuteTrips,
+                    drivenKm = edited.drivenKm,
+                    notes = edited.notes
+                )
+            )
         }
     )
 }
@@ -91,26 +96,29 @@ private fun SessionFormDialog(
     saveTag: String,
     saveLabel: String,
     initialInput: SessionInput,
-    initialLocationId: Long,
-    initialHomeId: Long?, // null = current home
-    initialTransportation: String?,
-    initialNotes: String,
+    initial: WorkSession, // everything but the times
     dateEditable: Boolean,
     locations: List<WorkLocation>,
+    schedule: WorkSchedule,
     onDismiss: () -> Unit,
-    onSave: (input: SessionInput, locationId: Long, homeId: Long?, transportation: String?, notes: String) -> Unit
+    onSave: (input: SessionInput, edited: WorkSession) -> Unit
 ) {
     var input by remember { mutableStateOf(initialInput) }
-    var locationId by remember { mutableStateOf(initialLocationId) }
-    var homeId by remember { mutableStateOf(initialHomeId ?: locations.currentHome()?.id) }
-    var transportation by remember { mutableStateOf(initialTransportation) }
-    var notes by remember { mutableStateOf(initialNotes) }
+    var locationId by remember { mutableStateOf(initial.locationId) }
+    var homeId by remember { mutableStateOf(initial.homeId ?: locations.currentHome()?.id) }
+    var transportation by remember { mutableStateOf(initial.transportation) }
+    var tripsDiffer by remember { mutableStateOf(initial.commuteTrips != null || initial.drivenKm != null) }
+    var commuteTrips by remember { mutableStateOf(initial.commuteTrips) }
+    var drivenKm by remember { mutableStateOf(initial.drivenKm?.let { TimeUtils.formatKm(it) }.orEmpty()) }
+    var notes by remember { mutableStateOf(initial.notes) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val isHome = locations.firstOrNull { it.id == locationId }?.isHome == true
+    // The way to the primary workplace is always the shortest one, whatever was driven
+    val canEnterKm = schedule.settingsAt(input.date).primaryWorkplaceId != locationId
     // Previous homes stay selectable for entries from the time before moving
     val homes = locations.filter { it.isHome }
-    val locationOptions = locations.filter { !it.isArchived || it.isHome || it.id == initialLocationId }
+    val locationOptions = locations.filter { !it.isArchived || it.isHome || it.id == initial.locationId }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -221,6 +229,45 @@ private fun SessionFormDialog(
                             )
                         }
                     }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(value = tripsDiffer, role = Role.Checkbox, onValueChange = { tripsDiffer = it })
+                            .testTag("${tagPrefix}_trips_differ")
+                    ) {
+                        Checkbox(checked = tripsDiffer, onCheckedChange = null)
+                        Text(
+                            "Weg weicht ab",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
+                        )
+                    }
+                    if (tripsDiffer) {
+                        Text("Weg zwischen Zuhause und Arbeitsort:", style = MaterialTheme.typography.labelMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            (listOf(null) + CommuteTrips.entries).forEach { trips ->
+                                FilterChip(
+                                    selected = commuteTrips == trips,
+                                    onClick = { commuteTrips = trips },
+                                    label = { Text(trips?.label ?: "Hin und zurück") },
+                                    modifier = Modifier.testTag("${tagPrefix}_trips_${trips?.name ?: "BOTH"}")
+                                )
+                            }
+                        }
+                        if (canEnterKm) {
+                            OutlinedTextField(
+                                value = drivenKm,
+                                onValueChange = { drivenKm = it },
+                                label = { Text("Gefahrene Kilometer (optional)") },
+                                supportingText = { Text("Alle Fahrten zu diesem Ort und zurück zusammen. Sie ersetzen die Strecke ab Zuhause.") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_driven_km_input")
+                            )
+                        }
+                    }
                 }
 
                 OutlinedTextField(
@@ -243,9 +290,23 @@ private fun SessionFormDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    val differs = tripsDiffer && !isHome
+                    val kmText = drivenKm.takeIf { differs && canEnterKm && it.isNotBlank() }
+                    val km = kmText?.let(::parseDecimal)?.takeIf { it > 0 }
                     errorMessage = input.validate()
+                        ?: if (kmText != null && km == null) "Kilometer bitte als Zahl angeben (z. B. 41,6)" else null
                     if (errorMessage == null) {
-                        onSave(input, locationId, if (isHome) null else homeId, if (isHome) null else transportation, notes)
+                        onSave(
+                            input,
+                            initial.copy(
+                                locationId = locationId,
+                                homeId = homeId.takeIf { !isHome },
+                                transportation = transportation.takeIf { !isHome },
+                                commuteTrips = commuteTrips.takeIf { differs },
+                                drivenKm = km,
+                                notes = notes
+                            )
+                        )
                     }
                 },
                 modifier = Modifier.testTag(saveTag)

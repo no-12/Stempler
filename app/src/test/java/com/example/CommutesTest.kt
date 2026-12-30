@@ -3,6 +3,7 @@ package com.example
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import com.example.data.model.CommuteTrips
 import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
@@ -66,7 +67,7 @@ class CommutesTest {
         assertEquals(listOf(true, false, false), year.map { it.isPrimary })
         // Only full kilometers count for the primary workplace, the straight line never does
         assertEquals(listOf("23 km", null, "7,5 km"), year.map { it.roadText })
-        assertEquals(listOf("🚗 Auto: 2 • 🚲 Fahrrad: 1", "Ohne Transportmittel: 1", "🚗 Auto: 1"), year.map { it.transportText })
+        assertEquals(listOf("🚗 Auto: 2 • 🚲 Fahrrad: 1", "Ohne Transportmittel: 1", "🚗 Auto: 1"), year.map { it.details.single() })
 
         assertEquals(listOf(1), summarize(WorkBalance.monthRange(2026, 1)).map { it.days })
         assertEquals(emptyList<Any>(), summarize(WorkBalance.monthRange(2026, 3)))
@@ -93,5 +94,41 @@ class CommutesTest {
         compose.setContent { CommutesCard(summarize(from to to, none), hasPrimaryWorkplace = false) }
         compose.onNodeWithTag("primary_workplace_hint").assertExists()
         compose.onNodeWithText("Auswärtige Arbeitsorte").assertDoesNotExist()
+    }
+
+    @Test
+    fun `ways that differ are counted separately`() {
+        fun day(day: Int, locationId: Long, trips: CommuteTrips?, km: Double? = null, transport: String = "Auto", start: Long = 0) =
+            session("2026-03-%02d".format(day), locationId, 1, transport, start).copy(commuteTrips = trips, drivenKm = km)
+
+        val primary = WorkSchedule(listOf(WorkPeriod(1, primaryWorkplaceId = 3)))
+        val (from, to) = WorkBalance.monthRange(2026, 3)
+        fun summarize(vararg sessions: WorkSession) = Commutes.summarize(sessions.toList(), locations, roads, primary, from, to)
+        val office = summarize(
+            day(1, 3, null),
+            day(2, 3, CommuteTrips.OUTBOUND),
+            day(3, 3, CommuteTrips.RETURN, km = 99.0), // kilometers never count here
+            day(4, 3, CommuteTrips.NONE),
+            day(5, 3, CommuteTrips.OUTBOUND), day(5, 3, CommuteTrips.RETURN, start = 5), // both ways together
+            day(6, 3, CommuteTrips.OUTBOUND), day(6, 3, CommuteTrips.NONE, start = 5)
+        ).single()
+        assertEquals(2, office.days)
+        assertEquals(3, office.oneWayDays)
+        assertEquals(listOf("🚗 Auto: 2", "Nur eine Richtung: 🚗 Auto: 3 Tage", "Ohne Weg ab Zuhause: 1 Tag"), office.details)
+
+        val customer = summarize(
+            day(2, 4, CommuteTrips.RETURN, km = 41.6),
+            day(3, 4, null, km = 10.0), day(3, 4, null, km = 5.0, start = 5),
+            day(4, 4, CommuteTrips.NONE, km = 7.0, transport = "Mitfahrt")
+        ).single()
+        assertEquals(0, customer.days)
+        assertEquals(listOf(null, null), listOf(customer.daysText, customer.distanceText))
+        assertEquals(listOf("2 Tage", "23 km"), listOf(office.daysText, office.distanceText))
+        assertFalse(customer.isRoadMissing)
+        assertEquals(listOf("Gefahrene Kilometer: 🚗 Auto: 2 Tage, 56,6 km • 👥 Mitfahrt: 1 Tag, 7 km"), customer.details)
+
+        compose.setContent { CommutesCard(listOf(office, customer), hasPrimaryWorkplace = true) }
+        compose.onNodeWithText("zur Hälfte", substring = true).assertExists()
+        compose.onNodeWithText("Strecke fehlt").assertDoesNotExist()
     }
 }

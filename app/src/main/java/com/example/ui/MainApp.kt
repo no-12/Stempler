@@ -159,7 +159,7 @@ fun MainApp(
                         activeSession = activeSession,
                         liveDurationSeconds = liveDurationSeconds,
                         profile = profile,
-                        period = schedule.settingsAt(todayDateStr),
+                        schedule = schedule,
                         locations = allLocations,
                         roadDistances = roadDistances,
                         today = todayDateStr,

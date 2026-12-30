@@ -359,3 +359,10 @@ internal val MIGRATION_14_15 = object : Migration(14, 15) {
         db.execSQL("CREATE INDEX `index_work_periods_primaryWorkplaceId` ON `work_periods` (`primaryWorkplaceId`)")
     }
 }
+
+internal val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `work_sessions` ADD COLUMN `commuteTrips` TEXT")
+        db.execSQL("ALTER TABLE `work_sessions` ADD COLUMN `drivenKm` REAL")
+    }
+}

@@ -147,7 +147,10 @@ object TimeUtils {
         return when (transport) {
             "Auto" -> "🚗"
             "Fahrrad" -> "🚲"
+            "Mitfahrt" -> "👥"
+            "Motorrad" -> "🏍️"
             "Öffentliche Verkehrsmittel" -> "🚆"
+            "Zu Fuß" -> "🚶"
             else -> ""
         }
     }

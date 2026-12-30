@@ -34,8 +34,9 @@ class ExampleRobolectricTest {
 
     @Test
     fun `test transport options alphabetical order`() {
-        val expected = listOf("Auto", "Fahrrad", "Öffentliche Verkehrsmittel")
+        val expected = listOf("Auto", "Fahrrad", "Mitfahrt", "Motorrad", "Öffentliche Verkehrsmittel", "Zu Fuß")
         assertEquals(expected, TransportOptions.OPTIONS)
+        TransportOptions.OPTIONS.forEach { assertTrue(it, com.example.util.TimeUtils.getTransportEmoji(it).isNotEmpty()) }
     }
 
     @Test

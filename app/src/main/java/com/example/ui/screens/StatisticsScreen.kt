@@ -31,15 +31,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Absence
 import com.example.data.model.RoadDistance
+import com.example.data.model.TransportOptions
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.ui.MainViewModel
 import com.example.ui.components.CommutesCard
 import com.example.ui.components.HomeOfficeCard
-import com.example.ui.components.formatDays
 import com.example.ui.rememberToday
 import com.example.util.Commutes
 import com.example.util.HomeOffice
+import com.example.util.formatDays
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
 import com.example.util.VacationAccounts
@@ -444,7 +445,7 @@ fun StatisticsScreen(
                 String.format(Locale.ROOT, "%04d-%02d", selectedYear, selectedMonth)
             }
             val periodSessions = sessions.filter { it.date.startsWith(periodPrefix) && !it.transportation.isNullOrBlank() }
-            val transportCounts = mutableMapOf("Auto" to 0, "Fahrrad" to 0, "Öffentliche Verkehrsmittel" to 0)
+            val transportCounts = mutableMapOf<String, Int>()
             periodSessions.forEach { s ->
                 s.transportation?.let { t ->
                     transportCounts[t] = (transportCounts[t] ?: 0) + 1
@@ -473,8 +474,7 @@ fun StatisticsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
-                        // Display alphabetically: Auto, Fahrrad, Öffentliche Verkehrsmittel
-                        listOf("Auto", "Fahrrad", "Öffentliche Verkehrsmittel").forEach { mode ->
+                        TransportOptions.OPTIONS.filter { it in transportCounts }.forEach { mode ->
                             val count = transportCounts[mode] ?: 0
                             val fraction = count.toFloat() / totalCommutes.toFloat()
                             val pct = (fraction * 100).toInt()
@@ -545,8 +545,8 @@ fun StatisticsScreen(
                         listOf("Wege zur ersten Tätigkeitsstätte" to toPrimary, "Auswärtige Arbeitsorte" to toOthers).forEach { (title, group) ->
                             if (group.isNotEmpty()) appendLine("\n$title (einfache Straßenstrecke):")
                             group.forEach { commute ->
-                                appendLine("• ${commute.label}: ${formatDays(commute.days)}, ${commute.roadText ?: "Strecke fehlt"}")
-                                appendLine("  ${commute.transportText}")
+                                appendLine("• ${commute.label}: ${listOfNotNull(commute.daysText, commute.distanceText).joinToString()}".removeSuffix(": "))
+                                commute.details.forEach { appendLine("  $it") }
                             }
                         }
                         appendLine("\nHomeoffice-Tage (überwiegend zu Hause): ${formatDays(homeOffice.days)}")

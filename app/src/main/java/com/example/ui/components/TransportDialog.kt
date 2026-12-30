@@ -3,10 +3,15 @@ package com.example.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.PedalBike
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,11 +27,14 @@ fun TransportSelectionDialog(
     onDismiss: () -> Unit,
     onSelectTransport: (String) -> Unit
 ) {
-    // Alphabetically sorted: Auto, Fahrrad, Öffentliche Verkehrsmittel
+    // Same order as TransportOptions
     val transportItems = listOf(
-        Triple("Auto", Icons.Default.DirectionsCar, "PKW / Dienstwagen"),
+        Triple("Auto", Icons.Default.DirectionsCar, "Eigenes Auto / Dienstwagen"),
         Triple("Fahrrad", Icons.Default.PedalBike, "Fahrrad / E-Bike"),
-        Triple("Öffentliche Verkehrsmittel", Icons.Default.DirectionsBus, "Bahn, Bus, Tram")
+        Triple("Mitfahrt", Icons.Default.People, "Bei anderen mitgefahren"),
+        Triple("Motorrad", Icons.Default.TwoWheeler, "Motorrad / Roller"),
+        Triple("Öffentliche Verkehrsmittel", Icons.Default.DirectionsBus, "Bahn, Bus, Tram"),
+        Triple("Zu Fuß", Icons.AutoMirrored.Filled.DirectionsWalk, "Den ganzen Weg gelaufen")
     )
 
     AlertDialog(
@@ -43,7 +51,7 @@ fun TransportSelectionDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
@@ -65,7 +73,7 @@ fun TransportSelectionDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {

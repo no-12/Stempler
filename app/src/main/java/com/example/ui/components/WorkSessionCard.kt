@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.CommuteTrips
 import com.example.data.model.RoadDistance
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkLocation
@@ -75,12 +76,15 @@ fun WorkSessionCard(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    locations.commuteDistance(session, roadDistances)?.let {
+                    val distanceText = session.drivenKm?.let { "${TimeUtils.formatKm(it)} km gefahren" }
+                        ?: locations.commuteDistance(session, roadDistances)
+                            ?.takeIf { session.commuteTrips != CommuteTrips.NONE }?.let { TimeUtils.formatDistance(it) }
+                    listOfNotNull(distanceText, session.commuteTrips?.label).forEach {
                         Badge(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.align(Alignment.CenterVertically)
                         ) {
-                            Text(text = TimeUtils.formatDistance(it), fontSize = 10.sp)
+                            Text(text = it, fontSize = 10.sp)
                         }
                     }
                     if (!session.transportation.isNullOrBlank()) {

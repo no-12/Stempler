@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.util.HomeOffice
 import com.example.util.HomeOfficeSummary
+import com.example.util.formatDays
 
 /**
  * Days for the home office allowance of the tax return.
