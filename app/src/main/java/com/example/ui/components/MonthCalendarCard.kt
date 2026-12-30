@@ -39,6 +39,7 @@ import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.WorkSession
 import com.example.util.CalendarDay
+import com.example.util.PeriodUnit
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
 import com.example.util.WorkSchedule

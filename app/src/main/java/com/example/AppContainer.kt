@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.local.WorkDatabase
@@ -42,7 +43,7 @@ class AppContainer(context: Context) {
         initializer { TimeTrackingViewModel(repository, placeSuggester, notifier) }
         initializer { HistoryViewModel(repository, notifier) }
         initializer { SessionEditViewModel(repository, notifier) }
-        initializer { StatisticsViewModel(repository) }
+        initializer { StatisticsViewModel(repository, createSavedStateHandle()) }
         initializer { ProfileViewModel(repository, placeSuggester, tagReader, notifier, themeSetting) }
     }
 }

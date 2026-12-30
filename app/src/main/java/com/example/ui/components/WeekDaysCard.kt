@@ -12,21 +12,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.data.model.WorkSession
-import com.example.util.CalendarDay
-import com.example.util.Overview
+import com.example.util.DayHours
 import com.example.util.TimeUtils
-import com.example.util.WorkSchedule
 
 /** The working time of every day of a week, with absences and public holidays. */
 @Composable
-fun WeekDaysCard(days: List<CalendarDay>, sessions: List<WorkSession>, schedule: WorkSchedule) {
-    val hours = days.map { day -> Overview.roundedHours(sessions.filter { it.date == day.date }, schedule) }
+fun WeekDaysCard(days: List<DayHours>) {
     // A full bar is the target, or the longest day if that is more
-    val fullBar = maxOf(days.maxOf { schedule.settingsAt(it.date).dailyTargetHours }, hours.max(), 1.0)
+    val fullBar = maxOf(days.maxOf { maxOf(it.targetHours, it.workedHours) }, 1.0)
 
     AppCard(modifier = Modifier.testTag("week_days_card"), title = "Tage") {
-        days.zip(hours).forEach { (day, worked) ->
+        days.forEach { (day, worked) ->
             val isWorked = day.workedMinutes != null
             val notes = listOfNotNull(day.holiday) +
                 day.absences.map { it.type.displayName + if (it.isHalfDay) " (halber Tag)" else "" }

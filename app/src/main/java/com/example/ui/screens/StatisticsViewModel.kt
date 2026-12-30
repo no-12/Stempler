@@ -1,50 +1,56 @@
 package com.example.ui.screens
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.model.Absence
-import com.example.data.model.RoadDistance
-import com.example.data.model.WorkLocation
-import com.example.data.model.WorkSession
 import com.example.data.repository.WorkRepository
 import com.example.ui.asScreenState
 import com.example.ui.today
-import com.example.util.VacationAccounts
+import com.example.util.PeriodReport
+import com.example.util.PeriodUnit
 import com.example.util.WorkBalance
-import com.example.util.WorkSchedule
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 
-/** @property date any day of the period shown */
-data class StatisticsUiState(
-    val today: String,
-    val date: String,
-    val schedule: WorkSchedule,
-    val vacationAccounts: VacationAccounts,
-    val sessions: List<WorkSession> = emptyList(),
-    val absences: List<Absence> = emptyList(),
-    val locations: List<WorkLocation> = emptyList(),
-    val roadDistances: List<RoadDistance> = emptyList()
-)
+data class StatisticsUiState(val unit: PeriodUnit, val report: PeriodReport)
 
-class StatisticsViewModel(repository: WorkRepository) : ViewModel() {
+class StatisticsViewModel(repository: WorkRepository, private val savedState: SavedStateHandle) : ViewModel() {
 
+    private val unit: StateFlow<PeriodUnit> = savedState.getStateFlow(UNIT, PeriodUnit.MONTH)
+
+    /** Any day of the period shown. */
     private val date = MutableStateFlow(WorkBalance.today())
 
+    private data class Period(val unit: PeriodUnit, val date: String, val today: String)
+
+    private val period: Flow<Period> = combine(unit, date, today, ::Period)
+
     val uiState: StateFlow<StatisticsUiState?> = combine(
-        combine(today, date, repository.schedule, repository.vacationAccounts(today)) { today, date, schedule, accounts ->
-            StatisticsUiState(today, date, schedule, accounts)
-        },
-        repository.allSessions,
-        repository.allAbsences,
-        repository.allLocations,
-        repository.roadDistances
-    ) { state, sessions, absences, locations, roadDistances ->
-        state.copy(sessions = sessions, absences = absences, locations = locations, roadDistances = roadDistances)
+        combine(repository.schedule, repository.vacationAccounts(today), ::Pair),
+        combine(repository.allSessions, repository.allAbsences, ::Pair),
+        combine(repository.allLocations, repository.roadDistances, ::Pair),
+        period
+    ) { (schedule, vacationAccounts), (sessions, absences), (locations, roadDistances), (unit, date, today) ->
+        StatisticsUiState(
+            unit,
+            PeriodReport.create(
+                unit, date, today, schedule, vacationAccounts, sessions, absences, locations, roadDistances
+            )
+        )
     }.asScreenState(viewModelScope)
 
-    fun setDate(date: String) {
-        this.date.value = date
+    fun setUnit(unit: PeriodUnit) {
+        savedState[UNIT] = unit
+    }
+
+    /** @param step 1 for the next period, -1 for the previous one */
+    fun move(step: Int) {
+        date.value = unit.value.move(date.value, step, WorkBalance.today())
+    }
+
+    private companion object {
+        const val UNIT = "unit"
     }
 }

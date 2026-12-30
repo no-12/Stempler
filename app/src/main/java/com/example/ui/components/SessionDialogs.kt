@@ -23,6 +23,50 @@ import com.example.util.SessionInput
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
 
+/** Which session is being corrected or deleted. */
+@Stable
+class SessionEditState(toEdit: MutableState<WorkSession?>, toDelete: MutableState<WorkSession?>) {
+    var toEdit by toEdit
+    var toDelete by toDelete
+}
+
+@Composable
+fun rememberSessionEditState(): SessionEditState {
+    val toEdit = rememberSaveable { mutableStateOf<WorkSession?>(null) }
+    val toDelete = rememberSaveable { mutableStateOf<WorkSession?>(null) }
+    return remember(toEdit, toDelete) { SessionEditState(toEdit, toDelete) }
+}
+
+/** The dialogs for the session chosen in [state], if there is one. */
+@Composable
+fun SessionEditDialogs(
+    state: SessionEditState,
+    locations: List<WorkLocation>,
+    onUpdate: (before: WorkSession, after: WorkSession) -> Unit,
+    onDelete: (Long) -> Unit
+) {
+    state.toEdit?.let { session ->
+        EditSessionDialog(
+            session = session,
+            locations = locations,
+            onDismiss = { state.toEdit = null },
+            onSave = { updated ->
+                onUpdate(session, updated)
+                state.toEdit = null
+            }
+        )
+    }
+    state.toDelete?.let { session ->
+        DeleteSessionDialog(
+            onConfirm = {
+                onDelete(session.id)
+                state.toDelete = null
+            },
+            onDismiss = { state.toDelete = null }
+        )
+    }
+}
+
 @Composable
 fun EditSessionDialog(
     session: WorkSession,
@@ -256,7 +300,7 @@ private fun SessionFormDialog(
 }
 
 @Composable
-fun DeleteSessionDialog(
+private fun DeleteSessionDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {

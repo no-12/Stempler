@@ -40,8 +40,8 @@ import com.example.ui.components.AddAbsenceDialog
 import com.example.ui.components.COMPACT_DAY_HEIGHT
 import com.example.ui.components.DAY_HEIGHT
 import com.example.ui.components.DeleteAbsenceDialog
-import com.example.ui.components.DeleteSessionDialog
-import com.example.ui.components.EditSessionDialog
+import com.example.ui.components.SessionEditDialogs
+import com.example.ui.components.rememberSessionEditState
 import com.example.ui.components.ManualSessionDialog
 import com.example.ui.components.MonthCalendarCard
 import com.example.ui.components.WorkSessionCard
@@ -142,8 +142,7 @@ fun HistoryScreen(
     onDeleteAbsence: (Absence) -> Unit
 ) {
     val locations = state.locations
-    var sessionToEdit by rememberSaveable { mutableStateOf<WorkSession?>(null) }
-    var sessionToDelete by rememberSaveable { mutableStateOf<WorkSession?>(null) }
+    val sessionEdit = rememberSessionEditState()
     var absenceToDelete by rememberSaveable { mutableStateOf<Absence?>(null) }
     var newSessionDate by rememberSaveable { mutableStateOf<String?>(null) }
     var newAbsenceDate by rememberSaveable { mutableStateOf<String?>(null) }
@@ -156,33 +155,13 @@ fun HistoryScreen(
         roadDistances = state.roadDistances,
         schedule = state.schedule,
         onAddSession = { newSessionDate = it },
-        onEditSession = { sessionToEdit = it },
-        onDeleteSession = { sessionToDelete = it },
+        onEditSession = { sessionEdit.toEdit = it },
+        onDeleteSession = { sessionEdit.toDelete = it },
         onAddAbsence = { newAbsenceDate = it },
         onDeleteAbsence = { absenceToDelete = it }
     )
 
-    sessionToEdit?.let { session ->
-        EditSessionDialog(
-            session = session,
-            locations = locations,
-            onDismiss = { sessionToEdit = null },
-            onSave = { updated ->
-                onUpdateSession(session, updated)
-                sessionToEdit = null
-            }
-        )
-    }
-
-    if (sessionToDelete != null) {
-        DeleteSessionDialog(
-            onConfirm = {
-                sessionToDelete?.let { onDeleteSession(it.id) }
-                sessionToDelete = null
-            },
-            onDismiss = { sessionToDelete = null }
-        )
-    }
+    SessionEditDialogs(sessionEdit, locations, onUpdateSession, onDeleteSession)
 
     val activeLocations = locations.filter { !it.isArchived }
     val defaultLocation = activeLocations.firstOrNull { !it.isHome } ?: activeLocations.firstOrNull()
