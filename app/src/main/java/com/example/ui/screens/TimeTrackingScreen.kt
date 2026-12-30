@@ -46,6 +46,8 @@ import com.example.data.model.WorkSession
 import com.example.data.model.registeredTags
 import com.example.ui.components.SessionEditDialogs
 import com.example.ui.components.rememberSessionEditState
+import com.example.ui.components.EstimatedEndCard
+import com.example.ui.components.ForgottenWorkCard
 import com.example.ui.components.RfidTestDialog
 import com.example.ui.components.TransportSelectionDialog
 import com.example.ui.components.WorkSessionCard
@@ -69,6 +71,7 @@ fun TimeTrackingTab(
         onPauseWork = viewModel::pauseWork,
         onResumeWork = viewModel::resumeWork,
         onStopWork = viewModel::stopWork,
+        onEndForgottenWork = viewModel::endForgottenWork,
         onSimulateRfid = onSimulateTagScan,
         onUpdateSession = editViewModel::updateSession,
         onDeleteSession = editViewModel::deleteSession,
@@ -85,6 +88,7 @@ fun TimeTrackingScreen(
     onPauseWork: () -> Unit,
     onResumeWork: () -> Unit,
     onStopWork: () -> Unit,
+    onEndForgottenWork: () -> Unit,
     onSimulateRfid: (String) -> Unit,
     onUpdateSession: (before: WorkSession, after: WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
@@ -145,6 +149,19 @@ fun TimeTrackingScreen(
                 period = period,
                 onOpenRfidDialog = { showRfidDialog = true }
             )
+        }
+
+        items(state.uncheckedSessions, key = { "unchecked_${it.id}" }) { session ->
+            EstimatedEndCard(
+                session = session,
+                onEdit = { sessionEdit.toEdit = session },
+                onConfirm = { onUpdateSession(session, session.copy(isEndEstimated = false)) }
+            )
+        }
+
+        // Up to date because liveDurationSeconds recomposes this every second
+        if (activeSession != null && activeSession.isForgotten(System.currentTimeMillis())) {
+            item { ForgottenWorkCard(activeSession, onEnd = onEndForgottenWork) }
         }
 
         // Live Stopwatch Card

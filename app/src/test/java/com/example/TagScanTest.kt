@@ -1,5 +1,7 @@
 package com.example
 
+import com.example.util.SessionInput
+import com.example.data.model.WorkPeriod
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -168,5 +170,55 @@ class TagScanTest {
         repository.deleteSession(session.id)
         repository.updateSession(session, session.copy(notes = "Kunde"))
         assertTrue(sessions().isEmpty())
+    }
+
+    private val hour = 3_600_000L
+
+    /** Clocked in [hours] ago. */
+    private suspend fun workSince(hours: Long, change: (WorkSession) -> WorkSession = { it }): WorkSession {
+        val now = System.currentTimeMillis()
+        val session = change(
+            WorkSession(date = "2026-06-01", startTimeMillis = now - hours * hour, pauseDurationMinutes = 30, locationId = locationId("Office"))
+        )
+        repository.insertManualSession(session)
+        return sessions().single()
+    }
+
+    @Test
+    fun `scan after a forgotten clock-out starts a new session`() = runBlocking {
+        registerTag()
+        repository.savePeriod(WorkPeriod(id = 1, dailyTargetHours = 7.5))
+        val old = workSince(hours = 24)
+        val started = scan("04:5B") as TagScanResult.Started
+
+        val ended = old.copy(endTimeMillis = old.startTimeMillis + 8 * hour, isEndEstimated = true)
+        assertEquals(ended, started.forgotten)
+        assertEquals(setOf(ended, started.session), sessions().toSet())
+
+        // The new one ends as usual
+        assertEquals(TagScanResult.Stopped, scan("04:5B"))
+        assertTrue(sessions().none { it.endTimeMillis == null })
+
+        // Editing or confirming the end removes the mark
+        repository.updateSession(ended, SessionInput.from(ended).applyTo(ended))
+        assertEquals(ended.copy(isEndEstimated = false), sessions().single { it.id == ended.id })
+    }
+
+    @Test
+    fun `a forgotten pause is the end of work`() = runBlocking {
+        registerTag()
+        val old = workSince(hours = 20) { it.copy(currentPauseStartMillis = it.startTimeMillis + 5 * hour) }
+        val forgotten = (scan("04:5B") as TagScanResult.Started).forgotten!!
+        assertEquals(old.startTimeMillis + 5 * hour, forgotten.endTimeMillis)
+        assertEquals(30, forgotten.pauseDurationMinutes)
+        assertNull(forgotten.currentPauseStartMillis)
+    }
+
+    @Test
+    fun `a long shift still ends with a scan`() = runBlocking {
+        registerTag()
+        workSince(hours = 15)
+        assertEquals(TagScanResult.Stopped, scan("04:5B"))
+        assertFalse(sessions().single().isEndEstimated)
     }
 }

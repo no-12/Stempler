@@ -57,7 +57,8 @@ data class WorkSession(
     val notes: String = "",
     val triggeredByTagUid: String? = null, // RFID/NFC tag UID if stamped via RFID
     val homeId: Long? = null, // the home that applied, null at home or if there was none
-    val commuteTrips: CommuteTrips? = null // null = from home and back
+    val commuteTrips: CommuteTrips? = null, // null = from home and back
+    val isEndEstimated: Boolean = false // clocking out was forgotten and the user has not checked the end yet
 ) : Serializable { // so that open dialogs survive a rotation
 
     /** Length of the pause that is still running at [now], 0 if there is none. */
@@ -86,8 +87,24 @@ data class WorkSession(
             homeId = pick { it.homeId },
             transportation = pick { it.transportation },
             commuteTrips = pick { it.commuteTrips },
-            notes = pick { it.notes }
+            notes = pick { it.notes },
+            isEndEstimated = pick { it.isEndEstimated }
         )
+    }
+
+    /** Whether the session has been running for so long that clocking out was probably forgotten. */
+    fun isForgotten(now: Long): Boolean = endTimeMillis == null && now - startTimeMillis >= FORGOTTEN_AFTER_MILLIS
+
+    /** Ends a forgotten session when its last pause began, or else after [targetHours] of work. */
+    fun withEstimatedEnd(targetHours: Double, now: Long): WorkSession {
+        val end = currentPauseStartMillis
+            ?: (startTimeMillis + (targetHours * 3_600_000L).toLong() + pauseDurationMinutes * 60_000L)
+        return copy(endTimeMillis = end.coerceAtMost(now), currentPauseStartMillis = null, isEndEstimated = true)
+    }
+
+    private companion object {
+        /** Longer than any usual shift, but short enough for a late shift that is followed by an early one. */
+        const val FORGOTTEN_AFTER_MILLIS = 16 * 3_600_000L
     }
 }
 

@@ -386,3 +386,9 @@ internal val MIGRATION_16_17 = object : Migration(16, 17) {
         db.execSQL("CREATE INDEX `index_work_sessions_homeId` ON `work_sessions` (`homeId`)")
     }
 }
+
+internal val MIGRATION_17_18 = object : Migration(17, 18) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `work_sessions` ADD COLUMN `isEndEstimated` INTEGER NOT NULL DEFAULT 0")
+    }
+}

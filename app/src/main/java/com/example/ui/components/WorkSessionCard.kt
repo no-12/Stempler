@@ -79,6 +79,11 @@ fun WorkSessionCard(
                         Text(text = transport.label, fontSize = 10.sp)
                     }
                 }
+                if (session.isEndEstimated) {
+                    Badge(modifier = Modifier.align(Alignment.CenterVertically)) {
+                        Text("Ende geschätzt", fontSize = 10.sp)
+                    }
+                }
                 if (session.triggeredByTagUid != null) {
                     Badge(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
