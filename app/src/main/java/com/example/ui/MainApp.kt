@@ -53,8 +53,7 @@ fun MainApp(
     val deviceCoordinates by viewModel.deviceCoordinates.collectAsStateWithLifecycle()
     val learningTagFor by viewModel.learningTagFor.collectAsStateWithLifecycle()
     val learnedTagUid by viewModel.learnedTagUid.collectAsStateWithLifecycle()
-    val selectedYear by viewModel.selectedYear.collectAsStateWithLifecycle()
-    val selectedMonth by viewModel.selectedMonth.collectAsStateWithLifecycle()
+    val overviewDate by viewModel.overviewDate.collectAsStateWithLifecycle()
 
     // Filter today's sessions for Stempeluhr
     val todayDateStr = rememberToday()
@@ -166,16 +165,14 @@ fun MainApp(
                 }
                 AppScreen.STATS -> {
                     StatisticsScreen(
-                        viewModel = viewModel,
                         sessions = allSessions,
                         locations = allLocations,
                         roadDistances = roadDistances,
                         absences = allAbsences,
                         schedule = schedule,
                         vacationAccounts = vacationAccounts,
-                        selectedYear = selectedYear,
-                        selectedMonth = selectedMonth,
-                        onPeriodChange = { y, m -> viewModel.setSelectedPeriod(y, m) }
+                        date = overviewDate,
+                        onDateChange = { viewModel.setOverviewDate(it) }
                     )
                 }
                 AppScreen.PROFILE -> {

@@ -10,8 +10,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.WorkDatabase
 import com.example.data.model.Absence
-import com.example.data.model.AbsenceType
-import com.example.data.model.RoundingMode
 import com.example.data.model.RoadDistance
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkLocation
@@ -39,37 +37,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.GregorianCalendar
-import java.util.Locale
-
-data class MonthOverviewData(
-    val year: Int,
-    val month: Int, // 1 - 12
-    val monthName: String,
-    val totalWorkedMinutesExact: Int,
-    val totalWorkedMinutesRounded: Int,
-    val totalWorkedHoursExact: Double,
-    val totalWorkedHoursRounded: Double,
-    val targetHours: Double,
-    val overtimeHours: Double, // positive = surplus, negative = deficit
-    val balanceUntil: String?, // last day included in target and overtime
-    val sickDaysCount: Double,
-    val vacationDaysCount: Double,
-    val sessionsInMonth: List<WorkSession>
-)
-
-data class YearOverviewData(
-    val year: Int,
-    val totalWorkedHoursExact: Double,
-    val totalWorkedHoursRounded: Double,
-    val targetHours: Double,
-    val overtimeHours: Double,
-    val balanceUntil: String?,
-    val totalSickDays: Double,
-    val totalVacationDays: Double
-)
 
 /** What a tag is being read for. */
 sealed interface TagTarget {
@@ -153,13 +120,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var lastScannedUid: String? = null
     private var lastScanMillis = 0L
 
-    // Overview filter: Year & Month
-    private val currentCalendar = Calendar.getInstance()
-    private val _selectedYear = MutableStateFlow(currentCalendar.get(Calendar.YEAR))
-    val selectedYear: StateFlow<Int> = _selectedYear.asStateFlow()
-
-    private val _selectedMonth = MutableStateFlow(currentCalendar.get(Calendar.MONTH) + 1) // 1-12
-    val selectedMonth: StateFlow<Int> = _selectedMonth.asStateFlow()
+    // The overview shows the week, month or year this day lies in
+    private val _overviewDate = MutableStateFlow(WorkBalance.today())
+    val overviewDate: StateFlow<String> = _overviewDate.asStateFlow()
 
     init {
         // Initialize default profile and default locations (Home, Office)
@@ -194,9 +157,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setSelectedPeriod(year: Int, month: Int) {
-        _selectedYear.value = year
-        _selectedMonth.value = month
+    fun setOverviewDate(date: String) {
+        _overviewDate.value = date
     }
 
     fun refreshSuggestedLocation() {
@@ -447,85 +409,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             repository.deleteAbsence(absence)
             _notificationMessage.emit("Abwesenheit gelöscht")
         }
-    }
-
-    // --- Overviews ---
-
-    fun calculateMonthlyOverview(
-        sessions: List<WorkSession>,
-        absences: List<Absence>,
-        schedule: WorkSchedule,
-        year: Int,
-        month: Int
-    ): MonthOverviewData {
-        val monthPrefix = String.format(Locale.ROOT, "%04d-%02d", year, month)
-        val sessionsInMonth = sessions.filter { it.date.startsWith(monthPrefix) }
-
-        var totalNetMinutesExact = 0
-        var totalNetMinutesRounded = 0
-
-        sessionsInMonth.forEach { session ->
-            val netMin = TimeUtils.calculateNetMinutes(session)
-            totalNetMinutesExact += netMin
-            val roundedMin = TimeUtils.roundMinutes(netMin, schedule.roundingAt(session.date))
-            totalNetMinutesRounded += roundedMin
-
-        }
-
-        val (from, to) = WorkBalance.monthRange(year, month)
-        val balance = WorkBalance.calculate(sessions, absences, schedule, from, to)
-
-        val monthName = SimpleDateFormat("MMMM", Locale.GERMAN).format(GregorianCalendar(year, month - 1, 1).time)
-
-        return MonthOverviewData(
-            year = year,
-            month = month,
-            monthName = monthName,
-            totalWorkedMinutesExact = totalNetMinutesExact,
-            totalWorkedMinutesRounded = totalNetMinutesRounded,
-            totalWorkedHoursExact = totalNetMinutesExact / 60.0,
-            totalWorkedHoursRounded = totalNetMinutesRounded / 60.0,
-            targetHours = balance.targetHours,
-            overtimeHours = balance.overtimeHours,
-            balanceUntil = balance.countedUntil,
-            sickDaysCount = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, schedule, from, to),
-            vacationDaysCount = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, schedule, from, to),
-            sessionsInMonth = sessionsInMonth
-        )
-    }
-
-    fun calculateYearlyOverview(
-        sessions: List<WorkSession>,
-        absences: List<Absence>,
-        schedule: WorkSchedule,
-        year: Int
-    ): YearOverviewData {
-        val yearPrefix = String.format(Locale.ROOT, "%04d", year)
-        val sessionsInYear = sessions.filter { it.date.startsWith(yearPrefix) }
-
-        var totalNetMinutesExact = 0
-        var totalNetMinutesRounded = 0
-
-        sessionsInYear.forEach { session ->
-            val netMin = TimeUtils.calculateNetMinutes(session)
-            totalNetMinutesExact += netMin
-            val roundedMin = TimeUtils.roundMinutes(netMin, schedule.roundingAt(session.date))
-            totalNetMinutesRounded += roundedMin
-        }
-
-        val (from, to) = WorkBalance.yearRange(year)
-        val balance = WorkBalance.calculate(sessions, absences, schedule, from, to)
-
-        return YearOverviewData(
-            year = year,
-            totalWorkedHoursExact = totalNetMinutesExact / 60.0,
-            totalWorkedHoursRounded = totalNetMinutesRounded / 60.0,
-            targetHours = balance.targetHours,
-            overtimeHours = balance.overtimeHours,
-            balanceUntil = balance.countedUntil,
-            totalSickDays = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, schedule, from, to),
-            totalVacationDays = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, schedule, from, to)
-        )
     }
 
     @Suppress("DEPRECATION")
