@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.model.Transport
 import com.example.ui.components.TransportChips
+import com.example.ui.components.BackupSection
 import com.example.ui.components.HintText
 import com.example.ui.components.AppCard
 import com.example.data.model.WorkLocation
@@ -42,7 +43,8 @@ fun ProfileTab(viewModel: ProfileViewModel = viewModel()) {
         onDeleteLocation = viewModel::deleteLocation,
         onRestoreLocation = viewModel::restoreLocation,
         onStartReadingTag = viewModel::startReadingTag,
-        onStopReadingTag = viewModel::stopReadingTag
+        onStopReadingTag = viewModel::stopReadingTag,
+        backupSection = { BackupSection() }
     )
 }
 
@@ -61,7 +63,8 @@ fun ProfileScreen(
     onDeleteLocation: (WorkLocation) -> Unit,
     onRestoreLocation: (WorkLocation) -> Unit,
     onStartReadingTag: (TagTarget) -> String?,
-    onStopReadingTag: () -> Unit
+    onStopReadingTag: () -> Unit,
+    backupSection: @Composable () -> Unit = {}
 ) {
     val today = state.today
     val profile = state.profile
@@ -172,5 +175,7 @@ fun ProfileScreen(
                 }
             }
         }
+
+        item { backupSection() }
     }
 }

@@ -3,7 +3,9 @@ package com.example.data.repository
 import androidx.room.withTransaction
 import com.example.data.model.Transport
 import com.example.data.local.WorkDatabase
+import com.example.data.backup.SqlDump
 import com.example.data.model.Absence
+import com.example.data.model.BackupData
 import com.example.data.model.RoadDistance
 import com.example.data.model.UserProfile
 import com.example.data.model.VacationAdjustment
@@ -92,6 +94,18 @@ class WorkRepository(private val db: WorkDatabase) {
         }
 
         prof
+    }
+
+    /** The whole database as SQL text. */
+    suspend fun exportDump(): String {
+        ensureDefaultLocationsAndProfile()
+        return SqlDump.write(db, WorkBalance.today())
+    }
+
+    /** Replaces all data or, if anything goes wrong, nothing. */
+    suspend fun replaceAll(data: BackupData) = db.withTransaction {
+        db.backupDao().replaceAll(data)
+        ensureDefaultLocationsAndProfile()
     }
 
     fun getSessionsForMonth(monthPrefix: String): Flow<List<WorkSession>> =

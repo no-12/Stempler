@@ -34,6 +34,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Urlaubsanspruch je Jahr, monatsweise berechnet, mit automatischem Übertrag und Zusatztagen.
 - Krankheitstage im Urlaub verbrauchen keinen Urlaub. Dafür trägt man die Krankheit zusätzlich zum Urlaub ein.
 - Arbeitsorte mit Standort, NFC-Tag und Straßenstrecke ab Zuhause. Es gibt genau ein aktives Zuhause, frühere Orte bleiben archiviert.
+- Datensicherung: Export aller Daten als SQL-Datei, die jeder Texteditor und jedes SQLite-Programm lesen kann (z. B. `sqlite3 stempler.db < stempler-2026-12-30.sql`). Der Import prüft die Datei und ersetzt nach einer Rückfrage alles. Die Datei ist nicht verschlüsselt.
 - Darstellung hell, dunkel oder wie das System.
 
 ## Für die Steuererklärung
@@ -98,5 +99,6 @@ Jede Änderung an den Entities in `data/model` braucht:
 1. eine höhere `version` in `WorkDatabase.kt`
 2. eine Migration, die `buildDatabase` in `WorkDatabase.kt` mit `addMigrations` bekommt
 3. die beim Bauen erzeugte Schemadatei aus `app/schemas` im Commit
+4. bei einer neuen Tabelle auch `BackupData`, `BackupDao` und `SqlDump.TABLES`, sonst fehlt sie in der Datensicherung
 
 Gezählt wird ab Version 1. Installationen aus der Entwicklung davor (Version 2 bis 18) beginnen nach dem Update mit einer leeren Datenbank. Ohne Migration startet die App nach dem Update nicht. Das ist Absicht, damit keine Arbeitszeiten gelöscht werden.
