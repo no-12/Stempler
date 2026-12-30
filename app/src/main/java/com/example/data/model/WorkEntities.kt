@@ -171,7 +171,14 @@ data class UserProfile(
  * Working time agreement that applies from [validFrom] until the next period starts.
  * [validFrom] is null for a first period without a known start: it applies to all days before too.
  */
-@Entity(tableName = "work_periods")
+@Entity(
+    tableName = "work_periods",
+    foreignKeys = [
+        // Only locations without sessions are deleted, then nothing depends on it
+        ForeignKey(entity = WorkLocation::class, parentColumns = ["id"], childColumns = ["primaryWorkplaceId"], onDelete = ForeignKey.SET_NULL)
+    ],
+    indices = [Index("primaryWorkplaceId")]
+)
 data class WorkPeriod(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -184,7 +191,9 @@ data class WorkPeriod(
     val federalState: FederalState? = null,
     val yearlyVacationAllowance: Int = 30, // earned month by month
     // Last day to take leftover vacation in the next year as "MM-dd", or LeftoverExpiry.YEAR_END; null = never expires
-    val leftoverExpiry: String? = LeftoverExpiry.DEFAULT
+    val leftoverExpiry: String? = LeftoverExpiry.DEFAULT,
+    // "Erste Tätigkeitsstätte": the workplace the employer assigned permanently, which decides how commutes are taxed. Null = none
+    val primaryWorkplaceId: Long? = null
 )
 
 object LeftoverExpiry {

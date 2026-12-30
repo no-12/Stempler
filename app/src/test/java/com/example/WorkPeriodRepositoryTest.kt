@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.WorkDatabase
+import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
+import com.example.data.model.WorkSession
 import com.example.data.repository.WorkRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -50,6 +52,19 @@ class WorkPeriodRepositoryTest {
         assertEquals(listOf(null to 7.5, "2026-07-01" to 6.0), starts())
         assertTrue(repository.deletePeriod(periods()[1]))
         assertEquals(listOf(null to 7.5), starts())
+    }
+
+    @Test
+    fun `primary workplace is kept when archived and cleared when deleted`() = runBlocking {
+        repository.ensureDefaultLocationsAndProfile()
+        repository.saveLocation(WorkLocation(name = "Kunde"))
+        val (_, office, customer) = repository.getActiveLocations()
+        repository.insertManualSession(WorkSession(date = "2026-06-01", startTimeMillis = 0, endTimeMillis = 1, locationId = office.id))
+        repository.savePeriod(periods().single().copy(primaryWorkplaceId = office.id))
+        repository.savePeriod(WorkPeriod(validFrom = "2026-07-01", primaryWorkplaceId = customer.id))
+        repository.deleteLocation(office)
+        repository.deleteLocation(customer)
+        assertEquals(listOf(office.id, null), periods().map { it.primaryWorkplaceId })
     }
 
     @Test

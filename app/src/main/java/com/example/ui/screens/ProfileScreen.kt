@@ -85,7 +85,13 @@ fun ProfileScreen(
         }
 
         item {
-            WorkPeriodsCard(schedule = schedule, today = today, onSave = onSavePeriod, onDelete = onDeletePeriod)
+            WorkPeriodsCard(
+                schedule = schedule,
+                locations = locations,
+                today = today,
+                onSave = onSavePeriod,
+                onDelete = onDeletePeriod
+            )
         }
 
         item {

@@ -105,6 +105,7 @@ class ProfileScreenTest {
     @Test
     fun `new period starts today with the latest settings`() {
         schedule = WorkSchedule(listOf(full, part))
+        locations = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"), WorkLocation(3, "Alt", isArchived = true))
         showProfile()
         scrollTo("add_period_button").performClick()
         compose.onNodeWithTag("period_hours").performScrollTo().performTextReplacement("acht")
@@ -112,6 +113,10 @@ class ProfileScreenTest {
         compose.onNodeWithTag("period_hours").performScrollTo().performTextReplacement("7,5")
         compose.onNodeWithTag("period_rounding").performScrollTo().performClick()
         compose.onNodeWithTag("rounding_THIRTY_MIN").performScrollTo().performClick()
+        compose.onNodeWithTag("period_primary_workplace").performScrollTo().performClick()
+        compose.onNodeWithTag("primary_workplace_1").assertDoesNotExist()
+        compose.onNodeWithTag("primary_workplace_3").assertTextEquals("Alt (archiviert)")
+        compose.onNodeWithTag("primary_workplace_2").performClick()
         compose.onNodeWithTag("period_day_5").performScrollTo().performClick()
         compose.onNodeWithTag("period_federal_state").performScrollTo().performClick()
         compose.onNodeWithTag("federal_state_BY").performScrollTo().performClick()
@@ -119,7 +124,7 @@ class ProfileScreenTest {
         compose.onNodeWithTag("confirm_date_picker").performClick()
         compose.onNodeWithTag("save_period").performClick()
         assertEquals(
-            WorkPeriod(0, "2026-12-29", 7.5, "1,2,3,4", RoundingMode.THIRTY_MIN, FederalState.BY, 24),
+            WorkPeriod(0, "2026-12-29", 7.5, "1,2,3,4", RoundingMode.THIRTY_MIN, FederalState.BY, 24, primaryWorkplaceId = 2),
             savedPeriod
         )
     }
