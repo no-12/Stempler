@@ -7,7 +7,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - **Einfaches Hilfsmittel:** Stempeln genügt, die Auswertung entsteht daraus. Zusätzliche Angaben sind optional und nur für Ausnahmen da. Was selten gebraucht wird, kommt nicht in die App.
 - **Hilfe für die Steuererklärung, kein Steuerprogramm:** Die App liefert Tage und Kilometer zum Übertragen. Sie deckt nicht alle Aspekte einer korrekten Steuererklärung ab, prüft nichts rechtlich und ersetzt keine Steuerberatung (siehe [Grenzen](#grenzen-bei-der-steuererklärung)).
 - **Keine Euro-Beträge:** Die App kennt weder Beträge noch Pauschalsätze. Das Rechnen übernimmt die Steuersoftware.
-- **Übersicht nur zur Anzeige:** Eingegeben wird in Stempeluhr, Historie und Profil.
+- **Übersicht nur zur Anzeige:** Eingegeben wird in Stempeluhr, Kalender und Profil.
 - **Vergangenes bleibt richtig:** Ändern sich Arbeitszeit, Arbeitsort oder Zuhause, legt man einen neuen Zeitraum oder Ort an. Ältere Einträge behalten ihre Werte.
 - **Daten bleiben auf dem Gerät:** Es gibt kein Konto und keinen eigenen Server. Nur beim Festlegen eines Standorts lädt die App Karten von OpenStreetMap und nutzt den Adressdienst des Geräts. Ein Cloud-Backup von Android enthält die Daten nur, wenn es Ende-zu-Ende-verschlüsselt ist.
 
@@ -17,7 +17,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Ein- und Ausstempeln und Pausen per Knopf oder NFC. Der Arbeitsort wird anhand des Standorts vorgeschlagen.
 - Jeder Arbeitsort kann einen eigenen NFC-Tag haben, dazu gibt es einen Tag ohne festen Ort. Unbekannte Tags werden ignoriert.
 
-**Historie**
+**Kalender**
 - Kalender und Liste mit Arbeitszeiten, Urlaub, Krankheit, Sonderurlaub und Feiertagen.
 - Einträge legt man über den ausgewählten Tag an. Ein leeres Enddatum bedeutet: gleich Startdatum.
 - Transportmittel je Eintrag: Auto (eigenes oder Dienstwagen), Fahrrad, Mitfahrt, Motorrad, öffentliche Verkehrsmittel oder zu Fuß.

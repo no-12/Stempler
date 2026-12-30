@@ -23,7 +23,7 @@ import com.example.util.TimeUtils
 
 /**
  * Shared card component for displaying and editing recorded work sessions.
- * Used identically in both the punch clock view (Stempeluhr) and the history view (Historie).
+ * Used identically in both the punch clock view (Stempeluhr) and the calendar view (Kalender).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

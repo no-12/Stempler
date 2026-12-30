@@ -4,7 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.collectLatest
 
 enum class AppScreen(val title: String, val icon: ImageVector) {
     TIMER("Stempeluhr", Icons.Default.Timer),
-    HISTORY("Historie", Icons.Default.History),
+    HISTORY("Kalender", Icons.Default.CalendarMonth),
     STATS("Übersicht", Icons.Default.BarChart),
     PROFILE("Profil", Icons.Default.Person)
 }
