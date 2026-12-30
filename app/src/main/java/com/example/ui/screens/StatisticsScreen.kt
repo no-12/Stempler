@@ -10,9 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.EventBusy
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TrendingDown
@@ -34,7 +32,7 @@ import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
 import com.example.ui.MainViewModel
-import com.example.ui.components.TaxCard
+import com.example.ui.components.WorkplacesCard
 import com.example.ui.rememberToday
 import com.example.util.Commutes
 import com.example.util.HomeOffice
@@ -353,85 +351,7 @@ fun StatisticsScreen(
             }
         }
 
-        // Workplace Distribution ("Wo wurde wie oft gearbeitet?")
-        item {
-            val distribution = if (isYearlyView) yearData.locationDistribution else monthData.locationDistribution
-            val totalSessionsCount = distribution.values.sum().coerceAtLeast(1)
-
-            Card(
-                modifier = Modifier.fillMaxWidth().testTag("workplace_distribution_card"),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Wo wurde wie oft gearbeitet?",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    if (distribution.isEmpty()) {
-                        Text(
-                            text = "Keine Arbeitseinsätze in diesem Zeitraum.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        distribution.entries.sortedByDescending { it.value }.forEach { (locationId, count) ->
-                            val location = locations.firstOrNull { it.id == locationId }
-                            val fraction = count.toFloat() / totalSessionsCount.toFloat()
-                            val percentage = (fraction * 100).toInt()
-
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = if (location?.isHome == true) {
-                                                Icons.Default.Home
-                                            } else {
-                                                Icons.Default.Business
-                                            },
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = location?.label.orEmpty(),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                    Text(
-                                        text = "$count Tage ($percentage %)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-
-                                LinearProgressIndicator(
-                                    progress = { fraction },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(8.dp)
-                                        .clip(RoundedCornerShape(4.dp)),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        item { TaxCard(commutes, homeOffice, schedule.hasPrimaryWorkplace(from, to)) }
+        item { WorkplacesCard(commutes, homeOffice, schedule.hasPrimaryWorkplace(from, to)) }
 
         // Export / Share Button
         item {
@@ -456,21 +376,18 @@ fun StatisticsScreen(
                             appendLine("Krankheitstage: ${monthData.sickDaysCount} Tage")
                             appendLine("Urlaubstage: ${monthData.vacationDaysCount} Tage")
                         }
-                        appendLine("\nArbeitsstätten-Verteilung:")
-                        val dist = if (isYearlyView) yearData.locationDistribution else monthData.locationDistribution
-                        dist.forEach { (locationId, count) ->
-                            val place = locations.firstOrNull { it.id == locationId }?.label.orEmpty()
-                            appendLine("• $place: $count Tage")
-                        }
                         val (toPrimary, toOthers) = commutes.partition { it.isPrimary }
-                        listOf("Wege zur ersten Tätigkeitsstätte" to toPrimary, "Auswärtige Arbeitsorte" to toOthers).forEach { (title, group) ->
+                        listOf("Erste Tätigkeitsstätte" to toPrimary, "Auswärtige Arbeitsorte" to toOthers).forEach { (title, group) ->
                             if (group.isNotEmpty()) appendLine("\n$title (einfache Straßenstrecke):")
                             group.forEach { commute ->
-                                appendLine("• ${commute.label}: ${listOfNotNull(commute.daysText, commute.distanceText).joinToString()}".removeSuffix(": "))
+                                appendLine("• ${commute.label}: ${listOfNotNull(formatDays(commute.totalDays), commute.distanceText).joinToString()}")
                                 commute.details.forEach { appendLine("  $it") }
                             }
                         }
-                        appendLine("\nHomeoffice-Tage (überwiegend zu Hause): ${formatDays(homeOffice.days)}")
+                        if (homeOffice.totalDays > 0) {
+                            appendLine("\nHomeoffice: ${formatDays(homeOffice.totalDays)}")
+                            homeOffice.detail?.let { appendLine("  $it") }
+                        }
                     }
 
                     val sendIntent = Intent().apply {

@@ -31,6 +31,9 @@ data class CommuteSummary(
 
     val oneWayDays: Int get() = oneWayByTransport.values.sum()
 
+    /** All days with work there. */
+    val totalDays: Int get() = days + oneWayDays + daysWithoutTrip
+
     val label: String get() = location.label + home?.let { ", ab ${it.label}" }.orEmpty()
 
     /** One way, null if no road distance is entered. Only full kilometers count for the commuter allowance. */
@@ -44,14 +47,17 @@ data class CommuteSummary(
 
     val isRoadMissing: Boolean get() = needsRoad && roadText == null
 
-    /** Usual days and road distance, null for what does not apply. */
-    val daysText: String? get() = formatDays(days).takeIf { days > 0 }
+    /** Null if it does not apply. */
     val distanceText: String? get() = if (needsRoad) roadText ?: "Strecke fehlt" else null
 
-    /** Transport of the usual days, followed by the days that differ. */
+    /** Transport of the usual days, followed by the days that differ. Only then the usual ones are named. */
     val details: List<String>
         get() = listOfNotNull(
-            transportText(daysByTransport) { "$it" }.takeIf { days > 0 },
+            when (days) {
+                0 -> null
+                totalDays -> transportText(daysByTransport) { "$it" }
+                else -> "Hin und zurück: ${transportText(daysByTransport) { formatDays(it) }}"
+            },
             "Nur eine Richtung: ${transportText(oneWayByTransport) { formatDays(it) }}".takeIf { oneWayDays > 0 },
             "Ohne Weg ab Zuhause: ${formatDays(daysWithoutTrip)}".takeIf { daysWithoutTrip > 0 }
         )

@@ -10,7 +10,7 @@ import androidx.compose.ui.test.performClick
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
-import com.example.ui.components.TaxCard
+import com.example.ui.components.WorkplacesCard
 import com.example.util.HomeOffice
 import com.example.util.HomeOfficeSummary
 import com.example.util.WorkBalance
@@ -81,18 +81,19 @@ class HomeOfficeTest {
     @Test
     fun `card explains what does not count`() {
         var summary by mutableStateOf(HomeOfficeSummary(1, 0))
-        compose.setContent { TaxCard(emptyList(), summary, hasPrimaryWorkplace = false) }
+        compose.setContent { WorkplacesCard(emptyList(), summary, hasPrimaryWorkplace = false) }
         compose.onNodeWithText("1 Tag").assertExists()
+        compose.onNodeWithText("Für die Homeoffice-Pauschale: ", substring = true).assertDoesNotExist()
         // Nothing to set without any workplace but home
         compose.onNodeWithTag("primary_workplace_hint").assertDoesNotExist()
         compose.onNodeWithTag("tax_info").assertDoesNotExist()
 
         summary = HomeOfficeSummary(211, 3)
-        compose.onNodeWithText("211 Tage").assertExists()
+        compose.onNodeWithText("214 Tage").assertExists()
         compose.onNodeWithText("höchstens 210 Tage", substring = true).assertExists()
         compose.onNodeWithTag("tax_info_toggle").performClick()
         compose.onNodeWithText("keine Steuerberatung", substring = true).assertExists()
-        compose.onNodeWithText("3 weitere Tage mit Arbeit zu Hause", substring = true).assertExists()
+        compose.onNodeWithText("Für die Homeoffice-Pauschale: 211 Tage").assertExists()
 
         summary = HomeOfficeSummary(0, 0)
         compose.onNodeWithTag("home_office_row").assertDoesNotExist()

@@ -24,8 +24,8 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - „Weg weicht ab“ für Tage ohne normalen Hin- und Rückweg: nur Hinweg, nur Rückweg oder kein Weg ab Zuhause.
 
 **Übersicht** (Monat und Jahr)
-- Arbeitszeit, Überstunden, Urlaub, Krankheit und Tage je Arbeitsort.
-- Karte „Für die Steuererklärung“, siehe unten.
+- Arbeitszeit, Überstunden, Urlaub und Krankheit.
+- Karte „Arbeitsorte & Steuererklärung“: Tage und Anteil je Arbeitsort mit den Angaben für die Steuer, siehe unten.
 - Bericht zum Teilen als Text.
 
 **Profil**
@@ -45,8 +45,10 @@ Danach zeigt die Übersicht je Monat und Jahr:
 | Angabe | So wird gezählt |
 |---|---|
 | Erste Tätigkeitsstätte | Tage mit Hin- und Rückweg, aufgeteilt nach Transportmittel. Einfache Strecke in vollen Kilometern. Tage mit nur einer Richtung stehen getrennt. |
-| Homeoffice | Tage, an denen mehr als die Hälfte der Arbeitszeit zu Hause lag und die erste Tätigkeitsstätte nicht besucht wurde. |
+| Homeoffice | Für die Pauschale zählen Tage, an denen mehr als die Hälfte der Arbeitszeit zu Hause lag und die erste Tätigkeitsstätte nicht besucht wurde. |
 | Auswärtige Arbeitsorte | Tage und einfache Strecke, aufgeteilt nach Transportmittel. |
+
+Rechts neben jedem Ort stehen alle Arbeitstage dort. Weicht die Zahl für die Steuer davon ab, steht sie darunter.
 
 Mehrere Einträge am selben Tag und Ort zählen als ein Tag. Für das Transportmittel gilt der erste Eintrag des Tages, bei dem eins angegeben ist.
 

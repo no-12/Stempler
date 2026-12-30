@@ -9,7 +9,7 @@ import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
-import com.example.ui.components.TaxCard
+import com.example.ui.components.WorkplacesCard
 import com.example.util.Commutes
 import com.example.util.HomeOfficeSummary
 import com.example.util.WorkBalance
@@ -77,7 +77,7 @@ class CommutesTest {
 
     @Test
     fun `primary workplace and other places are separated`() {
-        compose.setContent { TaxCard(summarize(WorkBalance.yearRange(2026)), HomeOfficeSummary(1, 0), hasPrimaryWorkplace = true) }
+        compose.setContent { WorkplacesCard(summarize(WorkBalance.yearRange(2026)), HomeOfficeSummary(1, 0), hasPrimaryWorkplace = true) }
         compose.onNodeWithText("Erste Tätigkeitsstätte").assertExists()
         compose.onNodeWithText("Auswärtige Arbeitsorte").assertExists()
         compose.onNodeWithText("23 km").assertExists()
@@ -93,7 +93,7 @@ class CommutesTest {
         val (from, to) = WorkBalance.yearRange(2026)
         assertFalse(none.hasPrimaryWorkplace(from, to))
         assertTrue(schedule.hasPrimaryWorkplace(from, to))
-        compose.setContent { TaxCard(summarize(from to to, none), HomeOfficeSummary(1, 0), hasPrimaryWorkplace = false) }
+        compose.setContent { WorkplacesCard(summarize(from to to, none), HomeOfficeSummary(1, 0), hasPrimaryWorkplace = false) }
         compose.onNodeWithTag("primary_workplace_hint").assertExists()
         compose.onNodeWithText("Auswärtige Arbeitsorte").assertDoesNotExist()
         compose.onNodeWithText("Arbeitswege").assertExists()
@@ -117,20 +117,21 @@ class CommutesTest {
         ).single()
         assertEquals(2, office.days)
         assertEquals(3, office.oneWayDays)
-        assertEquals(listOf("🚗 Auto: 2", "Nur eine Richtung: 🚗 Auto: 3 Tage", "Ohne Weg ab Zuhause: 1 Tag"), office.details)
+        assertEquals(listOf("Hin und zurück: 🚗 Auto: 2 Tage", "Nur eine Richtung: 🚗 Auto: 3 Tage", "Ohne Weg ab Zuhause: 1 Tag"), office.details)
 
         val customer = summarize(
             day(2, 4, CommuteTrips.NONE)
         ).single()
         assertEquals(0, customer.days)
-        assertEquals(listOf(null, null), listOf(customer.daysText, customer.distanceText))
-        assertEquals(listOf("2 Tage", "23 km"), listOf(office.daysText, office.distanceText))
+        assertEquals(listOf(1, null), listOf(customer.totalDays, customer.distanceText))
+        assertEquals(listOf(6, "23 km"), listOf(office.totalDays, office.distanceText))
         assertFalse(customer.isRoadMissing)
         assertEquals(listOf("Ohne Weg ab Zuhause: 1 Tag"), customer.details)
 
         // Explained on demand only
-        compose.setContent { TaxCard(listOf(office, customer), HomeOfficeSummary(0, 0), hasPrimaryWorkplace = true) }
+        compose.setContent { WorkplacesCard(listOf(office, customer), HomeOfficeSummary(0, 0), hasPrimaryWorkplace = true) }
         compose.onNodeWithText("Strecke fehlt").assertDoesNotExist()
+        listOf("6 Tage", "86 %", "1 Tag", "14 %").forEach { compose.onNodeWithText(it).assertExists() }
         compose.onNodeWithText("ab Alt (archiviert)").assertDoesNotExist()
         compose.onNodeWithTag("home_office_row").assertDoesNotExist()
         compose.onNodeWithText("zur Hälfte", substring = true).assertDoesNotExist()
