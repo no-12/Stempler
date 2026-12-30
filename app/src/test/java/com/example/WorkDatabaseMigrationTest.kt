@@ -7,6 +7,7 @@ import com.example.data.local.WorkDatabase
 import com.example.data.model.FederalState
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkPeriod
+import com.example.data.model.CommuteTrips
 import com.example.data.model.WorkSession
 import com.example.data.model.commuteDistance
 import kotlinx.coroutines.flow.first
@@ -188,6 +189,33 @@ class WorkDatabaseMigrationTest {
             val sessions = db.workSessionDao().getAllSessions().first().sortedBy { it.id }
             assertEquals(listOf(1L, 2L, 2L, 2L, null), sessions.map { it.homeId })
             assertEquals(listOf(3L, 3L, 3L, 3L, 1L), sessions.map { it.locationId })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `sessions of version 16 keep their ways`() = runBlocking {
+        val file = context.getDatabasePath("migration_test_16").apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            createTables(old, 16)
+            old.execSQL("INSERT INTO work_locations (id, name, isHome, isArchived, tagUid) VALUES (1, 'Home', 1, 0, ''), (2, 'Office', 0, 0, '')")
+            old.execSQL(
+                "INSERT INTO work_sessions (id, date, startTimeMillis, endTimeMillis, pauseDurationMinutes, locationId, transportation, notes, triggeredByTagUid, homeId, commuteTrips, drivenKm) " +
+                    "VALUES (7, '2026-12-30', 1000, 2000, 5, 2, 'Mitfahrt', 'N', 'T', 1, 'OUTBOUND', 41.6)"
+            )
+            listOf("work_sessions" to "locationId", "work_sessions" to "homeId", "work_periods" to "primaryWorkplaceId", "road_distances" to "locationId").forEach { (table, column) ->
+                old.execSQL("CREATE INDEX `index_${table}_$column` ON `$table` (`$column`)")
+            }
+            old.version = 16
+        }
+
+        val db = WorkDatabase.buildDatabase(context, "migration_test_16")
+        try {
+            assertEquals(
+                WorkSession(7, "2026-12-30", 1000, 2000, 5, null, 2, "Mitfahrt", "N", "T", 1, CommuteTrips.OUTBOUND),
+                db.workSessionDao().getAllSessions().first().single()
+            )
         } finally {
             db.close()
         }

@@ -35,7 +35,7 @@ class TimeTrackingScreenTest {
     @Composable
     private fun Screen(period: WorkPeriod, sessions: List<WorkSession>, liveSeconds: Long = 0) = TimeTrackingScreen(
         activeSession = sessions.firstOrNull { it.endTimeMillis == null }, liveDurationSeconds = liveSeconds,
-        profile = UserProfile(), schedule = com.example.util.WorkSchedule(listOf(period)), locations = emptyList(), roadDistances = emptyList(),
+        profile = UserProfile(), period = period, locations = emptyList(), roadDistances = emptyList(),
         today = "2026-09-22", todaySessions = sessions, suggestedLocationId = 1,
         onStartWork = { _, _ -> }, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onSimulateRfid = {},
         onManualAdd = {}, onUpdateSession = {}, onDeleteSession = {}, onRefreshLocation = {}

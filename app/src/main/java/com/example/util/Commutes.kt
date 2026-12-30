@@ -16,7 +16,6 @@ import kotlin.math.floor
  * @property isPrimary whether it was the primary workplace on these days; only then the commuter allowance applies
  * @property daysByTransport days with the usual way there and back
  * @property oneWayByTransport days with only one of the two ways
- * @property drivenByTransport kilometers entered by hand, one item per day
  * @property daysWithoutTrip days that neither started nor ended at home
  */
 data class CommuteSummary(
@@ -25,7 +24,6 @@ data class CommuteSummary(
     val isPrimary: Boolean,
     val daysByTransport: Map<String?, Int>,
     val oneWayByTransport: Map<String?, Int>,
-    val drivenByTransport: Map<String?, List<Double>>,
     val daysWithoutTrip: Int,
     val distance: CommuteDistance?
 ) {
@@ -41,7 +39,7 @@ data class CommuteSummary(
             TimeUtils.formatDistance(if (isPrimary) it.copy(km = floor(it.km)) else it)
         }
 
-    /** False if kilometers were entered for all days or there were no ways from home. */
+    /** False if there were no ways from or to home. */
     val needsRoad: Boolean get() = days + oneWayDays > 0
 
     val isRoadMissing: Boolean get() = needsRoad && roadText == null
@@ -55,13 +53,10 @@ data class CommuteSummary(
         get() = listOfNotNull(
             transportText(daysByTransport) { "$it" }.takeIf { days > 0 },
             "Nur eine Richtung: ${transportText(oneWayByTransport) { formatDays(it) }}".takeIf { oneWayDays > 0 },
-            "Gefahrene Kilometer: ${
-                transportText(drivenByTransport) { "${formatDays(it.size)}, ${TimeUtils.formatKm(it.sum())} km" }
-            }".takeIf { drivenByTransport.isNotEmpty() },
             "Ohne Weg ab Zuhause: ${formatDays(daysWithoutTrip)}".takeIf { daysWithoutTrip > 0 }
         )
 
-    private fun <T> transportText(byTransport: Map<String?, T>, format: (T) -> String): String =
+    private fun transportText(byTransport: Map<String?, Int>, format: (Int) -> String): String =
         (TransportOptions.OPTIONS + (byTransport.keys - TransportOptions.OPTIONS.toSet())).mapNotNull { transport ->
             byTransport[transport]?.let {
                 val name = transport?.let { "${TimeUtils.getTransportEmoji(it)} $it".trim() } ?: "Ohne Transportmittel"
@@ -77,7 +72,6 @@ object Commutes {
     private class Day(sessions: List<WorkSession>) {
         /** The way there decides. */
         val transport = sessions.sortedBy { it.startTimeMillis }.firstNotNullOfOrNull { it.transportation?.ifBlank { null } }
-        val drivenKm = sessions.mapNotNull { it.drivenKm }.takeIf { it.isNotEmpty() }?.sum()
 
         /** 2 = there and back */
         val trips = sessions.flatMap {
@@ -105,17 +99,15 @@ object Commutes {
                 val (locationId, homeId, isPrimary) = key
                 val location = locationsById[locationId]?.takeIf { !it.isHome } ?: return@mapNotNull null
                 val home = homeId?.let { locationsById[it] }
-                // Kilometers replace the way from home, but never count for the primary workplace
-                val (driven, others) = group.groupBy { it.date }.values.map(::Day).partition { !isPrimary && it.drivenKm != null }
-                fun byTransport(trips: Int) = others.filter { it.trips == trips }.groupingBy { it.transport }.eachCount()
+                val commuteDays = group.groupBy { it.date }.values.map(::Day)
+                fun byTransport(trips: Int) = commuteDays.filter { it.trips == trips }.groupingBy { it.transport }.eachCount()
                 CommuteSummary(
                     location = location,
                     home = home,
                     isPrimary = isPrimary,
                     daysByTransport = byTransport(2),
                     oneWayByTransport = byTransport(1),
-                    drivenByTransport = driven.groupBy({ it.transport }, { it.drivenKm ?: 0.0 }),
-                    daysWithoutTrip = others.count { it.trips == 0 },
+                    daysWithoutTrip = commuteDays.count { it.trips == 0 },
                     distance = home?.let { location.commuteDistance(it, roadDistances) }
                 )
             }

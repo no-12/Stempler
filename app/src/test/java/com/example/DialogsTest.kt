@@ -8,8 +8,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.example.data.model.CommuteTrips
-import com.example.data.model.WorkPeriod
-import com.example.util.WorkSchedule
 import com.example.data.model.WorkLocation
 import com.example.ui.components.AddAbsenceDialog
 import com.example.data.model.Absence
@@ -30,14 +28,12 @@ class DialogsTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val schedule = WorkSchedule()
-
     @Test
     fun `invalid pause is reported and not saved, unknown transport stays unknown`() {
         val session = WorkSession(id = 1, date = "1970-01-01", startTimeMillis = 0, endTimeMillis = 8 * 3_600_000L, locationId = 1)
         var saved: WorkSession? = null
         compose.setContent {
-            EditSessionDialog(session, listOf(WorkLocation(1, "Office")), schedule, onDismiss = {}, onSave = { saved = it })
+            EditSessionDialog(session, listOf(WorkLocation(1, "Office")), onDismiss = {}, onSave = { saved = it })
         }
         compose.onNodeWithTag("edit_pause_input").performScrollTo().performTextReplacement("-60")
         compose.onNodeWithTag("save_edit_session_button").performClick()
@@ -54,7 +50,7 @@ class DialogsTest {
         val session = WorkSession(id = 1, date = "1970-01-01", startTimeMillis = 0, endTimeMillis = 8 * 3_600_000L, locationId = 1)
         var saved: WorkSession? = null
         compose.setContent {
-            EditSessionDialog(session, listOf(WorkLocation(1, "Office")), schedule, onDismiss = {}, onSave = { saved = it })
+            EditSessionDialog(session, listOf(WorkLocation(1, "Office")), onDismiss = {}, onSave = { saved = it })
         }
         compose.onNodeWithText("Wie Startdatum").assertExists()
         listOf("edit_start_time_input" to "confirm_time_picker", "edit_end_date_input" to "confirm_date_picker")
@@ -90,7 +86,7 @@ class DialogsTest {
         val locations = listOf(
             WorkLocation(1, "Office", isArchived = true), WorkLocation(2, "Alt", isArchived = true), WorkLocation(3, "Neu")
         )
-        compose.setContent { EditSessionDialog(session, locations, schedule, onDismiss = {}, onSave = { saved = it }) }
+        compose.setContent { EditSessionDialog(session, locations, onDismiss = {}, onSave = { saved = it }) }
         compose.onNodeWithText("Office (archiviert)").assertExists()
         compose.onNodeWithTag("edit_chip_Alt").assertDoesNotExist()
         compose.onNodeWithTag("edit_chip_Neu").performScrollTo().performClick()
@@ -107,7 +103,7 @@ class DialogsTest {
             WorkLocation(2, "Home", isHome = true, isArchived = true),
             WorkLocation(3, "Home", isHome = true)
         )
-        compose.setContent { EditSessionDialog(session, locations, schedule, onDismiss = {}, onSave = { saved = it }) }
+        compose.setContent { EditSessionDialog(session, locations, onDismiss = {}, onSave = { saved = it }) }
         compose.onNodeWithTag("save_edit_session_button").performClick()
         assertEquals(session, saved)
         compose.onNodeWithTag("edit_home_Home (archiviert)").performScrollTo().performClick()
@@ -123,12 +119,10 @@ class DialogsTest {
 
     @Test
     fun `way that differs is entered with an entry`() {
-        // Kunde is not the primary workplace, Office is
-        val locations = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"), WorkLocation(3, "Kunde"))
-        val primary = WorkSchedule(listOf(WorkPeriod(1, primaryWorkplaceId = 2)))
-        val session = WorkSession(1, "2026-07-01", 0, 3_600_000L, locationId = 3, homeId = 1, transportation = "Auto")
+        val locations = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"))
+        val session = WorkSession(1, "2026-07-01", 0, 3_600_000L, locationId = 2, homeId = 1, transportation = "Auto")
         var saved: WorkSession? = null
-        compose.setContent { EditSessionDialog(session, locations, primary, onDismiss = {}, onSave = { saved = it }) }
+        compose.setContent { EditSessionDialog(session, locations, onDismiss = {}, onSave = { saved = it }) }
         fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
         fun save() = compose.onNodeWithTag("save_edit_session_button").performClick()
 
@@ -136,24 +130,13 @@ class DialogsTest {
         click("edit_transport_Mitfahrt")
         click("edit_trips_differ")
         click("edit_trips_RETURN")
-        compose.onNodeWithTag("edit_driven_km_input").performScrollTo().performTextReplacement("0")
         save()
-        compose.onNodeWithTag("edit_error").assertExists()
-        assertNull(saved)
-        compose.onNodeWithTag("edit_driven_km_input").performScrollTo().performTextReplacement("41,6")
-        save()
-        val expected = session.copy(transportation = "Mitfahrt", commuteTrips = CommuteTrips.RETURN, drivenKm = 41.6)
-        assertEquals(expected, saved)
-
-        // No kilometers for the primary workplace
-        click("edit_chip_Office")
-        compose.onNodeWithTag("edit_driven_km_input").assertDoesNotExist()
-        save()
-        assertEquals(expected.copy(locationId = 2, drivenKm = null), saved)
+        val withoutTrips = session.copy(transportation = "Mitfahrt")
+        assertEquals(withoutTrips.copy(commuteTrips = CommuteTrips.RETURN), saved)
 
         click("edit_trips_differ")
         save()
-        assertEquals(session.copy(locationId = 2, transportation = "Mitfahrt"), saved)
+        assertEquals(withoutTrips, saved)
 
         click("edit_trips_differ")
         click("edit_chip_Home")

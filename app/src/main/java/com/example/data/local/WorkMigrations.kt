@@ -366,3 +366,23 @@ internal val MIGRATION_15_16 = object : Migration(15, 16) {
         db.execSQL("ALTER TABLE `work_sessions` ADD COLUMN `drivenKm` REAL")
     }
 }
+
+/** Removes `drivenKm`. */
+internal val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `work_sessions` RENAME TO `work_sessions_old`")
+        db.execSQL(
+            "CREATE TABLE `work_sessions` ($ID_AUTOINCREMENT, `date` TEXT NOT NULL, `startTimeMillis` INTEGER NOT NULL, " +
+                "`endTimeMillis` INTEGER, `pauseDurationMinutes` INTEGER NOT NULL, `currentPauseStartMillis` INTEGER, " +
+                "`locationId` INTEGER NOT NULL, `transportation` TEXT, `notes` TEXT NOT NULL, `triggeredByTagUid` TEXT, `homeId` INTEGER, `commuteTrips` TEXT, " +
+                "FOREIGN KEY(`locationId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , " +
+                "FOREIGN KEY(`homeId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )"
+        )
+        val columns = "`id`, `date`, `startTimeMillis`, `endTimeMillis`, `pauseDurationMinutes`, `currentPauseStartMillis`, " +
+            "`locationId`, `transportation`, `notes`, `triggeredByTagUid`, `homeId`, `commuteTrips`"
+        db.execSQL("INSERT INTO `work_sessions` ($columns) SELECT $columns FROM `work_sessions_old`")
+        db.execSQL("DROP TABLE `work_sessions_old`")
+        db.execSQL("CREATE INDEX `index_work_sessions_locationId` ON `work_sessions` (`locationId`)")
+        db.execSQL("CREATE INDEX `index_work_sessions_homeId` ON `work_sessions` (`homeId`)")
+    }
+}
