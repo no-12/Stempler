@@ -18,10 +18,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.util.CommuteSummary
-import com.example.util.HomeOffice
-import com.example.util.HomeOfficeSummary
-import com.example.util.formatDays
+import com.example.domain.CommuteSummary
+import com.example.domain.HomeOffice
+import com.example.domain.HomeOfficeSummary
+import com.example.domain.formatDays
 import kotlin.math.roundToInt
 
 /**

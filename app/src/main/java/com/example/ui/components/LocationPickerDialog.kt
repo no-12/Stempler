@@ -1,8 +1,5 @@
 package com.example.ui.components
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,25 +45,16 @@ import com.example.data.model.CommuteDistance
 import com.example.data.model.WorkLocation
 import com.example.location.AddressSearch
 import com.example.location.FoundAddress
-import com.example.util.MapCamera
-import com.example.util.TileKey
+import com.example.location.MapCamera
+import com.example.location.MapTiles
+import com.example.location.TileKey
 import com.example.util.TimeUtils
 import com.example.util.parseDecimal
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
 import kotlin.math.roundToInt
-
-// About 24 MB at 256 KB per tile. LruCache is thread-safe.
-private val tileMemoryCache = LruCache<TileKey, Bitmap>(96)
-
-// The tile servers are shared, so only a few downloads at once
-private val tileDispatcher = Dispatchers.IO.limitedParallelism(2)
 
 private const val PLACE_ZOOM = 16.5
 
@@ -203,7 +191,7 @@ internal fun LocationPicker(
         }
         val details = listOfNotNull(
             location.name.trim().ifEmpty { null },
-            distance?.let { "${TimeUtils.formatDistance(CommuteDistance(it, isRoad = false))} von Zuhause" }
+            distance?.let { "${CommuteDistance(it, isRoad = false).text} von Zuhause" }
         )
         if (details.isNotEmpty()) {
             HintText(details.joinToString(" • "))
@@ -314,13 +302,14 @@ private fun LocationMap(
     val currentOnCameraChange by rememberUpdatedState(onCameraChange)
     val currentOnTap by rememberUpdatedState(onTap)
     var size by remember { mutableStateOf(IntSize.Zero) }
+    val context = LocalContext.current
     var loadedTiles by remember { mutableIntStateOf(0) }
 
     val neededTiles = remember(camera, size) { camera.visibleTiles(size.width, size.height).map { it.key }.distinct() }
     LaunchedEffect(neededTiles) {
-        neededTiles.filter { tileMemoryCache.get(it) == null }.forEach { key ->
+        neededTiles.filter { MapTiles[it] == null }.forEach { key ->
             launch {
-                withContext(tileDispatcher) { downloadTile(key)?.let { tileMemoryCache.put(key, it) } }
+                MapTiles.load(context, key)
                 loadedTiles++
             }
         }
@@ -384,7 +373,7 @@ private fun LocationMap(
 /** Draws the tile, or the matching part of a coarser one until it is loaded. */
 private fun DrawScope.drawTile(key: TileKey, offset: IntOffset, area: IntSize) {
     for (levels in 0..minOf(4, key.zoom)) {
-        val bitmap = tileMemoryCache.get(TileKey(key.zoom - levels, key.x shr levels, key.y shr levels)) ?: continue
+        val bitmap = MapTiles[TileKey(key.zoom - levels, key.x shr levels, key.y shr levels)] ?: continue
         val part = bitmap.width shr levels
         val mask = (1 shl levels) - 1
         drawImage(
@@ -446,17 +435,3 @@ private fun Double?.toCoordinateText(): String = if (this == null) "" else Strin
 
 private fun parseCoordinate(text: String, limit: Double): Double? =
     parseDecimal(text)?.takeIf { it in -limit..limit }
-
-private fun downloadTile(key: TileKey): Bitmap? = try {
-    val connection = URL("https://tile.openstreetmap.org/${key.zoom}/${key.x}/${key.y}.png").openConnection() as HttpURLConnection
-    try {
-        connection.setRequestProperty("User-Agent", "Stempler-App/1.0 (Android)")
-        connection.connectTimeout = 4000
-        connection.readTimeout = 4000
-        if (connection.responseCode == 200) connection.inputStream.use(BitmapFactory::decodeStream) else null
-    } finally {
-        connection.disconnect()
-    }
-} catch (e: IOException) {
-    null // Offline: the placeholder stays visible
-}

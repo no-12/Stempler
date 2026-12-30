@@ -17,8 +17,8 @@ import com.example.ui.asScreenState
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.ThemeSetting
 import com.example.ui.today
-import com.example.util.VacationAccounts
-import com.example.util.WorkSchedule
+import com.example.domain.VacationAccounts
+import com.example.domain.WorkSchedule
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch

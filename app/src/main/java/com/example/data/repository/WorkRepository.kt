@@ -16,9 +16,9 @@ import com.example.data.model.currentHome
 import com.example.data.model.findByTag
 import com.example.data.model.normalizeTagUid
 import com.example.data.model.registeredTags
-import com.example.util.VacationAccounts
-import com.example.util.WorkBalance
-import com.example.util.WorkSchedule
+import com.example.domain.VacationAccounts
+import com.example.domain.WorkBalance
+import com.example.domain.WorkSchedule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -107,12 +107,6 @@ class WorkRepository(private val db: WorkDatabase) {
         db.backupDao().replaceAll(data)
         ensureDefaultLocationsAndProfile()
     }
-
-    fun getSessionsForMonth(monthPrefix: String): Flow<List<WorkSession>> =
-        sessionDao.getSessionsForMonth(monthPrefix)
-
-    fun getSessionsForYear(yearPrefix: String): Flow<List<WorkSession>> =
-        sessionDao.getSessionsForYear(yearPrefix)
 
     suspend fun getProfileDirect(): UserProfile =
         ensureDefaultLocationsAndProfile()
@@ -265,9 +259,8 @@ class WorkRepository(private val db: WorkDatabase) {
         if (!isRegistered(tagUid, profile, locations)) return@withTransaction TagScanResult.UnknownTag
         val tagLocation = locations.findByTag(tagUid)
 
-        val running = sessionDao.getActiveSession()
-        val forgotten = running?.takeIf { it.isForgotten(System.currentTimeMillis()) }?.let { endForgottenWork(it) }
-        val active = running.takeIf { forgotten == null }
+        val forgotten = endForgottenWork()
+        val active = sessionDao.getActiveSession()
         when {
             active == null -> {
                 val place = tagLocation ?: suggestLocation(locations)
@@ -280,11 +273,11 @@ class WorkRepository(private val db: WorkDatabase) {
                 )
             }
             active.currentPauseStartMillis != null -> {
-                resumeWork(active)
+                resumeWork()
                 TagScanResult.Resumed
             }
             else -> {
-                stopWork(active)
+                stopWork()
                 TagScanResult.Stopped
             }
         }
@@ -304,34 +297,39 @@ class WorkRepository(private val db: WorkDatabase) {
         true
     }
 
-    suspend fun pauseWork(session: WorkSession) {
-        if (session.currentPauseStartMillis != null) return
-        val now = System.currentTimeMillis()
-        val updated = session.copy(currentPauseStartMillis = now)
-        sessionDao.updateSession(updated)
+    /** Returns null if there is nothing to pause. */
+    suspend fun pauseWork(): WorkSession? = changeActiveSession { session, now ->
+        if (session.currentPauseStartMillis == null) session.copy(currentPauseStartMillis = now) else null
     }
 
-    suspend fun resumeWork(session: WorkSession) {
-        if (session.currentPauseStartMillis == null) return
-        sessionDao.updateSession(session.withPauseEnded(System.currentTimeMillis()))
+    /** Returns null if there is no pause to end. */
+    suspend fun resumeWork(): WorkSession? = changeActiveSession { session, now ->
+        if (session.currentPauseStartMillis != null) session.withPauseEnded(now) else null
     }
 
-    suspend fun stopWork(session: WorkSession, notes: String? = null) {
-        val now = System.currentTimeMillis()
-        val updated = session.withPauseEnded(now).copy(
-            endTimeMillis = now,
-            notes = notes ?: session.notes
-        )
-        sessionDao.updateSession(updated)
+    /** Returns null if no session is running. */
+    suspend fun stopWork(): WorkSession? = changeActiveSession { session, now ->
+        session.withPauseEnded(now).copy(endTimeMillis = now)
     }
 
-    /** Ends a session whose real end is unknown. The estimate stays marked until the user has checked it. */
-    suspend fun endForgottenWork(session: WorkSession): WorkSession {
-        val target = WorkSchedule(periodDao.getPeriods()).settingsAt(session.date).dailyTargetHours
-        val ended = session.withEstimatedEnd(target, System.currentTimeMillis())
-        sessionDao.updateSession(ended)
-        return ended
+    /**
+     * Ends a session that was forgotten, its real end is unknown. The estimate stays marked until the
+     * user has checked it. Returns null if the running session is not that old.
+     */
+    suspend fun endForgottenWork(): WorkSession? = changeActiveSession { session, now ->
+        if (session.isForgotten(now)) {
+            val target = WorkSchedule(periodDao.getPeriods()).settingsAt(session.date).dailyTargetHours
+            session.withEstimatedEnd(target, now)
+        } else null
     }
+
+    /** Reads and saves in one step, so that a tag scan at the same moment is not overwritten. */
+    private suspend fun changeActiveSession(change: suspend (WorkSession, now: Long) -> WorkSession?): WorkSession? =
+        db.withTransaction {
+            sessionDao.getActiveSession()
+                ?.let { change(it, System.currentTimeMillis()) }
+                ?.also { sessionDao.updateSession(it) }
+        }
 
     suspend fun insertManualSession(session: WorkSession): Long =
         sessionDao.insertSession(session.withHome())

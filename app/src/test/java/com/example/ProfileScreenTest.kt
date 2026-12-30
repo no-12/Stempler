@@ -27,8 +27,8 @@ import com.example.ui.TagReading
 import com.example.ui.TagTarget
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ProfileUiState
-import com.example.util.VacationAccounts
-import com.example.util.WorkSchedule
+import com.example.domain.VacationAccounts
+import com.example.domain.WorkSchedule
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

@@ -136,7 +136,7 @@ private fun LocationRow(
         badge = "Zuhause".takeIf { location.isHome && !location.isArchived },
         summary = when {
             location.isHome && location.isArchived -> "Früheres Zuhause"
-            distance != null -> "${TimeUtils.formatDistance(distance)} von Zuhause"
+            distance != null -> "${distance.text} von Zuhause"
             location.positionText() == null -> "Kein Standort"
             location.isHome -> "Standort hinterlegt"
             else -> "Standort hinterlegt, Home fehlt noch"
@@ -316,7 +316,7 @@ private fun parseRoadKm(text: String): Double? = parseDecimal(text)?.takeIf { it
 private fun RoadDistanceField(home: WorkLocation, text: String, straightLineKm: Double?, onChange: (String) -> Unit) {
     val km = parseRoadKm(text)
     val isInvalid = text.isNotBlank() && km == null
-    val straightLine = straightLineKm?.let { TimeUtils.formatDistance(CommuteDistance(it, isRoad = false)) }
+    val straightLine = straightLineKm?.let { CommuteDistance(it, isRoad = false).text }
     val hint = when {
         isInvalid -> "Bitte Kilometer eingeben, z. B. 23,4"
         km != null && straightLineKm != null && km < straightLineKm -> "Kürzer als die $straightLine, bitte prüfen"

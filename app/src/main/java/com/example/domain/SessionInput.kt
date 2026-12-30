@@ -1,4 +1,4 @@
-package com.example.util
+package com.example.domain
 
 import com.example.data.model.WorkSession
 import java.io.Serializable
@@ -96,6 +96,3 @@ data class SessionInput(
         }
     }
 }
-
-/** Accepts "7,5" as well as "7.5". */
-fun parseDecimal(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }

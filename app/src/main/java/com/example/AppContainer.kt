@@ -20,7 +20,7 @@ import com.example.ui.screens.SessionEditViewModel
 import com.example.ui.screens.StatisticsViewModel
 import com.example.ui.screens.TimeTrackingViewModel
 import com.example.ui.theme.ThemeSetting
-import com.example.util.NfcScanComponent
+import com.example.nfc.NfcScanComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

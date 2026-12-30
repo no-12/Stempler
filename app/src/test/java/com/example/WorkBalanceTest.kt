@@ -7,8 +7,8 @@ import com.example.data.model.RoundingMode
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
 import com.example.util.TimeUtils
-import com.example.util.WorkBalance
-import com.example.util.WorkSchedule
+import com.example.domain.WorkBalance
+import com.example.domain.WorkSchedule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

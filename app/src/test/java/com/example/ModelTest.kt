@@ -1,11 +1,9 @@
 package com.example
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import com.example.data.model.RoundingMode
 import com.example.data.local.Converters
 import com.example.data.model.Transport
-import com.example.util.TimeUtils
+import com.example.domain.round
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,21 +12,14 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class ExampleRobolectricTest {
-
-    @Test
-    fun `read string from context`() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val appName = context.getString(R.string.app_name)
-        assertEquals("Stempler", appName)
-    }
+class ModelTest {
 
     @Test
     fun `test 15 minute rounding`() {
-        assertEquals(0, TimeUtils.roundMinutes(7, RoundingMode.FIFTEEN_MIN))
-        assertEquals(15, TimeUtils.roundMinutes(8, RoundingMode.FIFTEEN_MIN))
-        assertEquals(60, TimeUtils.roundMinutes(58, RoundingMode.FIFTEEN_MIN))
-        assertEquals(53, TimeUtils.roundMinutes(53, RoundingMode.EXACT))
+        assertEquals(0, RoundingMode.FIFTEEN_MIN.round(7))
+        assertEquals(15, RoundingMode.FIFTEEN_MIN.round(8))
+        assertEquals(60, RoundingMode.FIFTEEN_MIN.round(58))
+        assertEquals(53, RoundingMode.EXACT.round(53))
     }
 
     @Test

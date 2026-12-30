@@ -1,6 +1,6 @@
 package com.example
 
-import com.example.util.TagScanFilter
+import com.example.nfc.TagScanFilter
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

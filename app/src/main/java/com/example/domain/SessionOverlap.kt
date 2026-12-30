@@ -1,6 +1,7 @@
-package com.example.util
+package com.example.domain
 
 import com.example.data.model.WorkSession
+import com.example.util.TimeUtils
 
 /**
  * The earliest of [sessions] that covers some of the same time, which would then count twice.

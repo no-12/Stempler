@@ -24,7 +24,7 @@ import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
 import com.example.data.model.WorkSession
 import com.example.data.repository.WorkRepository
-import com.example.util.SessionInput
+import com.example.domain.SessionInput
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals

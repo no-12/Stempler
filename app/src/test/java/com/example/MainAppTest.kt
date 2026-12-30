@@ -17,7 +17,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.core.view.WindowCompat
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.ThemeSetting
-import com.example.util.NfcScanComponent
+import com.example.nfc.NfcScanComponent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -35,6 +35,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+
+/**
+ * On wider screens Robolectric measures the window of a dialog alternately with 320 dp and the full
+ * width, and a text field in it then never comes to rest. Real devices keep to the requested width.
+ */
+private const val NARROW = "w320dp-h470dp"
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h640dp")
@@ -141,7 +147,7 @@ class MainAppTest {
     }
 
     @Test
-    @Config(qualifiers = "de")
+    @Config(qualifiers = NARROW)
     fun `tab and a form that is being filled in survive a rotation`() {
         open("history")
         compose.onNodeWithTag("history_add").performClick()
@@ -155,7 +161,7 @@ class MainAppTest {
     }
 
     @Test
-    @Config(qualifiers = "de")
+    @Config(qualifiers = NARROW)
     fun `forms and map of the settings survive a rotation`() {
         open("profile")
         compose.onNodeWithTag("add_location_button").performClick()

@@ -1,7 +1,7 @@
 package com.example
 
 import com.example.data.model.WorkSession
-import com.example.util.findOverlap
+import com.example.domain.findOverlap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

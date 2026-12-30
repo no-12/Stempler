@@ -17,7 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.Transport
-import com.example.util.PeriodUnit
+import com.example.domain.PeriodUnit
 
 // Elements used on several screens, so that they look and behave the same everywhere. For dialogs see AppDialog.kt.
 

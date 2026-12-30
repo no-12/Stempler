@@ -1,7 +1,8 @@
-package com.example.util
+package com.example.domain
 
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkPeriod
+import com.example.util.TimeUtils
 
 /** All [WorkPeriod]s; answers which settings applied on a certain day ("yyyy-MM-dd"). */
 data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeriod())) {

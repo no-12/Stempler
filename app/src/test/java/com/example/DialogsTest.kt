@@ -1,6 +1,6 @@
 package com.example
 
-import com.example.util.SessionInput
+import com.example.domain.SessionInput
 import com.example.ui.components.ManualSessionDialog
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.runtime.mutableStateOf

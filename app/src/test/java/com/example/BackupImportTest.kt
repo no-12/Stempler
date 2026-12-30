@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.ViewModelProvider
 import com.example.data.model.WorkSession
 import com.example.ui.screens.BackupViewModel
-import com.example.util.SessionInput
+import com.example.domain.SessionInput
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

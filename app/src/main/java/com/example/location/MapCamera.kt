@@ -1,4 +1,4 @@
-package com.example.util
+package com.example.location
 
 import java.io.Serializable
 import kotlin.math.PI

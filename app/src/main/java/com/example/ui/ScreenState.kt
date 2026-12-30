@@ -1,6 +1,6 @@
 package com.example.ui
 
-import com.example.util.WorkBalance
+import com.example.domain.WorkBalance
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow

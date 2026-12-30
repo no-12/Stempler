@@ -1,7 +1,8 @@
-package com.example.util
+package com.example.domain
 
 import com.example.data.model.RoundingMode
 import com.example.data.model.WorkSession
+import kotlin.math.roundToInt
 
 /** Net working time of one or more sessions. Every session is rounded on its own before adding them up. */
 data class WorkedTime(val netMinutes: Int, val roundedMinutes: Int) {
@@ -17,10 +18,22 @@ data class WorkedTime(val netMinutes: Int, val roundedMinutes: Int) {
     }
 }
 
+/** Without pauses. A running session counts up to [now]. */
+fun WorkSession.netMinutes(now: Long = System.currentTimeMillis()): Int {
+    val end = endTimeMillis ?: now
+    val rawMinutes = ((end - startTimeMillis) / 60_000L).toInt().coerceAtLeast(0)
+    // Measured up to the end of the session, a pause never outlasts it
+    return (rawMinutes - pauseMinutes(end)).coerceAtLeast(0)
+}
+
+/** To the nearest multiple of the step. */
+fun RoundingMode.round(netMinutes: Int): Int =
+    if (minutes <= 1) netMinutes else (netMinutes / minutes.toDouble()).roundToInt() * minutes
+
 /** A running session counts up to now. */
 fun WorkSession.workedTime(mode: RoundingMode): WorkedTime {
-    val netMinutes = TimeUtils.calculateNetMinutes(this)
-    return WorkedTime(netMinutes, TimeUtils.roundMinutes(netMinutes, mode))
+    val netMinutes = netMinutes()
+    return WorkedTime(netMinutes, mode.round(netMinutes))
 }
 
 /** For sessions of the same day. */

@@ -12,7 +12,7 @@ import com.example.data.repository.WorkRepository
 import com.example.location.PlaceSuggester
 import com.example.ui.Notifier
 import com.example.util.TimeUtils
-import com.example.util.WorkBalance
+import com.example.domain.WorkBalance
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
