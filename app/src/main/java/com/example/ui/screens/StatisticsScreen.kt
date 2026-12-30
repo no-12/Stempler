@@ -192,7 +192,7 @@ fun StatisticsScreen(
             FilledTonalButton(
                 onClick = {
                     val summaryText = buildString {
-                        appendLine("=== ZEITERFASSUNG BERICHT ===")
+                        appendLine("=== STEMPELUHR BERICHT ===")
                         if (isYearlyView) {
                             appendLine("Zeitraum: Jahr $selectedYear")
                             appendLine("Gearbeitet: ${TimeUtils.formatDecimalHours(yearData.totalWorkedHoursRounded)}")
