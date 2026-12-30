@@ -1,0 +1,54 @@
+package com.example
+
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import com.example.ui.components.AppDialog
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "de-w360dp-h400dp")
+class AppDialogTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun `buttons stay visible while the content scrolls`() {
+        compose.setContent {
+            AppDialog("Titel", onDismiss = {}, confirmText = "OK") {
+                Spacer(Modifier.height(2000.dp))
+                Text("Ende")
+            }
+        }
+        fun assertButtons() = listOf("confirm_dialog", "dismiss_dialog").forEach { compose.onNodeWithTag(it).assertIsDisplayed() }
+        assertButtons()
+        compose.onNodeWithText("Ende").assertIsNotDisplayed()
+        compose.onNodeWithText("Ende").performScrollTo().assertIsDisplayed()
+        assertButtons()
+    }
+
+    /** Other dialogs could cut off or hide their buttons. */
+    @Test
+    fun `all dialogs use the shared ones`() {
+        val sources = File("src/main/java").walk().filter { it.extension == "kt" }.toList()
+        assertTrue(sources.isNotEmpty())
+        val direct = Regex("""\b(Basic)?(AlertDialog|Dialog|DatePickerDialog|TimePickerDialog|ModalBottomSheet)\(""")
+        assertEquals(listOf("AppDialog.kt"), sources.filter { direct.containsMatchIn(it.readText()) }.map { it.name })
+    }
+}

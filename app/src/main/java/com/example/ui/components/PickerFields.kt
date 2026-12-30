@@ -29,21 +29,14 @@ fun DateField(
 
     if (showPicker) {
         val state = rememberDatePickerState(initialSelectedDateMillis = TimeUtils.isoDateToUtcMillis(date))
-        DatePickerDialog(
-            onDismissRequest = { showPicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        state.selectedDateMillis?.let { onDateChange(TimeUtils.utcMillisToIsoDate(it)) }
-                        showPicker = false
-                    },
-                    modifier = Modifier.testTag("confirm_date_picker")
-                ) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Abbrechen") } }
-        ) {
-            DatePicker(state = state)
-        }
+        AppDatePickerDialog(
+            state = state,
+            onDismiss = { showPicker = false },
+            onConfirm = {
+                state.selectedDateMillis?.let { onDateChange(TimeUtils.utcMillisToIsoDate(it)) }
+                showPicker = false
+            }
+        )
     }
 }
 
@@ -79,21 +72,18 @@ fun TimeField(
     if (showPicker) {
         val (hour, minute) = (time ?: TimeUtils.formatTime(System.currentTimeMillis())).split(":").map { it.toInt() }
         val state = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
-        AlertDialog(
-            onDismissRequest = { showPicker = false },
-            title = { Text(label) },
-            text = { TimeInput(state = state) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onTimeChange(String.format(Locale.ROOT, "%02d:%02d", state.hour, state.minute))
-                        showPicker = false
-                    },
-                    modifier = Modifier.testTag("confirm_time_picker")
-                ) { Text("OK") }
+        AppDialog(
+            title = label,
+            onDismiss = { showPicker = false },
+            confirmText = "OK",
+            onConfirm = {
+                onTimeChange(String.format(Locale.ROOT, "%02d:%02d", state.hour, state.minute))
+                showPicker = false
             },
-            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Abbrechen") } }
-        )
+            confirmTestTag = "confirm_time_picker"
+        ) {
+            TimeInput(state = state)
+        }
     }
 }
 

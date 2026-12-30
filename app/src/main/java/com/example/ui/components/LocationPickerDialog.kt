@@ -21,7 +21,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
@@ -49,8 +48,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.example.data.model.CommuteDistance
 import com.example.data.model.WorkLocation
@@ -90,12 +87,9 @@ fun LocationPickerDialog(
 ) {
     val context = LocalContext.current
     val addressSearch = remember(context) { AddressSearch(context) }
-    // Receives the insets of system bars and keyboard, otherwise they could cover the lower part
-    val properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    Dialog(onDismissRequest = onDismiss, properties = properties) {
+    FullSizeDialog(onDismiss) {
         LocationPicker(
-            location, deviceCoordinates, homeCoordinates, onLocateDevice, addressSearch::search, onDismiss, onSave,
-            Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)
+            location, deviceCoordinates, homeCoordinates, onLocateDevice, addressSearch::search, onDismiss, onSave
         )
     }
 }
@@ -108,8 +102,7 @@ internal fun LocationPicker(
     onLocateDevice: suspend () -> Pair<Double, Double>?,
     onSearchAddress: suspend (String) -> List<FoundAddress>,
     onDismiss: () -> Unit,
-    onSave: (latitude: Double, longitude: Double) -> Unit,
-    modifier: Modifier = Modifier
+    onSave: (latitude: Double, longitude: Double) -> Unit
 ) {
     val savedPosition = location.latitude?.let { latitude -> location.longitude?.let { latitude to it } }
     // Null until the user has chosen a position
@@ -211,135 +204,120 @@ internal fun LocationPicker(
         pin?.let { camera = camera.copy(latitude = it.first, longitude = it.second) }
     }
 
-    Surface(
-        modifier = modifier.testTag("location_picker"),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 6.dp
+    FullSizeDialogContent(
+        title = "Standort festlegen",
+        onDismiss = onDismiss,
+        confirmText = "Übernehmen",
+        onConfirm = { pin?.let { onSave(it.first, it.second) } },
+        confirmEnabled = pin != null,
+        confirmTestTag = "save_position",
+        dismissTestTag = "cancel_position",
+        modifier = Modifier.testTag("location_picker")
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // At the top, because the map takes all gestures and the keyboard can cover the bottom
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(onClick = onDismiss, modifier = Modifier.testTag("cancel_position")) {
-                    Icon(Icons.Default.Close, contentDescription = "Abbrechen")
-                }
-                Text(
-                    text = "Standort",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                Button(
-                    onClick = { pin?.let { onSave(it.first, it.second) } },
-                    enabled = pin != null,
-                    modifier = Modifier.testTag("save_position")
-                ) { Text("Übernehmen") }
+        val distance = pin?.takeIf { !location.isHome }?.let { position ->
+            homeCoordinates?.let {
+                TimeUtils.calculateDistanceKm(position.first, position.second, it.first, it.second)
             }
-            val distance = pin?.takeIf { !location.isHome }?.let { position ->
-                homeCoordinates?.let {
-                    TimeUtils.calculateDistanceKm(position.first, position.second, it.first, it.second)
-                }
-            }
-            val details = listOfNotNull(
-                location.name.trim().ifEmpty { null },
-                distance?.let { "${TimeUtils.formatDistance(CommuteDistance(it, isRoad = false))} von Home" }
+        }
+        val details = listOfNotNull(
+            location.name.trim().ifEmpty { null },
+            distance?.let { "${TimeUtils.formatDistance(CommuteDistance(it, isRoad = false))} von Home" }
+        )
+        if (details.isNotEmpty()) {
+            Text(
+                text = details.joinToString(" • "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (details.isNotEmpty()) {
-                Text(
-                    text = details.joinToString(" • "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        }
 
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Adresse oder Ort suchen") },
-                singleLine = true,
-                trailingIcon = {
-                    if (isBusy) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                    } else {
-                        IconButton(onClick = ::search, modifier = Modifier.testTag("search_address")) {
-                            Icon(Icons.Default.Search, contentDescription = "Suchen")
-                        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("Adresse oder Ort suchen") },
+            singleLine = true,
+            trailingIcon = {
+                if (isBusy) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                } else {
+                    IconButton(onClick = ::search, modifier = Modifier.testTag("search_address")) {
+                        Icon(Icons.Default.Search, contentDescription = "Suchen")
                     }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { search() }),
-                modifier = Modifier.fillMaxWidth().testTag("address_input")
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { search() }),
+            modifier = Modifier.fillMaxWidth().testTag("address_input")
+        )
+        message?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag("picker_message")
             )
-            message?.let {
-                Text(
-                    it,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.testTag("picker_message")
-                )
-            }
+        }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(16.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+        ) {
+            LocationMap(camera, { change -> camera = change(camera) }, pin, onTap = ::setPin, Modifier.fillMaxSize())
+
+            Column(
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                LocationMap(camera, { change -> camera = change(camera) }, pin, onTap = ::setPin, Modifier.fillMaxSize())
+                MapButton(Icons.Default.MyLocation, "Mein Standort", ::requestPosition, "map_my_location")
+                MapButton(Icons.Default.Add, "Vergrößern", { camera = camera.zoomedBy(2.0) }, "map_zoom_in")
+                MapButton(Icons.Default.Remove, "Verkleinern", { camera = camera.zoomedBy(0.5) }, "map_zoom_out")
+            }
 
-                Column(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            if (pin == null) {
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    tonalElevation = 4.dp
                 ) {
-                    MapButton(Icons.Default.MyLocation, "Mein Standort", ::requestPosition, "map_my_location")
-                    MapButton(Icons.Default.Add, "Vergrößern", { camera = camera.zoomedBy(2.0) }, "map_zoom_in")
-                    MapButton(Icons.Default.Remove, "Verkleinern", { camera = camera.zoomedBy(0.5) }, "map_zoom_out")
+                    Text(
+                        text = "Zum Festlegen auf die Karte tippen",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
                 }
+            }
 
-                if (pin == null) {
-                    Surface(
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        tonalElevation = 4.dp
-                    ) {
-                        Text(
-                            text = "Zum Festlegen auf die Karte tippen",
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-
-                if (results.isNotEmpty()) {
-                    Surface(modifier = Modifier.fillMaxWidth(), tonalElevation = 6.dp, shadowElevation = 6.dp) {
-                        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                            results.forEachIndexed { index, address ->
-                                if (index > 0) HorizontalDivider()
-                                Text(
-                                    text = address.label,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { showPlace(address.latitude to address.longitude) }
-                                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                                        .testTag("address_result_$index")
-                                )
-                            }
+            if (results.isNotEmpty()) {
+                Surface(modifier = Modifier.fillMaxWidth(), tonalElevation = 6.dp, shadowElevation = 6.dp) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        results.forEachIndexed { index, address ->
+                            if (index > 0) HorizontalDivider()
+                            Text(
+                                text = address.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showPlace(address.latitude to address.longitude) }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                                    .testTag("address_result_$index")
+                            )
                         }
                     }
                 }
             }
+        }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CoordinateField("Breitengrad", latitudeText, MapCamera.MAX_LATITUDE, "map_lat_input", Modifier.weight(1f)) {
-                    latitudeText = it
-                    onCoordinatesTyped()
-                }
-                CoordinateField("Längengrad", longitudeText, 180.0, "map_lng_input", Modifier.weight(1f)) {
-                    longitudeText = it
-                    onCoordinatesTyped()
-                }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CoordinateField("Breitengrad", latitudeText, MapCamera.MAX_LATITUDE, "map_lat_input", Modifier.weight(1f)) {
+                latitudeText = it
+                onCoordinatesTyped()
+            }
+            CoordinateField("Längengrad", longitudeText, 180.0, "map_lng_input", Modifier.weight(1f)) {
+                longitudeText = it
+                onCoordinatesTyped()
             }
         }
     }

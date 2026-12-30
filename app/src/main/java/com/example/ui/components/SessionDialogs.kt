@@ -109,194 +109,174 @@ private fun SessionFormDialog(
     val homes = locations.filter { it.isHome }
     val locationOptions = locations.filter { !it.isArchived || it.isHome || it.id == initial.locationId }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (dateEditable) {
-                    DateField(
-                        label = "Datum",
-                        date = input.date,
-                        onDateChange = { date ->
-                            // ISO dates can be compared as text
-                            input = input.copy(date = date, endDate = input.endDate?.takeIf { it > date })
-                        },
-                        modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_date_input")
+    AppDialog(
+        title = title,
+        onDismiss = onDismiss,
+        confirmText = saveLabel,
+        onConfirm = {
+            val differs = tripsDiffer && !isHome
+            errorMessage = input.validate()
+            if (errorMessage == null) {
+                onSave(
+                    input,
+                    initial.copy(
+                        locationId = locationId,
+                        homeId = homeId.takeIf { !isHome },
+                        transportation = transportation.takeIf { !isHome },
+                        commuteTrips = commuteTrips.takeIf { differs },
+                        notes = notes
                     )
-                } else {
-                    Text(
-                        text = "Datum: ${TimeUtils.formatDateDisplay(input.date)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                TimeField(
-                    label = "Startzeit",
-                    time = input.startTime,
-                    onTimeChange = { input = input.copy(startTime = it) },
-                    modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_start_time_input")
                 )
-                TimeField(
-                    label = "Endzeit",
-                    time = input.endTime,
-                    onTimeChange = { input = input.copy(endTime = it) },
-                    emptyText = "läuft…",
-                    modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_end_time_input")
-                )
-                if (input.endTime != null) {
-                    EndDateField(
-                        label = "Enddatum (optional)",
-                        startDate = input.date,
-                        endDate = input.endDate,
-                        onEndDateChange = { input = input.copy(endDate = it) },
-                        modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_end_date_input")
-                    )
-                }
-
-                OutlinedTextField(
-                    value = input.pauseMinutes,
-                    onValueChange = { input = input.copy(pauseMinutes = it) },
-                    label = { Text("Pausendauer (Minuten)") },
-                    leadingIcon = { Icon(Icons.Default.Pause, contentDescription = null) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_pause_input")
-                )
-
-                Text("Arbeitsstätte / Location:", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    locationOptions.forEach { option ->
-                        FilterChip(
-                            selected = locationId == option.id,
-                            onClick = { locationId = option.id },
-                            label = { Text(option.label) },
-                            modifier = Modifier.testTag("${tagPrefix}_chip_${option.label}")
-                        )
-                    }
-                }
-
-                if (!isHome && homes.size > 1) {
-                    Text("Zuhause (für die Entfernung):", style = MaterialTheme.typography.labelMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        homes.forEach { home ->
-                            FilterChip(
-                                selected = homeId == home.id,
-                                onClick = { homeId = home.id },
-                                label = { Text(home.label) },
-                                modifier = Modifier.testTag("${tagPrefix}_home_${home.label}")
-                            )
-                        }
-                    }
-                }
-
-                // Transportmittel (nur wenn nicht von Zuhause / Home)
-                if (!isHome) {
-                    Text(
-                        text = "Transportmittel (Anreise):",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TransportOptions.OPTIONS.forEach { transport ->
-                            FilterChip(
-                                selected = transportation == transport,
-                                onClick = { transportation = transport },
-                                label = {
-                                    Text(
-                                        text = "${TimeUtils.getTransportEmoji(transport)} $transport",
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                },
-                                modifier = Modifier.testTag("${tagPrefix}_transport_$transport")
-                            )
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(value = tripsDiffer, role = Role.Checkbox, onValueChange = { tripsDiffer = it })
-                            .testTag("${tagPrefix}_trips_differ")
-                    ) {
-                        Checkbox(checked = tripsDiffer, onCheckedChange = null)
-                        Text(
-                            "Weg weicht ab",
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
-                        )
-                    }
-                    if (tripsDiffer) {
-                        Text("Weg zwischen Zuhause und Arbeitsort:", style = MaterialTheme.typography.labelMedium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            (listOf(null) + CommuteTrips.entries).forEach { trips ->
-                                FilterChip(
-                                    selected = commuteTrips == trips,
-                                    onClick = { commuteTrips = trips },
-                                    label = { Text(trips?.label ?: "Hin und zurück") },
-                                    modifier = Modifier.testTag("${tagPrefix}_trips_${trips?.name ?: "BOTH"}")
-                                )
-                            }
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Notizen (optional)") },
-                    modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_notes_input")
-                )
-
-                errorMessage?.let {
-                    Text(
-                        text = it,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.testTag("${tagPrefix}_error")
-                    )
-                }
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val differs = tripsDiffer && !isHome
-                    errorMessage = input.validate()
-                    if (errorMessage == null) {
-                        onSave(
-                            input,
-                            initial.copy(
-                                locationId = locationId,
-                                homeId = homeId.takeIf { !isHome },
-                                transportation = transportation.takeIf { !isHome },
-                                commuteTrips = commuteTrips.takeIf { differs },
-                                notes = notes
-                            )
-                        )
-                    }
+        confirmTestTag = saveTag,
+        dismissTestTag = "cancel_${tagPrefix}_session_button"
+    ) {
+        if (dateEditable) {
+            DateField(
+                label = "Datum",
+                date = input.date,
+                onDateChange = { date ->
+                    // ISO dates can be compared as text
+                    input = input.copy(date = date, endDate = input.endDate?.takeIf { it > date })
                 },
-                modifier = Modifier.testTag(saveTag)
-            ) {
-                Text(saveLabel)
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("cancel_${tagPrefix}_session_button")
-            ) {
-                Text("Abbrechen")
+                modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_date_input")
+            )
+        } else {
+            Text(
+                text = "Datum: ${TimeUtils.formatDateDisplay(input.date)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        TimeField(
+            label = "Startzeit",
+            time = input.startTime,
+            onTimeChange = { input = input.copy(startTime = it) },
+            modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_start_time_input")
+        )
+        TimeField(
+            label = "Endzeit",
+            time = input.endTime,
+            onTimeChange = { input = input.copy(endTime = it) },
+            emptyText = "läuft…",
+            modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_end_time_input")
+        )
+        if (input.endTime != null) {
+            EndDateField(
+                label = "Enddatum (optional)",
+                startDate = input.date,
+                endDate = input.endDate,
+                onEndDateChange = { input = input.copy(endDate = it) },
+                modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_end_date_input")
+            )
+        }
+
+        OutlinedTextField(
+            value = input.pauseMinutes,
+            onValueChange = { input = input.copy(pauseMinutes = it) },
+            label = { Text("Pausendauer (Minuten)") },
+            leadingIcon = { Icon(Icons.Default.Pause, contentDescription = null) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_pause_input")
+        )
+
+        Text("Arbeitsstätte / Location:", style = MaterialTheme.typography.labelMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            locationOptions.forEach { option ->
+                FilterChip(
+                    selected = locationId == option.id,
+                    onClick = { locationId = option.id },
+                    label = { Text(option.label) },
+                    modifier = Modifier.testTag("${tagPrefix}_chip_${option.label}")
+                )
             }
         }
-    )
+
+        if (!isHome && homes.size > 1) {
+            Text("Zuhause (für die Entfernung):", style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                homes.forEach { home ->
+                    FilterChip(
+                        selected = homeId == home.id,
+                        onClick = { homeId = home.id },
+                        label = { Text(home.label) },
+                        modifier = Modifier.testTag("${tagPrefix}_home_${home.label}")
+                    )
+                }
+            }
+        }
+
+        // Transportmittel (nur wenn nicht von Zuhause / Home)
+        if (!isHome) {
+            Text(
+                text = "Transportmittel (Anreise):",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TransportOptions.OPTIONS.forEach { transport ->
+                    FilterChip(
+                        selected = transportation == transport,
+                        onClick = { transportation = transport },
+                        label = {
+                            Text(
+                                text = "${TimeUtils.getTransportEmoji(transport)} $transport",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        },
+                        modifier = Modifier.testTag("${tagPrefix}_transport_$transport")
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = tripsDiffer, role = Role.Checkbox, onValueChange = { tripsDiffer = it })
+                    .testTag("${tagPrefix}_trips_differ")
+            ) {
+                Checkbox(checked = tripsDiffer, onCheckedChange = null)
+                Text(
+                    "Weg weicht ab",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
+                )
+            }
+            if (tripsDiffer) {
+                Text("Weg zwischen Zuhause und Arbeitsort:", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf(null) + CommuteTrips.entries).forEach { trips ->
+                        FilterChip(
+                            selected = commuteTrips == trips,
+                            onClick = { commuteTrips = trips },
+                            label = { Text(trips?.label ?: "Hin und zurück") },
+                            modifier = Modifier.testTag("${tagPrefix}_trips_${trips?.name ?: "BOTH"}")
+                        )
+                    }
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = notes,
+            onValueChange = { notes = it },
+            label = { Text("Notizen (optional)") },
+            modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_notes_input")
+        )
+
+        errorMessage?.let {
+            Text(
+                text = it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag("${tagPrefix}_error")
+            )
+        }
+    }
 }
 
 @Composable
@@ -304,26 +284,15 @@ fun DeleteSessionDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Arbeitszeit löschen") },
-        text = { Text("Möchtest du diesen Zeiteintrag wirklich unwiderruflich löschen?") },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.testTag("confirm_delete_button")
-            ) {
-                Text("Löschen")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("cancel_delete_button")
-            ) {
-                Text("Abbrechen")
-            }
-        }
-    )
+    AppDialog(
+        title = "Arbeitszeit löschen",
+        onDismiss = onDismiss,
+        confirmText = "Löschen",
+        onConfirm = onConfirm,
+        isDestructive = true,
+        confirmTestTag = "confirm_delete_button",
+        dismissTestTag = "cancel_delete_button"
+    ) {
+        Text("Möchtest du diesen Zeiteintrag wirklich unwiderruflich löschen?")
+    }
 }

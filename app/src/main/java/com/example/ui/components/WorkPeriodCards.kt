@@ -139,177 +139,167 @@ fun WorkPeriodDialog(
         else -> null
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (period.id == 0L) "Neuer Zeitraum" else "Zeitraum bearbeiten") },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                DateField(
-                    label = if (isFirst) "Beginn (optional)" else "Gültig ab",
-                    date = validFrom ?: today,
-                    onDateChange = { validFrom = it },
-                    modifier = Modifier.fillMaxWidth().testTag("period_valid_from"),
-                    displayText = validFrom?.let { TimeUtils.formatShortDate(it) } ?: "Von Anfang an"
+    AppDialog(
+        title = if (period.id == 0L) "Neuer Zeitraum" else "Zeitraum bearbeiten",
+        onDismiss = onDismiss,
+        confirmText = "Speichern",
+        onConfirm = {
+            if (parsedHours == null || parsedVacation == null) return@AppDialog
+            onSave(
+                period.copy(
+                    validFrom = validFrom,
+                    dailyTargetHours = parsedHours,
+                    regularWorkDaysCsv = workDays.sorted().joinToString(","),
+                    roundingMode = rounding,
+                    federalState = federalState,
+                    yearlyVacationAllowance = parsedVacation,
+                    leftoverExpiry = leftoverExpiry,
+                    primaryWorkplaceId = primaryWorkplaceId
                 )
-                if (dateError != null) {
-                    Text(
-                        dateError,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.testTag("period_date_error")
-                    )
-                }
-                if (isFirst) {
-                    if (validFrom != null) {
-                        TextButton(
-                            onClick = { validFrom = null },
-                            modifier = Modifier.testTag("period_clear_start")
-                        ) { Text("Beginn entfernen") }
-                    }
-                    Text(
-                        "Trage hier deinen Jobbeginn ein, wenn du mitten im Jahr angefangen hast. Davor gibt es kein Soll und keinen Urlaub.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            )
+        },
+        confirmEnabled = dateError == null && parsedHours != null && parsedVacation != null && workDays.isNotEmpty(),
+        confirmTestTag = "save_period"
+    ) {
+        DateField(
+            label = if (isFirst) "Beginn (optional)" else "Gültig ab",
+            date = validFrom ?: today,
+            onDateChange = { validFrom = it },
+            modifier = Modifier.fillMaxWidth().testTag("period_valid_from"),
+            displayText = validFrom?.let { TimeUtils.formatShortDate(it) } ?: "Von Anfang an"
+        )
+        if (dateError != null) {
+            Text(
+                dateError,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag("period_date_error")
+            )
+        }
+        if (isFirst) {
+            if (validFrom != null) {
+                TextButton(
+                    onClick = { validFrom = null },
+                    modifier = Modifier.testTag("period_clear_start")
+                ) { Text("Beginn entfernen") }
+            }
+            Text(
+                "Trage hier deinen Jobbeginn ein, wenn du mitten im Jahr angefangen hast. Davor gibt es kein Soll und keinen Urlaub.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
-                OutlinedTextField(
-                    value = hours,
-                    onValueChange = { hours = it },
-                    label = { Text("Soll-Stunden / Tag") },
-                    singleLine = true,
-                    isError = parsedHours == null,
-                    supportingText = if (parsedHours == null) {
-                        { Text("Bitte eine Zahl bis 24 eingeben, z. B. 7,5") }
-                    } else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth().testTag("period_hours")
-                )
-                DropdownField(
-                    label = "Rundung",
-                    options = RoundingMode.values().toList(),
-                    selected = rounding,
-                    optionLabel = { it.displayName },
-                    onSelect = { rounding = it },
-                    testTag = "period_rounding",
-                    optionTestTag = { "rounding_${it.name}" }
-                )
+        OutlinedTextField(
+            value = hours,
+            onValueChange = { hours = it },
+            label = { Text("Soll-Stunden / Tag") },
+            singleLine = true,
+            isError = parsedHours == null,
+            supportingText = if (parsedHours == null) {
+                { Text("Bitte eine Zahl bis 24 eingeben, z. B. 7,5") }
+            } else null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth().testTag("period_hours")
+        )
+        DropdownField(
+            label = "Rundung",
+            options = RoundingMode.values().toList(),
+            selected = rounding,
+            optionLabel = { it.displayName },
+            onSelect = { rounding = it },
+            testTag = "period_rounding",
+            optionTestTag = { "rounding_${it.name}" }
+        )
 
-                // Archived ones may have been it in former periods
-                val workplaces = locations.filter { !it.isHome }.sortedBy { it.isArchived }
-                DropdownField(
-                    label = "Erste Tätigkeitsstätte",
-                    options = listOf(null) + workplaces.map { it.id },
-                    selected = primaryWorkplaceId,
-                    optionLabel = { id -> workplaces.firstOrNull { it.id == id }?.label ?: "Keine" },
-                    onSelect = { primaryWorkplaceId = it },
-                    testTag = "period_primary_workplace",
-                    optionTestTag = { "primary_workplace_${it ?: "none"}" },
-                    supportingText = "Der Ort, dem dein Arbeitgeber dich dauerhaft zugeordnet hat. Wichtig für die Entfernungspauschale."
-                )
+        // Archived ones may have been it in former periods
+        val workplaces = locations.filter { !it.isHome }.sortedBy { it.isArchived }
+        DropdownField(
+            label = "Erste Tätigkeitsstätte",
+            options = listOf(null) + workplaces.map { it.id },
+            selected = primaryWorkplaceId,
+            optionLabel = { id -> workplaces.firstOrNull { it.id == id }?.label ?: "Keine" },
+            onSelect = { primaryWorkplaceId = it },
+            testTag = "period_primary_workplace",
+            optionTestTag = { "primary_workplace_${it ?: "none"}" },
+            supportingText = "Der Ort, dem dein Arbeitgeber dich dauerhaft zugeordnet hat. Wichtig für die Entfernungspauschale."
+        )
 
-                Text("Arbeitstage", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEachIndexed { index, label ->
-                        val day = index + 1
-                        FilterChip(
-                            selected = day in workDays,
-                            onClick = { workDays = if (day in workDays) workDays - day else workDays + day },
-                            label = { Text(label) },
-                            modifier = Modifier.testTag("period_day_$day")
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = vacation,
-                    onValueChange = { vacation = it },
-                    label = { Text("Urlaubstage / Jahr") },
-                    singleLine = true,
-                    isError = parsedVacation == null,
-                    supportingText = {
-                        Text(
-                            if (parsedVacation == null) "Bitte ganze Tage eingeben, z. B. 30"
-                            else "= ${TimeUtils.formatDays(parsedVacation / 12.0)} Tage pro Monat"
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth().testTag("period_vacation")
-                )
-                DropdownField(
-                    label = "Resturlaub verfällt",
-                    // Keeps a chosen day in the list
-                    options = listOf(
-                        LeftoverExpiry.YEAR_END,
-                        leftoverExpiry?.takeIf { it != LeftoverExpiry.YEAR_END } ?: LeftoverExpiry.DEFAULT,
-                        null
-                    ),
-                    selected = leftoverExpiry,
-                    optionLabel = {
-                        when (it) {
-                            null -> "Nie"
-                            LeftoverExpiry.YEAR_END -> "Am Jahresende"
-                            else -> "Im Folgejahr nach einem Stichtag"
-                        }
-                    },
-                    onSelect = { leftoverExpiry = it },
-                    testTag = "period_leftover",
-                    optionTestTag = {
-                        when (it) {
-                            null -> "leftover_never"
-                            LeftoverExpiry.YEAR_END -> "leftover_year_end"
-                            else -> "leftover_date"
-                        }
-                    }
-                )
-                leftoverExpiry?.takeIf { it != LeftoverExpiry.YEAR_END }?.let { expiry ->
-                    // Only day and month count
-                    DateField(
-                        label = "Stichtag im Folgejahr",
-                        date = checkNotNull(LeftoverExpiry.dateIn(today.take(4).toInt() + 1, expiry)),
-                        onDateChange = { leftoverExpiry = it.takeLast(5) },
-                        modifier = Modifier.fillMaxWidth().testTag("period_leftover_date"),
-                        displayText = TimeUtils.formatDayAndMonth(expiry)
-                    )
-                }
-                DropdownField(
-                    label = "Bundesland (für Feiertage)",
-                    options = listOf(null) + FederalState.values(),
-                    selected = federalState,
-                    optionLabel = { it?.displayName ?: "Nur bundesweite Feiertage" },
-                    onSelect = { federalState = it },
-                    testTag = "period_federal_state",
-                    optionTestTag = { "federal_state_${it?.name ?: "none"}" },
-                    supportingText = "Feiertage, die nur in manchen Gemeinden gelten (z. B. Mariä Himmelfahrt in Bayern), bitte als Sonderurlaub eintragen."
+        Text("Arbeitstage", style = MaterialTheme.typography.labelMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEachIndexed { index, label ->
+                val day = index + 1
+                FilterChip(
+                    selected = day in workDays,
+                    onClick = { workDays = if (day in workDays) workDays - day else workDays + day },
+                    label = { Text(label) },
+                    modifier = Modifier.testTag("period_day_$day")
                 )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (parsedHours == null || parsedVacation == null) return@Button
-                    onSave(
-                        period.copy(
-                            validFrom = validFrom,
-                            dailyTargetHours = parsedHours,
-                            regularWorkDaysCsv = workDays.sorted().joinToString(","),
-                            roundingMode = rounding,
-                            federalState = federalState,
-                            yearlyVacationAllowance = parsedVacation,
-                            leftoverExpiry = leftoverExpiry,
-                            primaryWorkplaceId = primaryWorkplaceId
-                        )
-                    )
-                },
-                enabled = dateError == null && parsedHours != null && parsedVacation != null && workDays.isNotEmpty(),
-                modifier = Modifier.testTag("save_period")
-            ) { Text("Speichern") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
-    )
+        }
+
+        OutlinedTextField(
+            value = vacation,
+            onValueChange = { vacation = it },
+            label = { Text("Urlaubstage / Jahr") },
+            singleLine = true,
+            isError = parsedVacation == null,
+            supportingText = {
+                Text(
+                    if (parsedVacation == null) "Bitte ganze Tage eingeben, z. B. 30"
+                    else "= ${TimeUtils.formatDays(parsedVacation / 12.0)} Tage pro Monat"
+                )
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth().testTag("period_vacation")
+        )
+        DropdownField(
+            label = "Resturlaub verfällt",
+            // Keeps a chosen day in the list
+            options = listOf(
+                LeftoverExpiry.YEAR_END,
+                leftoverExpiry?.takeIf { it != LeftoverExpiry.YEAR_END } ?: LeftoverExpiry.DEFAULT,
+                null
+            ),
+            selected = leftoverExpiry,
+            optionLabel = {
+                when (it) {
+                    null -> "Nie"
+                    LeftoverExpiry.YEAR_END -> "Am Jahresende"
+                    else -> "Im Folgejahr nach einem Stichtag"
+                }
+            },
+            onSelect = { leftoverExpiry = it },
+            testTag = "period_leftover",
+            optionTestTag = {
+                when (it) {
+                    null -> "leftover_never"
+                    LeftoverExpiry.YEAR_END -> "leftover_year_end"
+                    else -> "leftover_date"
+                }
+            }
+        )
+        leftoverExpiry?.takeIf { it != LeftoverExpiry.YEAR_END }?.let { expiry ->
+            // Only day and month count
+            DateField(
+                label = "Stichtag im Folgejahr",
+                date = checkNotNull(LeftoverExpiry.dateIn(today.take(4).toInt() + 1, expiry)),
+                onDateChange = { leftoverExpiry = it.takeLast(5) },
+                modifier = Modifier.fillMaxWidth().testTag("period_leftover_date"),
+                displayText = TimeUtils.formatDayAndMonth(expiry)
+            )
+        }
+        DropdownField(
+            label = "Bundesland (für Feiertage)",
+            options = listOf(null) + FederalState.values(),
+            selected = federalState,
+            optionLabel = { it?.displayName ?: "Nur bundesweite Feiertage" },
+            onSelect = { federalState = it },
+            testTag = "period_federal_state",
+            optionTestTag = { "federal_state_${it?.name ?: "none"}" },
+            supportingText = "Feiertage, die nur in manchen Gemeinden gelten (z. B. Mariä Himmelfahrt in Bayern), bitte als Sonderurlaub eintragen."
+        )
+    }
 }
 
 /** Vacation entitlement per year, to which extra days can be added. */
@@ -363,37 +353,32 @@ fun VacationCard(
     if (showDialog) {
         var text by remember { mutableStateOf(if (account.extra == 0.0) "" else formatSigned(account.extra)) }
         val days = if (text.isBlank()) 0.0 else parseDecimal(text)?.takeIf { it in -366.0..366.0 }
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text("Zusatztage $year") },
-            text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("Tage mehr oder weniger") },
-                    singleLine = true,
-                    isError = days == null,
-                    supportingText = {
-                        Text(
-                            if (days == null) "Bitte eine Zahl eingeben, z. B. 2 oder -1,5"
-                            else "Z. B. 2 oder -1,5. Nicht genommener Urlaub wird automatisch übertragen, nur Resturlaub aus der Zeit vor deinem ersten Eintrag gehört hierher."
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("vacation_adjustment_input")
-                )
+        AppDialog(
+            title = "Zusatztage $year",
+            onDismiss = { showDialog = false },
+            confirmText = "Speichern",
+            onConfirm = {
+                days?.let { onSaveAdjustment(year, it) }
+                showDialog = false
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        days?.let { onSaveAdjustment(year, it) }
-                        showDialog = false
-                    },
-                    enabled = days != null,
-                    modifier = Modifier.testTag("save_vacation_adjustment")
-                ) { Text("Speichern") }
-            },
-            dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Abbrechen") } }
-        )
+            confirmEnabled = days != null,
+            confirmTestTag = "save_vacation_adjustment"
+        ) {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("Tage mehr oder weniger") },
+                singleLine = true,
+                isError = days == null,
+                supportingText = {
+                    Text(
+                        if (days == null) "Bitte eine Zahl eingeben, z. B. 2 oder -1,5"
+                        else "Z. B. 2 oder -1,5. Nicht genommener Urlaub wird automatisch übertragen, nur Resturlaub aus der Zeit vor deinem ersten Eintrag gehört hierher."
+                    )
+                },
+                modifier = Modifier.fillMaxWidth().testTag("vacation_adjustment_input")
+            )
+        }
     }
 }
 

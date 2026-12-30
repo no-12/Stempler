@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.test.core.app.ApplicationProvider
+import androidx.compose.ui.unit.dp
 import com.example.data.model.WorkLocation
 import com.example.location.FoundAddress
 import com.example.ui.components.LocationPicker
@@ -165,15 +166,13 @@ class LocationPickerTest {
     }
 
     @Test
-    @Config(qualifiers = "de-w360dp-h320dp")
-    fun `actions stay reachable above the map in little space`() {
+    @Config(qualifiers = "de-w360dp-h240dp")
+    fun `buttons stay visible at the bottom in little space`() {
         showPicker(WorkLocation(1, "Office", 50.0, 8.0))
-        val mapTop = compose.onNodeWithTag("location_map").getUnclippedBoundsInRoot().top
         listOf("save_position", "cancel_position").forEach {
             compose.onNodeWithTag(it).assertIsDisplayed()
-            assertTrue(it, compose.onNodeWithTag(it).getUnclippedBoundsInRoot().bottom <= mapTop)
+            assertTrue(it, compose.onNodeWithTag(it).getUnclippedBoundsInRoot().bottom <= 240.dp)
         }
-        compose.onNodeWithTag("map_lat_input").assertIsDisplayed()
         assertEquals(50.0 to 8.0, save())
     }
 }
