@@ -1,4 +1,4 @@
-# Stempeluhr
+# Stempler
 
 Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überstundenkonto. Nebenbei zählt sie Arbeitswege und Homeoffice-Tage für die Steuererklärung.
 
