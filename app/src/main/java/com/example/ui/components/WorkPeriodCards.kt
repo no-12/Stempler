@@ -1,16 +1,9 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -169,12 +162,7 @@ fun WorkPeriodDialog(
             displayText = validFrom?.let { TimeUtils.formatShortDate(it) } ?: "Von Anfang an"
         )
         if (dateError != null) {
-            Text(
-                dateError,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.testTag("period_date_error")
-            )
+            ErrorText(dateError, modifier = Modifier.testTag("period_date_error"))
         }
         if (isFirst) {
             if (validFrom != null) {
@@ -183,10 +171,8 @@ fun WorkPeriodDialog(
                     modifier = Modifier.testTag("period_clear_start")
                 ) { Text("Beginn entfernen") }
             }
-            Text(
-                "Trage hier deinen Jobbeginn ein, wenn du mitten im Jahr angefangen hast. Davor gibt es kein Soll und keinen Urlaub.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            HintText(
+                "Trage hier deinen Jobbeginn ein, wenn du mitten im Jahr angefangen hast. Davor gibt es kein Soll und keinen Urlaub."
             )
         }
 
@@ -313,41 +299,24 @@ fun VacationCard(
     var showDialog by remember { mutableStateOf(false) }
     val account = accounts.of(year)
 
-    Card(modifier = Modifier.fillMaxWidth().testTag("vacation_card"), shape = RoundedCornerShape(16.dp)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Urlaubsanspruch",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = { year-- }, modifier = Modifier.testTag("vacation_previous_year")) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Vorheriges Jahr")
-                }
-                Text("$year", style = MaterialTheme.typography.titleSmall)
-                IconButton(onClick = { year++ }, modifier = Modifier.testTag("vacation_next_year")) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Nächstes Jahr")
-                }
-            }
-            Text(
-                "${TimeUtils.formatDays(account.total)} Tage",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.testTag("vacation_total")
-            )
-            Text(
-                account.breakdown(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("vacation_breakdown")
-            )
-            TextButton(
-                onClick = { showDialog = true },
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.testTag("vacation_adjust")
-            ) { Text("Zusatztage eintragen") }
-        }
+    AppCard(
+        modifier = Modifier.testTag("vacation_card"),
+        title = "Urlaubsanspruch",
+        actions = { PeriodSwitcher("$year", PeriodUnit.YEAR, { year += it }, testTag = "vacation_year", fill = false) },
+        spacing = 4.dp
+    ) {
+        Text(
+            "${TimeUtils.formatDays(account.total)} Tage",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.testTag("vacation_total")
+        )
+        HintText(account.breakdown(), modifier = Modifier.testTag("vacation_breakdown"))
+        TextButton(
+            onClick = { showDialog = true },
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.testTag("vacation_adjust")
+        ) { Text("Zusatztage eintragen") }
     }
 
     if (showDialog) {

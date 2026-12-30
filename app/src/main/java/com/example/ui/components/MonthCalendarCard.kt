@@ -111,22 +111,20 @@ fun MonthCalendarCard(
         WorkBalance.calendarMonth(sessions, absences, schedule, year, month)
     }
 
-    Card(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            CalendarHeader(
-                year = year,
-                month = month,
-                showLegend = showLegend,
-                onMove = { months ->
-                    val index = year * 12 + (month - 1) + months
-                    onMonthChange(index / 12, index % 12 + 1)
-                },
-                onToday = { onSelect(today) },
-                onToggleLegend = { showLegend = !showLegend }
-            )
-            if (showLegend) Legend()
-            MonthGrid(days, today, selectedDate, onSelect, collapse)
-        }
+    AppCard(modifier = modifier, isCompact = true, spacing = 4.dp) {
+        CalendarHeader(
+            year = year,
+            month = month,
+            showLegend = showLegend,
+            onMove = { months ->
+                val index = year * 12 + (month - 1) + months
+                onMonthChange(index / 12, index % 12 + 1)
+            },
+            onToday = { onSelect(today) },
+            onToggleLegend = { showLegend = !showLegend }
+        )
+        if (showLegend) Legend()
+        MonthGrid(days, today, selectedDate, onSelect, collapse)
     }
 }
 
@@ -141,19 +139,13 @@ private fun CalendarHeader(
     onToggleLegend: () -> Unit
 ) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onMove(-1) }, modifier = Modifier.size(40.dp).testTag("calendar_previous")) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Vorheriger Monat")
-        }
-        Text(
-            SimpleDateFormat("MMMM yyyy", Locale.GERMAN).format(GregorianCalendar(year, month - 1, 1).time),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f).testTag("calendar_title")
+        PeriodSwitcher(
+            label = SimpleDateFormat("MMMM yyyy", Locale.GERMAN).format(GregorianCalendar(year, month - 1, 1).time),
+            unit = PeriodUnit.MONTH,
+            onMove = onMove,
+            testTag = "calendar",
+            modifier = Modifier.weight(1f)
         )
-        IconButton(onClick = { onMove(1) }, modifier = Modifier.size(40.dp).testTag("calendar_next")) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Nächster Monat")
-        }
         TextButton(
             onClick = onToday,
             contentPadding = PaddingValues(horizontal = 8.dp),

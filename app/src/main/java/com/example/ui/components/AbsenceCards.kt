@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
@@ -12,7 +11,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.Absence
-import com.example.data.model.AbsenceType
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
 import com.example.util.WorkSchedule
@@ -22,16 +20,9 @@ import java.util.Locale
 fun AbsenceCard(absence: Absence, schedule: WorkSchedule, onDelete: () -> Unit) {
     val effectiveDays = WorkBalance.absenceDays(absence, schedule)
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("absence_card_${absence.id}"),
-        shape = RoundedCornerShape(14.dp)
-    ) {
+    AppCard(modifier = Modifier.testTag("absence_card_${absence.id}"), isCompact = true) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -63,11 +54,7 @@ fun AbsenceCard(absence: Absence, schedule: WorkSchedule, onDelete: () -> Unit) 
                 )
 
                 if (absence.notes.isNotBlank()) {
-                    Text(
-                        text = absence.notes,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    HintText(absence.notes)
                 }
             }
 

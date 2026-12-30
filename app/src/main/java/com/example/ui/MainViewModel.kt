@@ -388,7 +388,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val isSaved = repository.saveLocation(location, roadKm)
             if (isSaved) refreshSuggestedLocation()
             _notificationMessage.emit(
-                if (isSaved) "Location '${location.name}' gespeichert" else "Location '${location.name}' gibt es bereits"
+                if (isSaved) "Arbeitsort '${location.name}' gespeichert" else "Arbeitsort '${location.name}' gibt es bereits"
             )
         }
     }
@@ -397,18 +397,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val active = repository.getActiveLocations()
             if (location.isHome) {
-                _notificationMessage.emit("Home hat einen Sonderstatus als Referenz-Standort und kann nicht gelöscht werden.")
+                _notificationMessage.emit("Das Zuhause wird für die Entfernungen gebraucht und lässt sich nur ersetzen.")
                 return@launch
             }
             if (active.size <= 1) {
-                _notificationMessage.emit("Mindestens eine Location muss erhalten bleiben.")
+                _notificationMessage.emit("Mindestens ein Arbeitsort muss erhalten bleiben.")
                 return@launch
             }
             val isArchived = repository.deleteLocation(location)
             refreshSuggestedLocation()
             _notificationMessage.emit(
                 if (isArchived) "'${location.name}' archiviert, vorhandene Einträge behalten den Ort"
-                else "Location '${location.name}' entfernt"
+                else "Arbeitsort '${location.name}' entfernt"
             )
         }
     }
@@ -419,7 +419,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (isRestored) refreshSuggestedLocation()
             _notificationMessage.emit(
                 when {
-                    !isRestored -> "Location '${location.name}' gibt es bereits"
+                    !isRestored -> "Arbeitsort '${location.name}' gibt es bereits"
                     location.isHome -> "'${location.name}' ist wieder dein Zuhause"
                     else -> "'${location.name}' ist wieder auswählbar"
                 }
