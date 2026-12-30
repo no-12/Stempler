@@ -19,6 +19,8 @@ val TealOnTertiaryContainer = Color(0xFF00201D)
 val DarkNavyPrimary = Color(0xFFA8C7FA)
 val DarkNavyPrimaryContainer = Color(0xFF0842A0)
 val DarkCyanSecondary = Color(0xFF7DD3FC)
+val DarkCyanSecondaryContainer = Color(0xFF0E7FA0)
+val DarkCyanOnSecondaryContainer = Color(0xFFFFFFFF)
 val DarkTealTertiary = Color(0xFF5EEAD4)
 
 val SlateBackgroundLight = Color(0xFFF8FAFC)

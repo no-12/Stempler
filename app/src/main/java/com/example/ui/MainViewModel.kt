@@ -20,6 +20,8 @@ import com.example.data.model.WorkSession
 import com.example.data.repository.TagScanResult
 import com.example.data.repository.WorkRepository
 import com.example.location.LocationHelper
+import com.example.ui.theme.ThemeMode
+import com.example.ui.theme.ThemeSetting
 import com.example.util.NfcScanComponent
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
@@ -83,6 +85,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val db = WorkDatabase.getDatabase(application)
     private val repository = WorkRepository(db)
     private val locationHelper = LocationHelper(application)
+
+    private val themeSetting = ThemeSetting(application)
+    val themeMode: StateFlow<ThemeMode> = themeSetting.mode
+    fun setThemeMode(mode: ThemeMode) = themeSetting.set(mode)
 
     val activeSession: StateFlow<WorkSession?> = repository.activeSession
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)

@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BeachAccess
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
@@ -34,6 +33,7 @@ import com.example.data.model.UserProfile
 import com.example.data.model.RoadDistance
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkSession
+import com.example.ui.components.AddEntryButton
 import com.example.ui.components.AbsenceCard
 import com.example.ui.components.AddAbsenceDialog
 import com.example.ui.components.COMPACT_DAY_HEIGHT
@@ -361,7 +361,7 @@ internal fun HistoryContent(
         if (maxWidth > maxHeight && maxWidth >= 560.dp) {
             // Landscape: not enough height for both below each other
             Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxSize().padding(start = 16.dp, top = 16.dp, end = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -376,7 +376,7 @@ internal fun HistoryContent(
                 // Dragging the calendar scrolls the list too
                 calendar(
                     Modifier
-                        .padding(vertical = 4.dp)
+                        .padding(top = 16.dp, bottom = 4.dp)
                         .scrollable(listState, Orientation.Vertical, reverseDirection = true)
                 ) { collapse.fraction }
                 if (showFilter) {
@@ -457,23 +457,15 @@ private fun DayHeader(
                 )
             }
         }
-        if (isSelected) AddEntryButton(onAddSession, onAddAbsence)
+        if (isSelected) AddEntryMenu(onAddSession, onAddAbsence)
     }
 }
 
 @Composable
-private fun AddEntryButton(onAddSession: () -> Unit, onAddAbsence: () -> Unit) {
+private fun AddEntryMenu(onAddSession: () -> Unit, onAddAbsence: () -> Unit) {
     var showMenu by remember { mutableStateOf(false) }
     Box {
-        Button(
-            onClick = { showMenu = true },
-            contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
-            modifier = Modifier.height(36.dp).testTag("history_add")
-        ) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Eintragen")
-        }
+        AddEntryButton(onClick = { showMenu = true }, testTag = "history_add")
         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
             DropdownMenuItem(
                 text = { Text("Arbeitszeit") },

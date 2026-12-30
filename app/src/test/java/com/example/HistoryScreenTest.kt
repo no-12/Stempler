@@ -207,7 +207,7 @@ class HistoryScreenTest {
         showTwoMonths()
         compose.onNodeWithTag("calendar_day_2026-12-10").performClick()
         assertAtTop("2026-12-10")
-        assertEquals(0f, top("history_list").value, 1f)
+        assertEquals(16f, top("history_list").value, 1f)
     }
 
     @Test
