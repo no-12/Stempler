@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollToNode
 import com.example.data.model.Absence
 import com.example.data.model.AbsenceType
 import com.example.data.model.RoadDistance
+import com.example.data.model.RoundingMode
 import com.example.data.model.Transport
 import com.example.data.model.WorkLocation
 import com.example.data.model.WorkPeriod
@@ -26,6 +27,8 @@ import com.example.util.PeriodUnit
 import com.example.util.VacationAccounts
 import com.example.util.WorkBalance
 import com.example.util.WorkSchedule
+import com.example.util.WorkedTime
+import com.example.util.workedTime
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -99,6 +102,23 @@ class OverviewTest {
     }
 
     @Test
+    fun `every session is rounded on its own as it applied on its day`() {
+        val schedule = WorkSchedule(
+            listOf(
+                WorkPeriod(roundingMode = RoundingMode.FIFTEEN_MIN),
+                WorkPeriod(id = 1, validFrom = "2026-12-01", roundingMode = RoundingMode.EXACT)
+            )
+        )
+        fun minutes(date: String, minutes: Long) = WorkSession(date = date, startTimeMillis = 0, endTimeMillis = minutes * 60_000, locationId = 1)
+        // Together 16 minutes would be 15, but each 8 minutes are 15
+        val november = List(2) { minutes("2026-11-30", 8) }
+        assertEquals(WorkedTime(16, 30), november.workedTime(schedule))
+        assertEquals(WorkedTime(16, 30), november.workedTime(RoundingMode.FIFTEEN_MIN))
+        assertEquals(WorkedTime(24, 38), (november + minutes("2026-12-01", 8)).workedTime(schedule))
+        assertEquals(WorkedTime.NONE, emptyList<WorkSession>().workedTime(schedule))
+    }
+
+    @Test
     fun `weeks start on monday and can cross the turn of the year`() {
         for (day in listOf("2026-12-28", "2026-12-31", "2027-01-01", "2027-01-03")) {
             assertEquals("2026-12-28" to "2027-01-03", WorkBalance.weekRange(day))
@@ -114,7 +134,7 @@ class OverviewTest {
     @Test
     fun `a week counts sessions, absences and holidays of its days only`() {
         val week = Overview.calculate(sessions, absences, schedule, "2026-12-28", "2027-01-03", today = "2027-01-10")
-        assertEquals(18.0, week.workedHoursRounded, 0.0)
+        assertEquals(18.0, week.workedTime.roundedHours, 0.0)
         assertEquals(2.0, week.vacationDays, 0.0)
         assertEquals(32.0, week.balance.targetHours, 0.0) // four days, Friday is a holiday
         assertEquals(2.0, week.balance.overtimeHours, 0.0)

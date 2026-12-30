@@ -49,6 +49,7 @@ import com.example.ui.components.collapsingHeight
 import com.example.util.TimeUtils
 import com.example.util.WorkBalance
 import com.example.util.WorkSchedule
+import com.example.util.workedTime
 
 private enum class HistoryFilter(val label: String) {
     ALL("Alle"),
@@ -411,9 +412,8 @@ private fun DayHeader(
 ) {
     val summary = buildList {
         if (day.sessions.isNotEmpty()) {
-            val netMinutes = day.sessions.map { TimeUtils.calculateNetMinutes(it) }
-            val rounded = netMinutes.sumOf { TimeUtils.roundMinutes(it, schedule.roundingAt(day.date)) }
-            add("${TimeUtils.formatDuration(netMinutes.sum())} | ${TimeUtils.formatDecimalHours(rounded / 60.0)}")
+            val workedTime = day.sessions.workedTime(schedule)
+            add("${TimeUtils.formatDuration(workedTime.netMinutes)} | ${TimeUtils.formatDecimalHours(workedTime.roundedHours)}")
         }
         schedule.holidayAt(day.date)?.let { add(it) }
         if (day.ongoingAbsences.isNotEmpty() && schedule.isWorkDay(day.date)) {

@@ -70,9 +70,7 @@ object WorkBalance {
         val targetHours = targetDays.sumOf { target(it) }
         val creditedHours = targetDays.sumOf { absentFraction(it, normalizedAbsences) * target(it) }
         val workedMinutes = dueDays.sumOf { day ->
-            sessionsByDate[day].orEmpty().sumOf {
-                TimeUtils.roundMinutes(TimeUtils.calculateNetMinutes(it), schedule.roundingAt(day))
-            }
+            sessionsByDate[day].orEmpty().workedTime(schedule.roundingAt(day)).roundedMinutes
         }
         return Balance(
             targetHours = targetHours,

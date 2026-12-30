@@ -95,10 +95,10 @@ fun StatisticsScreen(
                     KpiCard(
                         label = "Gearbeitet",
                         icon = Icons.Default.Schedule,
-                        value = TimeUtils.formatDecimalHours(overview.workedHoursRounded),
+                        value = TimeUtils.formatDecimalHours(overview.workedTime.roundedHours),
                         hints = listOf(
                             "Soll bisher: ${TimeUtils.formatDecimalHours(overview.balance.targetHours)}",
-                            "(Exakt: ${TimeUtils.formatDecimalHours(overview.workedHoursExact)})"
+                            "(Exakt: ${TimeUtils.formatDecimalHours(overview.workedTime.netHours)})"
                         ),
                         valueColor = MaterialTheme.colorScheme.primary,
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),

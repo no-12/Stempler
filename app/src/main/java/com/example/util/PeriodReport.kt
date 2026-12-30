@@ -31,7 +31,7 @@ data class PeriodReport(
         get() = buildString {
             appendLine("=== STEMPLER BERICHT ===")
             appendLine("Zeitraum: $title" + subtitle?.let { " ($it)" }.orEmpty())
-            appendLine("Gearbeitet: ${TimeUtils.formatDecimalHours(overview.workedHoursRounded)}")
+            appendLine("Gearbeitet: ${TimeUtils.formatDecimalHours(overview.workedTime.roundedHours)}")
             appendLine("Soll bisher: ${TimeUtils.formatDecimalHours(overview.balance.targetHours)}")
             appendLine("Überstunden: ${TimeUtils.formatDecimalHours(overview.balance.overtimeHours)}")
             overview.balance.countedUntil?.let { appendLine("Stand: ${TimeUtils.formatShortDate(it)}") }
@@ -87,7 +87,7 @@ data class PeriodReport(
         ): List<DayHours> = WorkBalance.calendarDays(sessions, absences, schedule, from, to).map { day ->
             DayHours(
                 day = day,
-                workedHours = Overview.roundedHours(sessions.filter { it.date == day.date }, schedule),
+                workedHours = sessions.filter { it.date == day.date }.workedTime(schedule).roundedHours,
                 targetHours = schedule.settingsAt(day.date).dailyTargetHours
             )
         }
