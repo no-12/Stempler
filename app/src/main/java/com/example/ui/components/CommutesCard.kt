@@ -11,8 +11,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.util.CommuteSummary
 
-fun formatDays(days: Int): String = if (days == 1) "1 Tag" else "$days Tage"
-
 /**
  * Days and distances of the commutes as needed for the tax return.
  *
@@ -38,9 +36,12 @@ fun CommutesCard(commutes: List<CommuteSummary>, hasPrimaryWorkplace: Boolean) {
                     Modifier.testTag("primary_workplace_hint")
                 )
             }
+            if (commutes.any { it.isPrimary && it.oneWayDays > 0 }) {
+                Hint("Tage mit nur einer Richtung zählen für die Entfernungspauschale zur Hälfte.")
+            }
             Hint(
-                "Die Kilometer sind die einfache Straßenstrecke." +
-                    if (commutes.any { it.roadText == null }) " Fehlende Strecken trägst du im Profil bei der Arbeitsstätte ein." else ""
+                "Die Kilometer neben den Tagen sind die einfache Straßenstrecke." +
+                    if (commutes.any { it.isRoadMissing }) " Fehlende Strecken trägst du im Profil bei der Arbeitsstätte ein." else ""
             )
         }
     }
@@ -66,17 +67,17 @@ private fun CommuteRow(commute: CommuteSummary) {
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
-            Text(formatDays(commute.days), style = MaterialTheme.typography.bodyMedium)
+            commute.daysText?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             Text(
-                commute.roadText ?: "Strecke fehlt",
+                commute.distanceText.orEmpty(),
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (commute.roadText != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                color = if (commute.isRoadMissing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.End,
                 modifier = Modifier.widthIn(min = 56.dp)
             )
         }
         commute.home?.let { Hint("ab ${it.label}") }
-        Hint(commute.transportText)
+        commute.details.forEach { Hint(it) }
     }
 }
 

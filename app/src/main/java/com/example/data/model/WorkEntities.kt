@@ -9,13 +9,18 @@ import java.util.GregorianCalendar
 import java.util.Locale
 
 /**
- * Alphabetically sorted transport options when not working from home:
- * 1. Auto
- * 2. Fahrrad
- * 3. Öffentliche Verkehrsmittel
+ * Alphabetically sorted transport options when not working from home. "Auto" is the own or a company car,
+ * the tax return separates it from all others.
  */
 object TransportOptions {
-    val OPTIONS = listOf("Auto", "Fahrrad", "Öffentliche Verkehrsmittel")
+    val OPTIONS = listOf("Auto", "Fahrrad", "Mitfahrt", "Motorrad", "Öffentliche Verkehrsmittel", "Zu Fuß")
+}
+
+/** Ways between home and workplace on days that differ from the usual way there and back. */
+enum class CommuteTrips(val label: String) {
+    OUTBOUND("Nur Hinweg"),
+    RETURN("Nur Rückweg"),
+    NONE("Kein Weg ab Zuhause")
 }
 
 /**
@@ -39,10 +44,12 @@ data class WorkSession(
     val pauseDurationMinutes: Int = 0, // accumulated completed pauses
     val currentPauseStartMillis: Long? = null, // non-null if currently on pause
     val locationId: Long,
-    val transportation: String? = null, // "Auto", "Fahrrad", "Öffentliche Verkehrsmittel" (only when not from home)
+    val transportation: String? = null, // one of TransportOptions (only when not from home)
     val notes: String = "",
     val triggeredByTagUid: String? = null, // RFID/NFC tag UID if stamped via RFID
-    val homeId: Long? = null // the home that applied, null at home or if there was none
+    val homeId: Long? = null, // the home that applied, null at home or if there was none
+    val commuteTrips: CommuteTrips? = null, // null = from home and back
+    val drivenKm: Double? = null // entered by hand if the way differed, not for the primary workplace
 )
 
 /**
