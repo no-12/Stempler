@@ -5,7 +5,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -111,20 +110,6 @@ fun PeriodSwitcher(
         IconButton(onClick = { onMove(1) }, modifier = Modifier.size(40.dp).testTag("${testTag}_next")) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = unit.next)
         }
-    }
-}
-
-/** Adds an entry below the title of a list. */
-@Composable
-fun AddEntryButton(onClick: () -> Unit, testTag: String) {
-    Button(
-        onClick = onClick,
-        contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
-        modifier = Modifier.height(36.dp).testTag(testTag)
-    ) {
-        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(4.dp))
-        Text("Eintragen")
     }
 }
 

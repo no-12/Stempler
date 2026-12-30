@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.components.AddEntryButton
 import com.example.ui.components.HintText
 import com.example.ui.components.AppCard
 import com.example.data.model.UserProfile
@@ -45,7 +44,6 @@ import com.example.data.model.WorkSession
 import com.example.data.model.registeredTags
 import com.example.ui.components.DeleteSessionDialog
 import com.example.ui.components.EditSessionDialog
-import com.example.ui.components.ManualSessionDialog
 import com.example.ui.components.RfidTestDialog
 import com.example.ui.components.TransportSelectionDialog
 import com.example.ui.components.WorkSessionCard
@@ -69,7 +67,6 @@ fun TimeTrackingScreen(
     onResumeWork: () -> Unit,
     onStopWork: () -> Unit,
     onSimulateRfid: (String) -> Unit,
-    onManualAdd: (WorkSession) -> Unit,
     onUpdateSession: (WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
     onRefreshLocation: () -> Unit
@@ -86,7 +83,6 @@ fun TimeTrackingScreen(
     // Calculated here because liveDurationSeconds recomposes this every second, so that a running
     // session keeps counting. The card itself would be skipped as long as the list is the same.
     val netMinutesToday = todaySessions.map { TimeUtils.calculateNetMinutes(it) }
-    var showManualDialog by remember { mutableStateOf(false) }
     var showRfidDialog by remember { mutableStateOf(false) }
     var showTransportPrompt by remember { mutableStateOf(false) }
     var sessionToEdit by remember { mutableStateOf<WorkSession?>(null) }
@@ -360,18 +356,11 @@ fun TimeTrackingScreen(
 
         // Today's Work Summary
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Heute erfasste Zeiten",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                AddEntryButton(onClick = { showManualDialog = true }, testTag = "manual_add_button")
-            }
+            Text(
+                text = "Heute erfasste Zeiten",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
         }
 
         if (todaySessions.isEmpty()) {
@@ -423,19 +412,6 @@ fun TimeTrackingScreen(
             onSelectTransport = { transport ->
                 showTransportPrompt = false
                 onStartWork(selectedLocation, transport)
-            }
-        )
-    }
-
-    if (showManualDialog && suggestedLocation != null) {
-        ManualSessionDialog(
-            initialLocationId = suggestedLocation.id,
-            defaultTransportation = profile.defaultTransportation,
-            locations = locations,
-            onDismiss = { showManualDialog = false },
-            onSave = {
-                onManualAdd(it)
-                showManualDialog = false
             }
         )
     }

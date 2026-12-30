@@ -12,6 +12,11 @@ import androidx.core.view.WindowCompat
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.ThemeSetting
 import com.example.util.NfcScanComponent
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,6 +71,22 @@ class MainAppTest {
         compose.onNodeWithTag("nav_item_profile").performClick()
         select(ThemeMode.LIGHT)
         assertFalse(isDark())
+    }
+
+    @Test
+    fun `tab names fit into one line even with a large font`() {
+        for (scale in listOf(1f, 1.5f, 2f)) {
+            RuntimeEnvironment.setFontScale(scale)
+            compose.activityRule.scenario.recreate()
+            compose.waitForIdle()
+            for (title in listOf("Stempeluhr", "Kalender", "Übersicht", "Einstellungen")) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                compose.onNode(hasText(title) and hasAnyAncestor(hasTestTag("main_bottom_nav")), useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                assertFalse("$title at $scale", layouts.single().hasVisualOverflow)
+                assertEquals(1, layouts.single().lineCount)
+            }
+        }
     }
 
     @Test

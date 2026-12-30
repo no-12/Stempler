@@ -63,12 +63,12 @@ fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary
 
         if (!hasPrimaryWorkplace && commutes.isNotEmpty()) {
             HintText(
-                "Hast du eine erste Tätigkeitsstätte, lege sie im Profil unter „Arbeitszeit“ fest. Erst dann stimmen Arbeitswege und Homeoffice-Tage.",
+                "Hast du eine erste Tätigkeitsstätte, lege sie in den Einstellungen unter „Arbeitszeit“ fest. Erst dann stimmen Arbeitswege und Homeoffice-Tage.",
                 Modifier.testTag("primary_workplace_hint")
             )
         }
         if (commutes.any { it.isRoadMissing }) {
-            HintText("Fehlende Strecken trägst du im Profil beim Arbeitsort ein.")
+            HintText("Fehlende Strecken trägst du in den Einstellungen beim Arbeitsort ein.")
         }
         if (homeOffice.days > HomeOffice.MAX_DAYS_PER_YEAR) {
             HintText("Für die Homeoffice-Pauschale zählen höchstens ${HomeOffice.MAX_DAYS_PER_YEAR} Tage im Jahr.")

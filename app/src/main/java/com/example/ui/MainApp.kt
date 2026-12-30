@@ -5,13 +5,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.WorkSession
 import com.example.ui.screens.HistoryScreen
@@ -21,11 +22,13 @@ import com.example.ui.screens.TimeTrackingScreen
 import com.example.util.VacationAccounts
 import kotlinx.coroutines.flow.collectLatest
 
+private val MIN_LABEL_SIZE = 6.sp
+
 enum class AppScreen(val title: String, val icon: ImageVector) {
     TIMER("Stempeluhr", Icons.Default.Timer),
     HISTORY("Kalender", Icons.Default.CalendarMonth),
     STATS("Übersicht", Icons.Default.BarChart),
-    PROFILE("Profil", Icons.Default.Person)
+    PROFILE("Einstellungen", Icons.Default.Settings)
 }
 
 @Composable
@@ -89,13 +92,29 @@ fun MainApp(
                 modifier = Modifier.testTag("main_bottom_nav"),
                 windowInsets = WindowInsets.navigationBars
             ) {
+                // All labels shrink together until the longest one fits, also with a large system font
+                val initialSize = MaterialTheme.typography.labelMedium.fontSize
+                var labelSize by remember { mutableStateOf(initialSize) }
                 // Also names the current screen, so there is no title bar
                 AppScreen.entries.forEach { screen ->
                     NavigationBarItem(
                         selected = currentScreen == screen,
                         onClick = { currentScreen = screen },
                         icon = { Icon(screen.icon, contentDescription = null) },
-                        label = { Text(screen.title) },
+                        label = {
+                            Text(
+                                text = screen.title,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = labelSize,
+                                    letterSpacing = 0.sp
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                onTextLayout = {
+                                    if (it.hasVisualOverflow && labelSize > MIN_LABEL_SIZE) labelSize *= 0.95f
+                                }
+                            )
+                        },
                         modifier = Modifier.testTag("nav_item_${screen.name.lowercase()}")
                     )
                 }
@@ -124,7 +143,6 @@ fun MainApp(
                         onResumeWork = { viewModel.resumeWork() },
                         onStopWork = { viewModel.stopWork() },
                         onSimulateRfid = { uid -> viewModel.handleRfidScan(uid) },
-                        onManualAdd = { viewModel.addManualSession(it) },
                         onUpdateSession = { updated -> viewModel.updateSession(updated) },
                         onDeleteSession = { id -> viewModel.deleteSession(id) },
                         onRefreshLocation = { viewModel.refreshSuggestedLocation() }
