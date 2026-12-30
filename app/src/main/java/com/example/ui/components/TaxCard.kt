@@ -80,6 +80,7 @@ fun TaxCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary, hasPr
 private fun TaxInfo(otherHomeDays: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("tax_info")) {
         HorizontalDivider()
+        Hint("Die Zahlen sind eine Hilfe zum Übertragen, keine Steuerberatung. Die App deckt nicht alle Aspekte einer Steuererklärung ab.")
         Hint("Die Kilometer sind die einfache Straßenstrecke, zur ersten Tätigkeitsstätte in vollen Kilometern.")
         Hint("Tage mit nur einer Richtung zählen für die Entfernungspauschale zur Hälfte.")
         Hint("Auswärtige Arbeitsorte sind meist Reisekosten, dort zählen Hin- und Rückweg.")

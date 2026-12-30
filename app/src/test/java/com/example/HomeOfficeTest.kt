@@ -91,6 +91,7 @@ class HomeOfficeTest {
         compose.onNodeWithText("211 Tage").assertExists()
         compose.onNodeWithText("höchstens 210 Tage", substring = true).assertExists()
         compose.onNodeWithTag("tax_info_toggle").performClick()
+        compose.onNodeWithText("keine Steuerberatung", substring = true).assertExists()
         compose.onNodeWithText("3 weitere Tage mit Arbeit zu Hause", substring = true).assertExists()
 
         summary = HomeOfficeSummary(0, 0)
