@@ -96,26 +96,15 @@ fun AbsenceCard(absence: Absence, schedule: WorkSchedule, onDelete: () -> Unit) 
 
 @Composable
 fun DeleteAbsenceDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Abwesenheit löschen") },
-        text = { Text("Möchtest du diese Abwesenheit unwiderruflich entfernen?") },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.testTag("confirm_delete_absence_btn")
-            ) {
-                Text("Löschen")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("cancel_delete_absence_btn")
-            ) {
-                Text("Abbrechen")
-            }
-        }
-    )
+    AppDialog(
+        title = "Abwesenheit löschen",
+        onDismiss = onDismiss,
+        confirmText = "Löschen",
+        onConfirm = onConfirm,
+        isDestructive = true,
+        confirmTestTag = "confirm_delete_absence_btn",
+        dismissTestTag = "cancel_delete_absence_btn"
+    ) {
+        Text("Möchtest du diese Abwesenheit unwiderruflich entfernen?")
+    }
 }

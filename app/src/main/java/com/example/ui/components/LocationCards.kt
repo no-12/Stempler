@@ -192,132 +192,122 @@ private fun LocationDialog(
     // A new home replaces the current one and may take over its name
     val isNameTaken = !location.isArchived && others.any { !(draft.isHome && it.isHome) && it.name.equals(draft.name.trim(), ignoreCase = true) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (location.id == 0L) "Neue Location" else "Location bearbeiten") },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedTextField(
-                    value = draft.name,
-                    onValueChange = { draft = draft.copy(name = it) },
-                    label = { Text("Name") },
-                    singleLine = true,
-                    isError = isNameTaken,
-                    supportingText = {
-                        Text(
-                            when {
-                                isNameTaken -> "Diesen Namen gibt es schon"
-                                location.id == 0L -> "Z. B. Zweigstelle oder Kunde X"
-                                else -> "Gilt auch für alle vorhandenen Einträge"
-                            }
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("location_name")
-                )
-                if (location.id == 0L) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = draft.isHome,
-                            onCheckedChange = { draft = draft.copy(isHome = it) },
-                            modifier = Modifier.testTag("location_home")
-                        )
-                        Text("Zuhause (keine Anreise)", style = MaterialTheme.typography.bodyMedium)
-                    }
-                    if (draft.isHome && currentHome != null) {
-                        Text(
-                            "Ersetzt '${currentHome.name}'. Das bisherige Zuhause wird archiviert und verliert seinen NFC-Tag, vorhandene Einträge bleiben gleich. Straßenstrecken ab dem neuen Zuhause trägst du bei den Arbeitsstätten ein.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testTag("location_replaces_home")
-                        )
-                    }
-                }
-
-                Text("Standort", style = MaterialTheme.typography.labelMedium)
+    AppDialog(
+        title = if (location.id == 0L) "Neue Location" else "Location bearbeiten",
+        onDismiss = onDismiss,
+        confirmText = "Speichern",
+        onConfirm = {
+            val roadKm = if (draft.isHome) emptyMap() else roadTexts.mapValues { parseRoadKm(it.value) }
+            onSave(draft.copy(name = draft.name.trim()), roadKm)
+        },
+        confirmEnabled = draft.name.isNotBlank() && !isNameTaken &&
+            (draft.isHome || roadTexts.values.all { it.isBlank() || parseRoadKm(it) != null }),
+        confirmTestTag = "save_location"
+    ) {
+        OutlinedTextField(
+            value = draft.name,
+            onValueChange = { draft = draft.copy(name = it) },
+            label = { Text("Name") },
+            singleLine = true,
+            isError = isNameTaken,
+            supportingText = {
                 Text(
-                    draft.positionText() ?: "Kein Standort",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.testTag("location_position")
+                    when {
+                        isNameTaken -> "Diesen Namen gibt es schon"
+                        location.id == 0L -> "Z. B. Zweigstelle oder Kunde X"
+                        else -> "Gilt auch für alle vorhandenen Einträge"
+                    }
                 )
-                if (location.id != 0L) {
-                    Text(
-                        "Eine Änderung gilt auch für vorhandene Einträge. Nach einem Umzug lege den Ort neu an." +
-                            if (location.isHome) " Eingetragene Straßenstrecken bleiben gleich." else "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            },
+            modifier = Modifier.fillMaxWidth().testTag("location_name")
+        )
+        if (location.id == 0L) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = draft.isHome,
+                    onCheckedChange = { draft = draft.copy(isHome = it) },
+                    modifier = Modifier.testTag("location_home")
+                )
+                Text("Zuhause (keine Anreise)", style = MaterialTheme.typography.bodyMedium)
+            }
+            if (draft.isHome && currentHome != null) {
+                Text(
+                    "Ersetzt '${currentHome.name}'. Das bisherige Zuhause wird archiviert und verliert seinen NFC-Tag, vorhandene Einträge bleiben gleich. Straßenstrecken ab dem neuen Zuhause trägst du bei den Arbeitsstätten ein.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("location_replaces_home")
+                )
+            }
+        }
+
+        Text("Standort", style = MaterialTheme.typography.labelMedium)
+        Text(
+            draft.positionText() ?: "Kein Standort",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag("location_position")
+        )
+        if (location.id != 0L) {
+            Text(
+                "Eine Änderung gilt auch für vorhandene Einträge. Nach einem Umzug lege den Ort neu an." +
+                    if (location.isHome) " Eingetragene Straßenstrecken bleiben gleich." else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        OutlinedButton(
+            onClick = { showPicker = true },
+            modifier = Modifier.testTag("location_set_position")
+        ) { Text(if (draft.positionText() == null) "Standort festlegen" else "Standort ändern") }
+
+        if (!draft.isHome && roadHomes.isNotEmpty()) {
+            Text("Straßenstrecke", style = MaterialTheme.typography.labelMedium)
+            Text(
+                "Kürzeste Straßenverbindung, einfache Fahrt. Ohne Angabe zeigt die App die Luftlinie.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            roadHomes.forEach { home ->
+                RoadDistanceField(
+                    home = home,
+                    text = roadTexts.getValue(home.id),
+                    straightLineKm = draft.distanceKmTo(home),
+                    onChange = { roadTexts[home.id] = it }
+                )
+            }
+        }
+
+        // An archived location must not stamp
+        if (!location.isArchived) {
+            Text("NFC-Tag", style = MaterialTheme.typography.labelMedium)
+            Text(
+                if (tagReader.isReading) "Tag ans Handy halten …" else draft.tagText() ?: "Kein Tag",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("location_tag")
+            )
+            others.findByTag(draft.tagUid)?.let {
+                Text(
+                    "Gehört bisher zu '${it.name}' und zieht beim Speichern hierher um.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            tagError?.let { ErrorText(it) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
-                    onClick = { showPicker = true },
-                    modifier = Modifier.testTag("location_set_position")
-                ) { Text(if (draft.positionText() == null) "Standort festlegen" else "Standort ändern") }
-
-                if (!draft.isHome && roadHomes.isNotEmpty()) {
-                    Text("Straßenstrecke", style = MaterialTheme.typography.labelMedium)
-                    Text(
-                        "Kürzeste Straßenverbindung, einfache Fahrt. Ohne Angabe zeigt die App die Luftlinie.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    roadHomes.forEach { home ->
-                        RoadDistanceField(
-                            home = home,
-                            text = roadTexts.getValue(home.id),
-                            straightLineKm = draft.distanceKmTo(home),
-                            onChange = { roadTexts[home.id] = it }
-                        )
-                    }
-                }
-
-                // An archived location must not stamp
-                if (!location.isArchived) {
-                    Text("NFC-Tag", style = MaterialTheme.typography.labelMedium)
-                    Text(
-                        if (tagReader.isReading) "Tag ans Handy halten …" else draft.tagText() ?: "Kein Tag",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.testTag("location_tag")
-                    )
-                    others.findByTag(draft.tagUid)?.let {
-                        Text(
-                            "Gehört bisher zu '${it.name}' und zieht beim Speichern hierher um.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    tagError?.let { ErrorText(it) }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                if (tagReader.isReading) tagReader.stop() else tagError = tagReader.start()
-                            },
-                            modifier = Modifier.testTag("location_read_tag")
-                        ) { Text(if (tagReader.isReading) "Nicht einlesen" else "Tag einlesen") }
-                        if (draft.tagText() != null && !tagReader.isReading) {
-                            OutlinedButton(
-                                onClick = { draft = draft.copy(tagUid = "") },
-                                modifier = Modifier.testTag("location_remove_tag")
-                            ) { Text("Entfernen") }
-                        }
-                    }
+                    onClick = {
+                        if (tagReader.isReading) tagReader.stop() else tagError = tagReader.start()
+                    },
+                    modifier = Modifier.testTag("location_read_tag")
+                ) { Text(if (tagReader.isReading) "Nicht einlesen" else "Tag einlesen") }
+                if (draft.tagText() != null && !tagReader.isReading) {
+                    OutlinedButton(
+                        onClick = { draft = draft.copy(tagUid = "") },
+                        modifier = Modifier.testTag("location_remove_tag")
+                    ) { Text("Entfernen") }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val roadKm = if (draft.isHome) emptyMap() else roadTexts.mapValues { parseRoadKm(it.value) }
-                    onSave(draft.copy(name = draft.name.trim()), roadKm)
-                },
-                enabled = draft.name.isNotBlank() && !isNameTaken &&
-                    (draft.isHome || roadTexts.values.all { it.isBlank() || parseRoadKm(it) != null }),
-                modifier = Modifier.testTag("save_location")
-            ) { Text("Speichern") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
-    )
+        }
+    }
 
     if (showPicker) {
         LocationPickerDialog(

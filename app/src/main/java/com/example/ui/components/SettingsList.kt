@@ -114,15 +114,14 @@ fun DeleteButton(description: String, onClick: () -> Unit, testTag: String) {
 
 @Composable
 fun DeleteSettingDialog(title: String, text: String, onConfirm: () -> Unit, onDismiss: () -> Unit, confirmTestTag: String) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.testTag(confirmTestTag)) {
-                Text("Löschen", color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
-    )
+    AppDialog(
+        title = title,
+        onDismiss = onDismiss,
+        confirmText = "Löschen",
+        onConfirm = onConfirm,
+        isDestructive = true,
+        confirmTestTag = confirmTestTag
+    ) {
+        Text(text)
+    }
 }
