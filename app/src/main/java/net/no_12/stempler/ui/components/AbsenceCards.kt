@@ -1,8 +1,6 @@
 package net.no_12.stempler.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -13,81 +11,42 @@ import androidx.compose.ui.unit.dp
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
-import java.util.Locale
+import net.no_12.stempler.util.TimeUtils
 
+/** Tapping it opens the editor. */
 @Composable
 fun AbsenceCard(
     absence: Absence,
     absencesOfDay: List<Absence>,
     schedule: WorkSchedule,
-    onDelete: () -> Unit,
+    onEdit: () -> Unit,
     selection: CardSelection? = null
 ) {
     val effectiveDays = WorkBalance.absenceDays(absence, schedule, absencesOfDay)
 
-    AppCard(modifier = Modifier.testTag("absence_card_${absence.id}"), isCompact = true, selection = selection) {
-        Row(
-            // As high as with the buttons, which are missing while selecting
-            modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Badge(
-                        containerColor = absence.type.mark().color(),
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ) {
-                        Text(absence.type.displayName, fontWeight = FontWeight.Bold)
-                    }
-                    if (absence.isHalfDay) {
-                        Badge(containerColor = MaterialTheme.colorScheme.secondaryContainer) {
-                            Text("Halber Tag")
-                        }
-                    }
-                }
-
-                if (absence.notes.isNotBlank()) {
-                    HintText(absence.notes)
-                }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = String.format(Locale.GERMAN, "%.1f d", effectiveDays),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                if (selection?.isActive != true) IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.padding(start = 8.dp).size(36.dp).testTag("delete_absence_btn_${absence.id}")
-                ) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = "Löschen",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun DeleteAbsenceDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AppDialog(
-        title = "Abwesenheit löschen",
-        onDismiss = onDismiss,
-        confirmText = "Löschen",
-        onConfirm = onConfirm,
-        isDestructive = true,
-        confirmTestTag = "confirm_delete_absence_btn",
-        dismissTestTag = "cancel_delete_absence_btn"
+    AppCard(
+        modifier = Modifier.testTag("absence_card_${absence.id}"),
+        isCompact = true,
+        spacing = 4.dp,
+        onClick = onEdit,
+        selection = selection
     ) {
-        Text("Möchtest du diese Abwesenheit löschen?")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) {
+                Badge(
+                    containerColor = absence.type.mark().color(),
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ) {
+                    Text(absence.type.displayName, fontWeight = FontWeight.Bold)
+                }
+            }
+            Text(
+                text = TimeUtils.formatDaysWithUnit(effectiveDays),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            if (selection?.isActive != true) EditMark()
+        }
+        if (absence.notes.isNotBlank()) HintText(absence.notes)
     }
 }

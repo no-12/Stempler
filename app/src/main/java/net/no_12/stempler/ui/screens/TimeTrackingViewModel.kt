@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import net.no_12.stempler.data.backup.AutoBackupState
 import net.no_12.stempler.data.model.Absence
-import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.UserProfile
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
@@ -49,7 +48,6 @@ data class TimeTrackingUiState(
     val schedule: WorkSchedule = WorkSchedule(),
     val todayAbsences: List<Absence> = emptyList(),
     val locations: List<WorkLocation> = emptyList(),
-    val roadDistances: List<RoadDistance> = emptyList(),
     val suggestion: DevicePlace? = null,
     val locatingIds: Set<Long> = emptySet(),
     val backupFailure: String? = null
@@ -102,13 +100,11 @@ class TimeTrackingViewModel(
         },
         repository.allAbsences,
         repository.allLocations,
-        repository.roadDistances,
         combine(placeSuggester.suggestion, clockIn.locating, autoBackup, ::Device)
-    ) { state, absences, locations, roadDistances, device ->
+    ) { state, absences, locations, device ->
         state.copy(
             todayAbsences = absences.filter { it.date == state.today },
             locations = locations,
-            roadDistances = roadDistances,
             suggestion = device.suggestion,
             locatingIds = device.locatingIds,
             backupFailure = device.autoBackup.failure.takeIf { device.autoBackup.isOverdue(System.currentTimeMillis()) }

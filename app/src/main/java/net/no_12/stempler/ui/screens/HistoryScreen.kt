@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import net.no_12.stempler.data.model.Absence
-import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.ui.components.AbsenceCard
@@ -131,7 +130,8 @@ fun HistoryTab(viewModel: HistoryViewModel = viewModel(), editViewModel: EntryEd
         onManualAdd = viewModel::addSession,
         onAddAbsence = viewModel::addAbsences,
         onDeleteAbsence = editViewModel::deleteAbsence,
-        onDeleteEntries = editViewModel::deleteEntries
+        onDeleteEntries = editViewModel::deleteEntries,
+        onUpdateAbsence = editViewModel::updateAbsence
     )
 }
 
@@ -143,7 +143,8 @@ fun HistoryScreen(
     onManualAdd: (WorkSession) -> Unit,
     onAddAbsence: (AbsenceInput) -> Unit,
     onDeleteAbsence: (Long) -> Unit,
-    onDeleteEntries: (EntrySelection) -> Unit
+    onDeleteEntries: (EntrySelection) -> Unit,
+    onUpdateAbsence: (Absence) -> Unit
 ) {
     val locations = state.locations
     val entryEdit = rememberEntryEditState()
@@ -155,17 +156,17 @@ fun HistoryScreen(
         absences = state.absences,
         today = state.today,
         locations = locations,
-        roadDistances = state.roadDistances,
         schedule = state.schedule,
         onAddSession = { newSessionDate = it },
         onEditSession = { entryEdit.edit(it) },
-        onDeleteSession = { entryEdit.toDelete = it },
         onAddAbsence = { newAbsenceDate = it },
-        onDeleteAbsence = { entryEdit.absenceToDelete = it },
+        onEditAbsence = { entryEdit.edit(it) },
         onDeleteEntries = onDeleteEntries
     )
 
-    EntryEditDialogs(entryEdit, state.sessions, locations, onUpdateSession, onDeleteSession, onDeleteAbsence)
+    EntryEditDialogs(
+        entryEdit, state.sessions, state.absences, locations, onUpdateSession, onDeleteSession, onUpdateAbsence, onDeleteAbsence
+    )
 
     val activeLocations = locations.filter { !it.isArchived }
     val defaultLocation = activeLocations.firstOrNull { !it.isHome } ?: activeLocations.firstOrNull()
@@ -230,13 +231,11 @@ internal fun HistoryContent(
     absences: List<Absence>,
     today: String,
     locations: List<WorkLocation>,
-    roadDistances: List<RoadDistance>,
     schedule: WorkSchedule,
     onAddSession: (date: String) -> Unit,
     onEditSession: (WorkSession) -> Unit,
-    onDeleteSession: (WorkSession) -> Unit,
     onAddAbsence: (date: String) -> Unit,
-    onDeleteAbsence: (Absence) -> Unit,
+    onEditAbsence: (Absence) -> Unit,
     onDeleteEntries: (EntrySelection) -> Unit
 ) {
     // Null unless entries are being selected
@@ -338,7 +337,7 @@ internal fun HistoryContent(
                     day.absences.forEach { absence ->
                         AbsenceCard(
                             absence, day.absences, schedule,
-                            onDelete = { onDeleteAbsence(absence) },
+                            onEdit = { onEditAbsence(absence) },
                             selection = CardSelection(
                                 isActive = selection != null,
                                 isSelected = selection != null && absence.id in selection.absenceIds,
@@ -350,10 +349,8 @@ internal fun HistoryContent(
                         WorkSessionCard(
                             session = session,
                             locations = locations,
-                            roadDistances = roadDistances,
                             roundingMode = schedule.roundingAt(session.date),
                             onEdit = onEditSession,
-                            onDelete = onDeleteSession,
                             selection = CardSelection(
                                 isActive = selection != null,
                                 isSelected = selection != null && session.id in selection.sessionIds,
@@ -458,9 +455,13 @@ private fun DayHeader(
     isSelected: Boolean
 ) {
     val summary = buildList {
-        if (day.sessions.isNotEmpty()) {
+        // A single entry shows its time itself
+        if (day.sessions.size > 1) {
             val workedTime = day.sessions.workedTime(schedule)
-            add("${TimeUtils.formatDuration(workedTime.netMinutes)} | ${TimeUtils.formatDecimalHours(workedTime.roundedHours)}")
+            add(TimeUtils.formatDuration(workedTime.netMinutes))
+            if (workedTime.roundedMinutes != workedTime.netMinutes) {
+                add("gerundet ${TimeUtils.formatDuration(workedTime.roundedMinutes)}")
+            }
         }
         schedule.holidayAt(day.date)?.let { add(it) }
     }

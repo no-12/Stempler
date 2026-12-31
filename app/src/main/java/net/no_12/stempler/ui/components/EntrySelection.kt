@@ -1,6 +1,7 @@
 package net.no_12.stempler.ui.components
 
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
@@ -8,14 +9,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.onLongClick
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.WorkSession
@@ -54,17 +50,19 @@ data class EntrySelection(
 /**
  * How a card takes part in a selection.
  *
- * @property isActive whether entries are being selected. Then a tap is enough, otherwise a long press starts it.
+ * @property isActive whether entries are being selected. Then a tap marks the card, otherwise a long press starts it.
  */
 data class CardSelection(val isActive: Boolean, val isSelected: Boolean, val onToggle: () -> Unit)
 
-@Composable
-internal fun Modifier.selectableCard(selection: CardSelection): Modifier {
-    val onToggle by rememberUpdatedState(selection.onToggle)
-    return if (selection.isActive) toggleable(selection.isSelected) { onToggle() }
-    else pointerInput(Unit) { detectTapGestures(onLongPress = { onToggle() }) }
-        .semantics { onLongClick("Auswählen") { onToggle(); true } }
-}
+@OptIn(ExperimentalFoundationApi::class)
+internal fun Modifier.selectableCard(selection: CardSelection, onClick: (() -> Unit)?): Modifier =
+    if (selection.isActive) toggleable(selection.isSelected) { selection.onToggle() }
+    else combinedClickable(
+        onClickLabel = "Bearbeiten",
+        onLongClickLabel = "Auswählen",
+        onLongClick = selection.onToggle,
+        onClick = onClick ?: {}
+    )
 
 @Composable
 fun SelectionBar(selection: EntrySelection, onDelete: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {

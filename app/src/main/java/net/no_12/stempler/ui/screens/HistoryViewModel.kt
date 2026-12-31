@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import net.no_12.stempler.data.model.Absence
-import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.UserProfile
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
@@ -23,8 +22,7 @@ data class HistoryUiState(
     val absences: List<Absence> = emptyList(),
     val profile: UserProfile = UserProfile(),
     val schedule: WorkSchedule = WorkSchedule(),
-    val locations: List<WorkLocation> = emptyList(),
-    val roadDistances: List<RoadDistance> = emptyList()
+    val locations: List<WorkLocation> = emptyList()
 )
 
 class HistoryViewModel(
@@ -38,10 +36,9 @@ class HistoryViewModel(
         ) { today, sessions, absences, profile, schedule ->
             HistoryUiState(today, sessions, absences, profile, schedule)
         },
-        repository.allLocations,
-        repository.roadDistances
-    ) { state, locations, roadDistances ->
-        state.copy(locations = locations, roadDistances = roadDistances)
+        repository.allLocations
+    ) { state, locations ->
+        state.copy(locations = locations)
     }.asScreenState(viewModelScope)
 
     fun addSession(session: WorkSession) {

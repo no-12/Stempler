@@ -16,6 +16,8 @@ import org.robolectric.annotation.Config
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
+import net.no_12.stempler.data.model.CommuteDistance
+import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.commuteDistance
 import net.no_12.stempler.data.repository.WorkRepository
 
@@ -158,4 +160,10 @@ class LocationRepositoryTest {
         assertTrue(repository.restoreLocation(repository.allLocations.first().single { it.id == old }))
         assertEquals(old, repository.getActiveLocations().single { it.isHome }.id)
     }
+}
+
+/** Distance between the location and the home of [session], null at home or if nothing is known. */
+private fun List<WorkLocation>.commuteDistance(session: WorkSession, roads: List<RoadDistance>): CommuteDistance? {
+    val location = firstOrNull { it.id == session.locationId }?.takeIf { !it.isHome } ?: return null
+    return firstOrNull { it.id == session.homeId }?.let { location.commuteDistance(it, roads) }
 }

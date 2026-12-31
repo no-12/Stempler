@@ -97,6 +97,8 @@ class WorkPeriodRepositoryTest {
         repository.deleteEntries(setOf(session.id), absences().take(2).map { it.id }.toSet())
         assertEquals(listOf("2026-06-08", "2026-06-05"), absences().map { it.date })
         assertEquals(listOf("2026-06-02"), repository.allSessions.first().map { it.date })
+        repository.updateAbsence(absences().first().copy(type = AbsenceType.KRANKHEIT, notes = "Attest"))
+        assertEquals(listOf(AbsenceType.KRANKHEIT to "Attest", AbsenceType.URLAUB to ""), absences().map { it.type to it.notes })
         repository.deleteAbsence(absences().first().id)
         assertEquals(listOf("2026-06-05"), absences().map { it.date })
     }

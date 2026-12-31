@@ -62,7 +62,7 @@ class TimeTrackingScreenTest {
         ),
         liveDurationSeconds = liveSeconds,
         onStartWork = {}, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onEndForgottenWork = { endedForgotten++ },
-        onUpdateSession = { _, _ -> }, onDeleteSession = {}, onDeleteAbsence = { deletedAbsence = it }, onRefreshLocation = {}, onSavePeriod = { savedPeriod = it }
+        onUpdateSession = { _, _ -> }, onDeleteSession = {}, onDeleteAbsence = { deletedAbsence = it }, onRefreshLocation = {}, onSavePeriod = { savedPeriod = it }, onUpdateAbsence = {}
     )
 
     @Test
@@ -112,6 +112,7 @@ class TimeTrackingScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h470dp") // text fields of dialogs never settle on wider screens in Robolectric
     fun `absences of today are listed and count as recorded`() {
         val period = WorkPeriod(dailyTargetHours = 7.5)
         var sessions by mutableStateOf(listOf(WorkSession(1, "2026-09-22", 0, 130 * 60_000L, locationId = 1)))
@@ -125,8 +126,9 @@ class TimeTrackingScreenTest {
         absences = absences("2026-09-22")
         summary("Erfasst").assertTextEquals("Erfasst", "7h 30m")
         compose.onNodeWithTag("time_tracking_screen").performScrollToNode(hasTestTag("absence_card_1"))
-        compose.onNodeWithTag("delete_absence_btn_1").performClick()
-        compose.onNodeWithTag("confirm_delete_absence_btn").performClick()
+        compose.onNodeWithTag("absence_card_1").performClick()
+        compose.onNodeWithTag("delete_entry").performClick()
+        compose.onNodeWithTag("confirm_delete_button").performClick()
         assertEquals(1L, deletedAbsence)
         absences = emptyList()
         compose.onNodeWithTag("credited_today").assertDoesNotExist()
@@ -177,7 +179,7 @@ class TimeTrackingScreenTest {
             TimeTrackingScreen(
                 TimeTrackingUiState("2026-09-22", locations = places, suggestion = suggestion), 0,
                 onStartWork = { started += it?.id },
-                {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}
+                {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}
             )
         }
         compose.onNodeWithText("Per Standort erkannt: Office").assertExists()
@@ -209,7 +211,7 @@ class TimeTrackingScreenTest {
             CompositionLocalProvider(LocalShowPlaceWarnings provides showWarnings) {
                 TimeTrackingScreen(
                     shown, 0, onStartWork = {},
-                    {}, {}, {}, {}, { _, after -> saved = after }, {}, {}, {}, {}
+                    {}, {}, {}, {}, { _, after -> saved = after }, {}, {}, {}, {}, {}
                 )
             }
         }
@@ -251,7 +253,7 @@ class TimeTrackingScreenTest {
                     "2026-09-23", sessions = listOf(session), uncheckedSessions = listOf(session), locations = listOf(WorkLocation(1, "Office"))
                 ),
                 0, onStartWork = {},
-                {}, {}, {}, {}, { _, after -> saved += after }, {}, {}, {}, {}
+                {}, {}, {}, {}, { _, after -> saved += after }, {}, {}, {}, {}, {}
             )
         }
         fun saveFrom(button: String) {
@@ -290,7 +292,7 @@ class TimeTrackingScreenTest {
         compose.setContent {
             TimeTrackingScreen(
                 TimeTrackingUiState("2026-09-22", locations = locations, suggestion = DevicePlace.Unknown.NO_PERMISSION), 0,
-                onStartWork = {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}
+                onStartWork = {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}
             )
         }
         compose.onNodeWithText("Arbeitsort wählen").assertExists()

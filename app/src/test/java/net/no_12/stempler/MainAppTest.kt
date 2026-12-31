@@ -195,7 +195,7 @@ class MainAppTest {
     }
 
     @Test
-    @Config(qualifiers = "de-w411dp-h891dp")
+    @Config(qualifiers = "de-w320dp-h891dp")
     fun `all tabs show the same data and changes reach every one of them`() {
         waitFor("time_tracking_screen")
         compose.onNodeWithTag("select_workplace_Büro").performScrollTo().performClick()
@@ -204,13 +204,15 @@ class MainAppTest {
 
         open("history")
         waitFor("session_card_1")
-        compose.onNodeWithTag("delete_session_btn_1").performScrollTo().performClick()
+        compose.onNodeWithTag("session_card_1").performScrollTo().performClick()
+        compose.onNodeWithTag("delete_entry").performClick()
         compose.onNodeWithTag("confirm_delete_button").performClick()
         compose.waitUntil(20_000) { compose.onAllNodesWithTag("session_card_1").fetchSemanticsNodes().isEmpty() }
         compose.waitUntil(20_000) { compose.onAllNodesWithText("Rückgängig").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Rückgängig").performClick()
         waitFor("session_card_1")
-        compose.onNodeWithTag("delete_session_btn_1").performScrollTo().performClick()
+        compose.onNodeWithTag("session_card_1").performScrollTo().performClick()
+        compose.onNodeWithTag("delete_entry").performClick()
         compose.onNodeWithTag("confirm_delete_button").performClick()
         compose.waitUntil(20_000) { compose.onAllNodesWithTag("session_card_1").fetchSemanticsNodes().isEmpty() }
 

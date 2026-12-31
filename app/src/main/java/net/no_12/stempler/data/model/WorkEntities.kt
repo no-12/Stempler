@@ -166,12 +166,6 @@ fun WorkLocation.commuteDistance(home: WorkLocation, roads: List<RoadDistance>):
     roads.firstOrNull { it.homeId == home.id && it.locationId == id }?.let { CommuteDistance(it.km, isRoad = true) }
         ?: distanceKmTo(home)?.let { CommuteDistance(it, isRoad = false) }
 
-/** Distance between the location and the home of [session], null at home or if nothing is known. */
-fun List<WorkLocation>.commuteDistance(session: WorkSession, roads: List<RoadDistance>): CommuteDistance? {
-    val location = firstOrNull { it.id == session.locationId }?.takeIf { !it.isHome } ?: return null
-    return firstOrNull { it.id == session.homeId }?.let { location.commuteDistance(it, roads) }
-}
-
 /** Straight line. */
 fun WorkLocation.distanceKmTo(other: WorkLocation): Double? =
     TimeUtils.calculateDistanceKm(latitude, longitude, other.latitude, other.longitude)

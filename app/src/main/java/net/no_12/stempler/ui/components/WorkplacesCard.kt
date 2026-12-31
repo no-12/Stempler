@@ -44,7 +44,7 @@ fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary
         modifier = Modifier.testTag("workplaces_card"),
         title = "Arbeitsorte & Steuererklärung",
         actions = {
-            IconButton(onClick = { showInfo = !showInfo }, modifier = Modifier.size(32.dp).testTag("tax_info_toggle")) {
+            IconButton(onClick = { showInfo = !showInfo }, modifier = Modifier.size(40.dp).testTag("tax_info_toggle")) {
                 Icon(
                     if (showInfo) Icons.Filled.Info else Icons.Outlined.Info,
                     contentDescription = if (showInfo) "Erklärung ausblenden" else "Erklärung einblenden"

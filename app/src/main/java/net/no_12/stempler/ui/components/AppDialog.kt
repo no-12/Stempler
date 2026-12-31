@@ -4,6 +4,8 @@ import android.view.WindowManager
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,6 +27,7 @@ import androidx.compose.ui.window.DialogWindowProvider
  *
  * @param confirmText null if the content itself confirms, then there is only the button to dismiss
  * @param isDestructive whether confirming deletes something
+ * @param onDelete for dialogs that edit something, shown as a button next to the title
  */
 @Composable
 fun AppDialog(
@@ -37,11 +40,19 @@ fun AppDialog(
     confirmTestTag: String = "confirm_dialog",
     dismissText: String = "Abbrechen",
     dismissTestTag: String = "dismiss_dialog",
+    onDelete: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f))
+                if (onDelete != null) IconButton(onClick = onDelete, modifier = Modifier.testTag("delete_entry")) {
+                    Icon(Icons.Default.Delete, contentDescription = "Löschen", tint = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),

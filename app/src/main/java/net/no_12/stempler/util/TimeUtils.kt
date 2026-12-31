@@ -53,6 +53,9 @@ object TimeUtils {
     /** "30", "26,5" or "29,83": no more decimals than needed. */
     fun formatDays(days: Double): String = formatDecimal(days, maxDecimals = 2)
 
+    /** E.g. "1 Tag" or "0,5 Tage". */
+    fun formatDaysWithUnit(days: Double): String = "${formatDays(days)} ${if (days == 1.0) "Tag" else "Tage"}"
+
     /** Text for an input field: not rounded, so that saving an untouched field does not change the value. */
     fun formatForInput(value: Double): String = formatDecimal(value, maxDecimals = 12)
 
