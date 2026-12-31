@@ -1,5 +1,11 @@
 package net.no_12.stempler
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -56,7 +62,16 @@ class ProfileScreenTest {
     private var savedRoadKm: Map<Long, Double?>? = null
     private var deletedLocation: WorkLocation? = null
 
+    private val screen = object : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
+    }
+
     private fun showProfile() = compose.setContent {
+        CompositionLocalProvider(LocalLifecycleOwner provides screen) { Profile() }
+    }
+
+    @Composable
+    private fun Profile() {
         ProfileScreen(
             ProfileUiState(
                 today = "2026-12-29",
@@ -95,6 +110,16 @@ class ProfileScreenTest {
 
     private val full = WorkPeriod(id = 1)
     private val part = WorkPeriod(id = 2, validFrom = "2026-07-01", dailyTargetHours = 6.0, yearlyVacationAllowance = 24)
+
+    @Test
+    fun `reading a tag ends in the background`() {
+        showProfile()
+        tagReading = TagReading(TagTarget.AnyPlace)
+        compose.runOnIdle { screen.lifecycle.currentState = Lifecycle.State.STARTED }
+        assertEquals(TagTarget.AnyPlace, compose.runOnIdle { tagReading.target })
+        compose.runOnIdle { screen.lifecycle.currentState = Lifecycle.State.CREATED }
+        assertEquals(TagReading(), compose.runOnIdle { tagReading })
+    }
 
     @Test
     fun `transport is saved at once`() {

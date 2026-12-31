@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import net.no_12.stempler.data.model.Transport
@@ -76,8 +77,9 @@ fun ProfileScreen(
     val deviceCoordinates = state.deviceCoordinates
     val tagReading = state.tagReading
     val themeMode = state.themeMode
-    DisposableEffect(Unit) {
-        onDispose { onStopReadingTag() }
+    // Also in the background: a tag scanned later is meant to stamp
+    LifecycleStartEffect(Unit) {
+        onStopOrDispose { onStopReadingTag() }
     }
 
     LazyColumn(

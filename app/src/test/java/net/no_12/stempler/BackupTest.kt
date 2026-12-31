@@ -168,6 +168,8 @@ class BackupTest {
         check("absences, Nummer 1: unbekannter Wert in type", "'URLAUB'", "'Ferien'")
         check("work_sessions, Nummer 20: ungültiges Datum", "(20, '2026-06-10'", "(20, '10.06.2026'")
         check("absences, Nummer 1: ungültiges Datum", "'2026-07-01'", "'2026-07-32'")
+        check("absences, Nummer 1: ungültiges Datum", "'2026-07-01'", "'9026-07-01'")
+        check("work_sessions, Nummer 20: ungültiges Datum", "(20, '2026-06-10'", "(20, '0026-06-10'")
         check("work_periods, Nummer 2: ungültiger Verfall", "'02-29'", "'31.03.'")
         check("work_periods, Nummer 1: ungültige Wochentage", "'1,3'", "'Mo,Mi'")
         check("vacation_adjustments, Nummer 2025: ungültiger Wert in days", "(2025, -1.5)", "(2025, 'viel')")
@@ -194,6 +196,18 @@ class BackupTest {
             .replace("BEGIN TRANSACTION;", "BEGIN TRANSACTION;\nCREATE TABLE android_metadata (locale TEXT);\nINSERT INTO android_metadata VALUES('de_DE');")
             .replace("COMMIT;", "DELETE FROM sqlite_sequence;\nINSERT INTO sqlite_sequence VALUES('absences',3);\nCOMMIT;")
         assertEquals(everything, read("\uFEFF$other"))
+    }
+
+    @Test
+    fun `text that newer programs write with escapes is decoded`() {
+        val dump = dump()
+        fun withNote(old: String, new: String) = dump.also { assertTrue(old, old in it) }.replace(old, new)
+        fun note(literal: String) = read(withNote("'n1'", literal)).absences.single { it.id == 2L }.notes
+        assertEquals("It's\r\na \\ 'b' 😀 ä", note("unistr('It''s\\u000d\\u000aa \\\\ \\u0027b'' \\U0001f600 \\00e4')"))
+        assertEquals("unistr('\\u000a')", note("'unistr(''\\u000a'')'"))
+        listOf("unistr('\\x')", "unistr('\\U00110000')", "unistr('\\u0000')", "unistr('a'").forEach {
+            assertRejected("beschädigt", withNote("'n1'", it))
+        }
     }
 
     @Test

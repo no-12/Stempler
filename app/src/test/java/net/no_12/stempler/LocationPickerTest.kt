@@ -1,5 +1,6 @@
 package net.no_12.stempler
 
+import kotlinx.coroutines.CompletableDeferred
 import android.Manifest
 import android.app.Application
 import androidx.compose.ui.geometry.Offset
@@ -42,6 +43,7 @@ class LocationPickerTest {
 
     private var saved: Pair<Double, Double>? = null
     private var devicePosition: Pair<Double, Double>? = null
+    private var locate: suspend () -> Pair<Double, Double>? = { devicePosition }
     private var search: suspend (String) -> List<FoundAddress> = { emptyList() }
 
     private fun showPicker(location: WorkLocation = WorkLocation(1, "Office")) = compose.setContent {
@@ -49,7 +51,7 @@ class LocationPickerTest {
             location = location,
             deviceCoordinates = null,
             homeCoordinates = null,
-            onLocateDevice = { devicePosition },
+            onLocateDevice = { locate() },
             onSearchAddress = { search(it) },
             onDismiss = {},
             onSave = { latitude, longitude -> saved = latitude to longitude }
@@ -104,6 +106,21 @@ class LocationPickerTest {
         compose.onNodeWithTag("location_map").performTouchInput { doubleClick(center) }
         compose.mainClock.advanceTimeBy(1000)
         assertEquals(pinched, longitudeAt100(), pinched * 0.05)
+    }
+
+    @Test
+    fun `a late position does not replace typed coordinates`() {
+        val position = CompletableDeferred<Pair<Double, Double>>()
+        locate = { position.await() }
+        shadowOf(ApplicationProvider.getApplicationContext<Application>())
+            .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        showPicker()
+        compose.onNodeWithTag("map_my_location").performClick()
+        compose.onNodeWithTag("map_lat_input").performTextReplacement("50,5")
+        compose.onNodeWithTag("map_lng_input").performTextReplacement("7,5")
+        position.complete(52.0 to 13.0)
+        compose.waitForIdle()
+        assertEquals(50.5 to 7.5, save())
     }
 
     @Test

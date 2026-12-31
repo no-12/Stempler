@@ -25,13 +25,22 @@ import net.no_12.stempler.data.model.registeredTags
 import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.WorkSchedule
+import net.no_12.stempler.domain.shortenedMessage
+import net.no_12.stempler.domain.shortenedTo
 import net.no_12.stempler.util.Dates
+
+/** @property shortened entries as they were before, which covered the time of clocking in and now end there */
+data class StartedWork(val session: WorkSession, val shortened: List<WorkSession>)
+
+/** One line for each shortened entry, to add to the message about clocking in. */
+fun StartedWork.shortenedMessages(): String =
+    shortened.joinToString("") { "\n" + shortenedMessage(it, session.startTimeMillis) }
 
 /** Outcome of an RFID / NFC tag scan. */
 sealed interface TagScanResult {
     /** @property forgotten the previous session, which was ended first because clocking out was forgotten */
     data class Started(
-        val session: WorkSession,
+        val work: StartedWork,
         val location: WorkLocation,
         val isPlaceFixedByTag: Boolean,
         val forgotten: WorkSession?
@@ -214,15 +223,20 @@ class WorkRepository(private val db: WorkDatabase) {
         isUsed
     }
 
-    /** Starts a session, or returns null if one is already running. */
+    /**
+     * Starts a session, or returns null if one is already running. Clocking in always works: an entry
+     * that covers the current time ends now, otherwise the time would count twice.
+     */
     suspend fun startWork(
         locationId: Long,
         tagUid: String? = null,
         transportation: Transport? = null
-    ): WorkSession? = db.withTransaction {
+    ): StartedWork? = db.withTransaction {
         if (sessionDao.getActiveSession() != null) return@withTransaction null
 
         val now = System.currentTimeMillis()
+        val covering = sessionDao.getSessionsAt(now)
+        covering.forEach { sessionDao.updateSession(it.shortenedTo(now)) }
 
         val session = WorkSession(
             date = Dates.today(),
@@ -236,7 +250,7 @@ class WorkRepository(private val db: WorkDatabase) {
             triggeredByTagUid = tagUid
         ).withHome()
         val id = sessionDao.insertSession(session)
-        session.copy(id = id)
+        StartedWork(session.copy(id = id), covering)
     }
 
     suspend fun isRegisteredTag(tagUid: String): Boolean =

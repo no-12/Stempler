@@ -20,7 +20,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 
 **Kalender**
 - Kalender und Liste mit Arbeitszeiten, Urlaub, Krankheit, Sonderurlaub und Feiertagen.
-- Einträge legt man über den ausgewählten Tag an. Ein leeres Enddatum bedeutet: gleich Startdatum. Einträge dürfen sich zeitlich nicht überschneiden.
+- Einträge legt man über den ausgewählten Tag an. Ein leeres Enddatum bedeutet: gleich Startdatum. Einträge dürfen sich zeitlich nicht überschneiden. Stempelt man während einer schon eingetragenen Zeit ein, endet dieser Eintrag dort.
 - Transportmittel je Eintrag: Auto (eigenes oder Dienstwagen), Fahrrad, Mitfahrt, Motorrad, öffentliche Verkehrsmittel oder zu Fuß.
 - „Weg weicht ab“ für Tage ohne normalen Hin- und Rückweg: nur Hinweg, nur Rückweg oder kein Weg ab Zuhause.
 
@@ -32,7 +32,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 **Einstellungen**
 - Arbeitszeit in Zeiträumen mit „gültig ab“: Soll, Arbeitstage, Rundung, Bundesland, Jahresurlaub, Verfall von Resturlaub und erste Tätigkeitsstätte.
 - Urlaubsanspruch je Jahr, monatsweise berechnet, mit automatischem Übertrag und Zusatztagen.
-- Krankheitstage im Urlaub verbrauchen keinen Urlaub. Dafür trägt man die Krankheit zusätzlich zum Urlaub ein.
+- Krankheit und Sonderurlaub im Urlaub verbrauchen keinen Urlaub. Dafür trägt man sie zusätzlich zum Urlaub ein.
 - Arbeitsorte mit Standort, NFC-Tag und Straßenstrecke ab Zuhause. Es gibt genau ein aktives Zuhause, frühere Orte bleiben archiviert.
 - Datensicherung: Export aller Daten als SQL-Datei, die jeder Texteditor und jedes SQLite-Programm lesen kann (z. B. `sqlite3 stempler.db < stempler-2026-12-30.sql`). Der Import prüft die Datei und ersetzt nach einer Rückfrage alles. Die Datei ist nicht verschlüsselt.
 - Darstellung hell, dunkel oder wie das System.

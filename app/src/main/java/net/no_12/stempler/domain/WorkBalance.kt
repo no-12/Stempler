@@ -88,7 +88,7 @@ object WorkBalance {
 
     /**
      * Absence days of [type] in the period. Only the user's work days count, no public holidays.
-     * Being sick during a vacation does not use it up.
+     * Being sick or on special leave during a vacation does not use it up.
      */
     fun absenceDays(
         absences: List<Absence>,
@@ -99,12 +99,12 @@ object WorkBalance {
     ): Double {
         val absencesByDate = absences.filter { it.date in from..to }.groupBy { it.date }
         return absencesByDate.filterKeys { schedule.isWorkDay(it) }.values.sumOf { ofDay ->
-            val sickLeave = if (type == AbsenceType.URLAUB) ofDay.filter { it.type == AbsenceType.KRANKHEIT } else emptyList()
-            minOf(absentFraction(ofDay.filter { it.type == type }), 1.0 - absentFraction(sickLeave))
+            val (ofType, others) = ofDay.partition { it.type == type }
+            minOf(absentFraction(ofType), if (type == AbsenceType.URLAUB) 1.0 - absentFraction(others) else 1.0)
         }
     }
 
-    /** How much of a day a single absence counts. [others] are needed for sickness during a vacation. */
+    /** How much of a day a single absence counts. [others] are needed for other absences during a vacation. */
     fun absenceDays(absence: Absence, schedule: WorkSchedule, others: List<Absence> = emptyList()): Double =
         absenceDays(listOf(absence) + others.filter { it.type != absence.type }, absence.type, schedule, absence.date, absence.date)
 

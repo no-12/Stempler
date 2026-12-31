@@ -123,7 +123,8 @@ fun TimeTrackingScreen(
     // session keeps counting. The card itself would be skipped as long as the list is the same.
     val workedToday = todaySessions.workedTime(period.roundingMode)
     var showRfidDialog by rememberSaveable { mutableStateOf(false) }
-    var showTransportPrompt by rememberSaveable { mutableStateOf(false) }
+    // The place is fixed when clocking in was tapped, a suggestion that arrives later must not change it
+    var transportPromptLocationId by rememberSaveable { mutableStateOf<Long?>(null) }
     val entryEdit = rememberEntryEditState()
 
     LaunchedEffect(activeSession?.id) {
@@ -348,7 +349,7 @@ fun TimeTrackingScreen(
                                     if (selectedLocation == null) return@Button
                                     // If NOT working from home, prompt for transportation!
                                     if (!selectedLocation.isHome) {
-                                        showTransportPrompt = true
+                                        transportPromptLocationId = selectedLocation.id
                                     } else {
                                         onStartWork(selectedLocation, null)
                                     }
@@ -466,13 +467,13 @@ fun TimeTrackingScreen(
     }
 
     // Modal when user starts work from a location other than home
-    if (showTransportPrompt && selectedLocation != null) {
+    activeLocations.firstOrNull { it.id == transportPromptLocationId }?.let { location ->
         TransportSelectionDialog(
-            workplaceName = selectedLocation.name,
-            onDismiss = { showTransportPrompt = false },
+            workplaceName = location.name,
+            onDismiss = { transportPromptLocationId = null },
             onSelectTransport = { transport ->
-                showTransportPrompt = false
-                onStartWork(selectedLocation, transport)
+                transportPromptLocationId = null
+                onStartWork(location, transport)
             }
         )
     }

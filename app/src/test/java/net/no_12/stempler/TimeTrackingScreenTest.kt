@@ -1,5 +1,10 @@
 package net.no_12.stempler
 
+import androidx.compose.ui.test.onNodeWithText
+import net.no_12.stempler.location.SuggestionBasis
+import net.no_12.stempler.location.PlaceSuggestion
+import net.no_12.stempler.data.model.WorkLocation
+import net.no_12.stempler.data.model.Transport
 import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
@@ -105,6 +110,24 @@ class TimeTrackingScreenTest {
         Thread.sleep((start + 60_500 - System.currentTimeMillis()).coerceAtLeast(0))
         liveSeconds = 60
         summary("Erfasst").assertTextEquals("Erfasst", "0h 01m")
+    }
+
+    @Test
+    fun `a suggestion that arrives late does not change where the user clocks in`() {
+        val places = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"))
+        var suggestion by mutableStateOf<PlaceSuggestion?>(null)
+        var started: Pair<Long, Transport?>? = null
+        compose.setContent {
+            TimeTrackingScreen(
+                TimeTrackingUiState("2026-09-22", locations = places, suggestion = suggestion), 0,
+                onStartWork = { location, transport -> started = location.id to transport },
+                {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}
+            )
+        }
+        compose.onNodeWithTag("start_work_button").performClick()
+        suggestion = PlaceSuggestion(1, SuggestionBasis.POSITION)
+        compose.onNodeWithText("Auto", substring = true).performClick()
+        assertEquals(2L to Transport.CAR, started)
     }
 
     @Test

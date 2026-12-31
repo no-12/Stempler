@@ -18,6 +18,7 @@ import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
+import net.no_12.stempler.data.repository.shortenedMessages
 import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.location.PlaceSuggester
@@ -111,10 +112,9 @@ class TimeTrackingViewModel(
 
     fun startWork(location: WorkLocation, transportation: Transport?) {
         viewModelScope.launch {
-            if (repository.startWork(location.id, transportation = transportation) != null) {
-                notifier.vibrate()
-                notifier.show("Arbeitszeit gestartet an: ${location.nameWith(transportation)}")
-            }
+            val work = repository.startWork(location.id, transportation = transportation) ?: return@launch
+            notifier.vibrate()
+            notifier.show("Arbeitszeit gestartet an: ${location.nameWith(transportation)}" + work.shortenedMessages())
         }
     }
 

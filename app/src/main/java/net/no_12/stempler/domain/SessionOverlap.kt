@@ -16,6 +16,17 @@ private val WorkSession.startMinute: Long get() = startTimeMillis / 60_000L
 
 private fun WorkSession.endMinute(now: Long): Long = (endTimeMillis ?: now) / 60_000L
 
+/** Ends the session earlier. Its pause cannot be longer than what is left. */
+fun WorkSession.shortenedTo(end: Long): WorkSession = copy(
+    endTimeMillis = end,
+    pauseDurationMinutes = pauseDurationMinutes.coerceAtMost(((end - startTimeMillis) / 60_000L).toInt())
+)
+
+/** Tells the user that clocking in at [end] cut off the entry, which would have covered the same time. */
+fun shortenedMessage(entry: WorkSession, end: Long): String =
+    "Eintrag ab ${TimeUtils.formatTime(entry.startTimeMillis)} Uhr endet jetzt um ${TimeUtils.formatTime(end)} Uhr" +
+        entry.endTimeMillis?.let { " statt um ${TimeUtils.formatTime(it)} Uhr" }.orEmpty()
+
 /** Explains to the user with which session the entered one collides. */
 fun overlapMessage(other: WorkSession): String {
     val start = "${TimeUtils.formatDate(other.startTimeMillis)}, ${TimeUtils.formatTime(other.startTimeMillis)}"

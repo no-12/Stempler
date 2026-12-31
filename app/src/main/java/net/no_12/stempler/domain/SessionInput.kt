@@ -24,13 +24,15 @@ data class SessionInput(
      * Returns a user-facing message, or null if the input is valid.
      *
      * @param stored the input before editing. Its times are accepted even if they lie within the same minute.
+     * @param now up to which a running session counts
      */
-    fun validate(stored: SessionInput? = null): String? {
+    fun validate(stored: SessionInput? = null, now: Long = System.currentTimeMillis()): String? {
         val pause = parsePause() ?: return "Pause bitte in ganzen Minuten angeben (z. B. 30)"
-        val end = endMillis() ?: return null
-        val durationMinutes = (end - startMillis()) / 60_000L
+        val end = endMillis()
+        val durationMinutes = ((end ?: now) - startMillis()) / 60_000L
         return when {
-            durationMinutes <= 0 && !(hasSameStart(stored) && hasSameEnd(stored)) -> "Das Ende muss nach dem Start liegen. Bei Nachtschichten bitte das Enddatum anpassen."
+            end == null && startMillis() > now && !hasSameStart(stored) -> "Der Start darf nicht in der Zukunft liegen"
+            end != null && durationMinutes <= 0 && !(hasSameStart(stored) && hasSameEnd(stored)) -> "Das Ende muss nach dem Start liegen. Bei Nachtschichten bitte das Enddatum anpassen."
             pause > durationMinutes.coerceAtLeast(0) -> "Die Pause ist länger als die Arbeitszeit"
             else -> null
         }
