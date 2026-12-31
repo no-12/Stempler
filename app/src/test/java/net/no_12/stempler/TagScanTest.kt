@@ -25,7 +25,10 @@ import net.no_12.stempler.data.model.UserProfile
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.TagScanResult
 import net.no_12.stempler.data.repository.WorkRepository
+import net.no_12.stempler.data.repository.movedMessages
 import net.no_12.stempler.data.repository.shortenedMessages
+import net.no_12.stempler.domain.findOverlap
+import net.no_12.stempler.util.localDateTime
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -133,7 +136,7 @@ class TagScanTest {
         suspend fun add(from: Long, to: Long, pause: Int = 0) = repository.insertManualSession(
             WorkSession(
                 date = "2026-01-05", startTimeMillis = now + from * 60_000L, endTimeMillis = now + to * 60_000L,
-                pauseDurationMinutes = pause, locationId = locationId("Büro")
+                pauseDurationSeconds = pause * 60, locationId = locationId("Büro")
             )
         )
         val before = add(-60, -30)
@@ -145,7 +148,7 @@ class TagScanTest {
         assertEquals(listOf(covering), started.shortened.map { it.id })
         val shortened = sessions().single { it.id == covering }
         assertEquals(started.session.startTimeMillis, shortened.endTimeMillis)
-        assertEquals(20, shortened.pauseDurationMinutes)
+        assertEquals(20 * 60, shortened.pauseDurationSeconds)
         assertEquals(setOf(before, later), others.map { it.id }.toSet())
         assertTrue(sessions().containsAll(others))
         assertTrue(started.shortenedMessages().startsWith("\nEintrag ab "))
@@ -304,7 +307,7 @@ class TagScanTest {
     private suspend fun workSince(hours: Long, change: (WorkSession) -> WorkSession = { it }): WorkSession {
         val now = System.currentTimeMillis()
         val session = change(
-            WorkSession(date = "2026-06-01", startTimeMillis = now - hours * hour, pauseDurationMinutes = 30, locationId = locationId("Büro"))
+            WorkSession(date = "2026-06-01", startTimeMillis = now - hours * hour, pauseDurationSeconds = 30 * 60, locationId = locationId("Büro"))
         )
         repository.insertManualSession(session)
         return sessions().single()
@@ -336,7 +339,7 @@ class TagScanTest {
         val old = workSince(hours = 20) { it.copy(currentPauseStartMillis = it.startTimeMillis + 5 * hour) }
         val forgotten = (scan("04:5B") as TagScanResult.Started).forgotten!!
         assertEquals(old.startTimeMillis + 5 * hour, forgotten.endTimeMillis)
-        assertEquals(30, forgotten.pauseDurationMinutes)
+        assertEquals(30 * 60, forgotten.pauseDurationSeconds)
         assertNull(forgotten.currentPauseStartMillis)
     }
 
@@ -346,5 +349,69 @@ class TagScanTest {
         workSince(hours = 15)
         assertTrue(scan("04:5B") is TagScanResult.Stopped)
         assertFalse(sessions().single().isEndEstimated)
+    }
+
+    private val now = System.currentTimeMillis()
+
+    /** An entry from and to so many minutes from now. */
+    private suspend fun add(from: Long, to: Long?): WorkSession {
+        val id = repository.insertManualSession(
+            WorkSession(
+                date = localDateTime(now + from * 60_000L).toLocalDate().toString(), startTimeMillis = now + from * 60_000L,
+                endTimeMillis = to?.let { now + it * 60_000L }, pauseDurationSeconds = 30 * 60, notes = "n$from", locationId = locationId("Büro")
+            )
+        )
+        return sessions().single { it.id == id }
+    }
+
+    @Test
+    fun `entries recorded for later do not count twice after clocking out`() = runBlocking {
+        registerTag()
+        val before = add(-600, -500)
+        val within = add(-300, -200)
+        val beyond = add(-100, 60)
+        val later = add(100, 200)
+        add(-480, null)
+        val all = sessions()
+
+        val stopped = (scan("04:5B") as TagScanResult.Stopped).work
+        val end = stopped.end
+        assertEquals(listOf(within, beyond), stopped.moved)
+        fun stored(session: WorkSession) = runBlocking { sessions() }.single { it.id == session.id }
+        assertEquals(listOf(before, later), listOf(before, later).map(::stored))
+        // Nothing is left of it, but it is not deleted
+        assertEquals(listOf(end, end, 0, "n-300"), stored(within).let { listOf(it.startTimeMillis, it.endTimeMillis, it.pauseDurationSeconds, it.notes) })
+        assertEquals(end to beyond.endTimeMillis, stored(beyond).let { it.startTimeMillis to it.endTimeMillis })
+        assertTrue(sessions().all { it.findOverlap(sessions(), end) == null })
+        val messages = stopped.movedMessages().lines()
+        assertTrue("$messages", messages[1].endsWith("zählt nicht mehr, du warst eingestempelt") && " beginnt jetzt um " in messages[2])
+
+        assertTrue(repository.undoStop(stopped))
+        assertEquals(all.toSet(), sessions().toSet())
+    }
+
+    @Test
+    fun `clocking out cannot be undone if a moved entry was changed`() = runBlocking {
+        val moved = add(-100, 60)
+        add(-480, null)
+        val stopped = repository.stopWork()!!
+        repository.deleteSession(moved.id)
+        assertFalse(repository.undoStop(stopped))
+    }
+
+    @Test
+    fun `a forgotten session ends before the next entry and never changes it`() = runBlocking {
+        val hours = 60L
+        val next = add(-28 * hours, -20 * hours)
+        val forgotten = add(-30 * hours, null)
+        val ended = repository.endForgottenWork()!!
+        assertEquals(next.startTimeMillis, ended.endTimeMillis)
+        assertTrue(ended.isEndEstimated)
+
+        // Also if the user clocks out instead
+        repository.deleteSession(forgotten.id)
+        add(-30 * hours, null)
+        assertTrue(repository.stopWork()!!.moved.isEmpty())
+        assertTrue(next in sessions())
     }
 }

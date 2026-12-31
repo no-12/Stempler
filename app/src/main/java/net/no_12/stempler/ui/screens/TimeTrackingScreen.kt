@@ -357,7 +357,7 @@ fun TimeTrackingScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "Pause: ${activeSession.pauseDurationMinutes} min",
+                                text = "Pause: ${TimeUtils.formatPause(activeSession.pauseDurationSeconds)} min",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

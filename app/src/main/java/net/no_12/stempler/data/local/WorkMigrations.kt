@@ -68,4 +68,27 @@ private val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
-internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+/** Pauses are stored in seconds. The column cannot just be renamed, which SQLite only knows since Android 11. */
+private val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE `work_sessions_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, " +
+                "`startTimeMillis` INTEGER NOT NULL, `endTimeMillis` INTEGER, `pauseDurationSeconds` INTEGER NOT NULL, " +
+                "`currentPauseStartMillis` INTEGER, `locationId` INTEGER, `transportation` TEXT, `notes` TEXT NOT NULL, " +
+                "`triggeredByTagUid` TEXT, `homeId` INTEGER, `commuteTrips` TEXT, `isEndEstimated` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`locationId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , " +
+                "FOREIGN KEY(`homeId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )"
+        )
+        val others = "id, date, startTimeMillis, endTimeMillis, currentPauseStartMillis, locationId, " +
+            "transportation, notes, triggeredByTagUid, homeId, commuteTrips, isEndEstimated"
+        // Calculating with an invalid value of an imported backup would hide it from the check
+        val seconds = "CASE typeof(pauseDurationMinutes) WHEN 'integer' THEN pauseDurationMinutes * 60 ELSE pauseDurationMinutes END"
+        db.execSQL("INSERT INTO work_sessions_new ($others, pauseDurationSeconds) SELECT $others, $seconds FROM work_sessions")
+        db.execSQL("DROP TABLE work_sessions")
+        db.execSQL("ALTER TABLE work_sessions_new RENAME TO work_sessions")
+        db.execSQL("CREATE INDEX `index_work_sessions_locationId` ON `work_sessions` (`locationId`)")
+        db.execSQL("CREATE INDEX `index_work_sessions_homeId` ON `work_sessions` (`homeId`)")
+    }
+}
+
+internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)

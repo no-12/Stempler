@@ -219,7 +219,7 @@ class BackupTest {
         assertEquals(emptyList<String>(), warnings(session(1, "2026-06-01"), session(2, "2026-06-02")))
         assertEquals(listOf("Überschneidungen mit anderen Einträgen: 2"), warnings(session(1, "2026-06-01"), session(2, "2026-06-01")))
         assertEquals(listOf("Ende liegt vor dem Beginn: 1"), warnings(session(1, "2026-06-01") { it.copy(endTimeMillis = it.startTimeMillis - 3_600_000) }))
-        assertEquals(listOf("Pause länger als die Arbeitszeit: 1"), warnings(session(1, "2026-06-01") { it.copy(pauseDurationMinutes = 600) }))
+        assertEquals(listOf("Pause länger als die Arbeitszeit: 1"), warnings(session(1, "2026-06-01") { it.copy(pauseDurationSeconds = 600 * 60) }))
         assertEquals(listOf("Datum passt nicht zum Beginn: 1"), warnings(session(1, "2026-06-01") { it.copy(date = "2026-06-03") }))
         assertEquals(emptyList<String>(), warnings(session(1, "2026-06-01") { it.copy(date = "2026-06-02") }))
     }

@@ -96,7 +96,7 @@ class TimeTrackingScreenTest {
         val minute = 60_000L
         val now = System.currentTimeMillis()
         val done = WorkSession(1, "2026-09-22", 0, 100 * minute, locationId = 1)
-        val running = WorkSession(2, "2026-09-22", now - 60 * minute, pauseDurationMinutes = 20, locationId = 1)
+        val running = WorkSession(2, "2026-09-22", now - 60 * minute, pauseDurationSeconds = 20 * 60, locationId = 1)
         fun state(active: WorkSession, vararg others: WorkSession, half: Boolean = false) = TimeTrackingUiState(
             "2026-09-22", activeSession = active, todaySessions = others.toList() + active,
             schedule = WorkSchedule(listOf(WorkPeriod(dailyTargetHours = 8.0))),

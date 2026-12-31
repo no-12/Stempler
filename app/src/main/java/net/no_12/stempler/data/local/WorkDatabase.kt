@@ -47,8 +47,8 @@ class Converters {
     fun toTransport(value: String?): Transport? = Transport.entries.firstOrNull { it.displayName == value }
 }
 
-/** The first version of a release. Every later one needs a migration, see "Datenbank ändern" in README.md. */
-internal const val DATABASE_VERSION = 3
+/** Every new version needs a migration, see "Datenbank ändern" in README.md. */
+internal const val DATABASE_VERSION = 4
 
 @Database(
     entities = [WorkSession::class, Absence::class, UserProfile::class, WorkLocation::class,

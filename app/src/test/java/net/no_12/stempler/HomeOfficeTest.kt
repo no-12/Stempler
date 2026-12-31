@@ -45,7 +45,7 @@ class HomeOfficeTest {
     )
 
     private fun session(locationId: Long, hours: Int, date: String = "2026-06-01", pause: Int = 0) = WorkSession(
-        date = date, startTimeMillis = 0, endTimeMillis = hours * 3_600_000L, pauseDurationMinutes = pause, locationId = locationId
+        date = date, startTimeMillis = 0, endTimeMillis = hours * 3_600_000L, pauseDurationSeconds = pause * 60, locationId = locationId
     )
 
     private fun summarize(vararg sessions: WorkSession, range: Pair<String, String> = Dates.yearRange(2026)) =

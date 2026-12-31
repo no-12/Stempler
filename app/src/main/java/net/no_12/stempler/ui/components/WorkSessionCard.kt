@@ -74,7 +74,7 @@ fun WorkSessionCard(
                 val details = listOfNotNull(
                     session.transportation?.label,
                     session.commuteTrips?.label,
-                    "${session.pauseDurationMinutes} Min. Pause".takeIf { session.pauseDurationMinutes > 0 }
+                    "${TimeUtils.formatPause(session.pauseDurationSeconds)} Min. Pause".takeIf { session.pauseDurationSeconds > 0 }
                 )
                 if (details.isNotEmpty()) HintText(details.joinToString(" • "))
                 if (session.isEndEstimated) ErrorText("Ende geschätzt")

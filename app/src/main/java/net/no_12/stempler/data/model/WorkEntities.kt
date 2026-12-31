@@ -53,7 +53,7 @@ data class WorkSession(
     val date: String, // format: "yyyy-MM-dd"
     val startTimeMillis: Long,
     val endTimeMillis: Long? = null, // null if currently ongoing
-    val pauseDurationMinutes: Int = 0, // accumulated completed pauses
+    val pauseDurationSeconds: Int = 0, // accumulated completed pauses
     val currentPauseStartMillis: Long? = null, // non-null if currently on pause
     val locationId: Long? = null, // null = unknown, the position did not match any location when clocking in
     val transportation: Transport? = null, // only when not from home
@@ -68,12 +68,12 @@ data class WorkSession(
     fun openPauseMillis(now: Long): Long =
         currentPauseStartMillis?.let { (now - it).coerceAtLeast(0) } ?: 0
 
-    /** All pauses up to [now] in full minutes, including one that is still running. */
-    fun pauseMinutes(now: Long): Int = pauseDurationMinutes + (openPauseMillis(now) / 60_000L).toInt()
+    /** All pauses up to [now], including one that is still running. */
+    fun pauseSeconds(now: Long): Int = pauseDurationSeconds + (openPauseMillis(now) / 1000L).toInt()
 
     /** Adds a running pause to the completed ones. */
     fun withPauseEnded(now: Long): WorkSession =
-        copy(pauseDurationMinutes = pauseMinutes(now), currentPauseStartMillis = null)
+        copy(pauseDurationSeconds = pauseSeconds(now), currentPauseStartMillis = null)
 
     /**
      * Applies only what the user changed from [before] to [after]. Everything else keeps its value, because
@@ -84,7 +84,7 @@ data class WorkSession(
         return copy(
             startTimeMillis = pick { it.startTimeMillis },
             endTimeMillis = pick { it.endTimeMillis },
-            pauseDurationMinutes = pick { it.pauseDurationMinutes },
+            pauseDurationSeconds = pick { it.pauseDurationSeconds },
             currentPauseStartMillis = pick { it.currentPauseStartMillis },
             locationId = pick { it.locationId },
             homeId = pick { it.homeId },
@@ -101,7 +101,7 @@ data class WorkSession(
     /** Ends a forgotten session when its last pause began, or else after [targetHours] of work. */
     fun withEstimatedEnd(targetHours: Double, now: Long): WorkSession {
         val end = currentPauseStartMillis
-            ?: (startTimeMillis + (targetHours * 3_600_000L).toLong() + pauseDurationMinutes * 60_000L)
+            ?: (startTimeMillis + (targetHours * 3_600_000L).toLong() + pauseDurationSeconds * 1000L)
         return copy(endTimeMillis = end.coerceAtMost(now), currentPauseStartMillis = null, isEndEstimated = true)
     }
 

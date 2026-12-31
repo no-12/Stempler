@@ -71,7 +71,7 @@ class SessionInputTest {
         val paused = start.copy(endTimeMillis = null, currentPauseStartMillis = start.startTimeMillis + 4 * 3_600_000L)
         val ended = SessionInput.from(paused).copy(endTime = "13:00").applyTo(paused)
         assertNull(ended.currentPauseStartMillis)
-        assertEquals(90, ended.pauseDurationMinutes)
+        assertEquals(90 * 60, ended.pauseDurationSeconds)
         assertEquals(210, netMinutes(ended))
     }
 
@@ -99,7 +99,7 @@ class SessionInputTest {
     fun `entry within one minute can be edited as long as its times stay the same`() {
         val start = day.toSession(locationId = 1).startTimeMillis
         val session = day.toSession(locationId = 1)
-            .copy(startTimeMillis = start + 5_000, endTimeMillis = start + 50_000, pauseDurationMinutes = 0)
+            .copy(startTimeMillis = start + 5_000, endTimeMillis = start + 50_000, pauseDurationSeconds = 0)
         val stored = SessionInput.from(session)
         assertNull(stored.validate(stored))
         assertEquals(session, stored.applyTo(session))
@@ -109,16 +109,16 @@ class SessionInputTest {
     }
 
     @Test
-    fun `running pause is added to the completed ones in full minutes`() {
+    fun `running pause is added to the completed ones to the second`() {
         val session = day.toSession(locationId = 1).let {
             it.copy(endTimeMillis = null, currentPauseStartMillis = it.startTimeMillis + 3_600_000L)
         }
         val now = session.currentPauseStartMillis!! + 119_000
         assertEquals(119_000L, session.openPauseMillis(now))
-        assertEquals(31, session.pauseMinutes(now))
-        assertEquals(30, session.pauseMinutes(session.startTimeMillis))
+        assertEquals(30 * 60 + 119, session.pauseSeconds(now))
+        assertEquals(30 * 60, session.pauseSeconds(session.startTimeMillis))
         val ended = session.withPauseEnded(now)
-        assertEquals(31, ended.pauseDurationMinutes)
+        assertEquals(30 * 60 + 119, ended.pauseDurationSeconds)
         assertNull(ended.currentPauseStartMillis)
         assertEquals(ended, ended.withPauseEnded(now + 3_600_000L))
     }
@@ -138,5 +138,26 @@ class SessionInputTest {
         val input = SessionInput.from(session)
         assertEquals(true, input.copy(pauseMinutes = "30").applyTo(session.copy(locationId = 2)).isEndEstimated)
         assertEquals(false, input.copy(endTime = "17:00").applyTo(session).isEndEstimated)
+    }
+
+    @Test
+    fun `many short pauses are deducted completely`() {
+        var session = day.toSession(locationId = 1).copy(pauseDurationSeconds = 0)
+        repeat(6) {
+            val pause = session.startTimeMillis + (it + 1) * 3_600_000L
+            session = session.copy(currentPauseStartMillis = pause).withPauseEnded(pause + 290_000)
+        }
+        assertEquals(29 * 60, session.pauseDurationSeconds)
+        assertEquals(510 - 29, netMinutes(session))
+    }
+
+    @Test
+    fun `an untouched pause keeps its seconds`() {
+        val session = day.toSession(locationId = 1).copy(pauseDurationSeconds = 290)
+        val input = SessionInput.from(session)
+        assertEquals("4", input.pauseMinutes)
+        assertEquals(290, input.copy(endTime = "17:00").applyTo(session).pauseDurationSeconds)
+        assertEquals(300, input.copy(pauseMinutes = "5").applyTo(session).pauseDurationSeconds)
+        assertEquals(listOf("4:50", "0:05", "30"), listOf(290, 5, 1800).map(TimeUtils::formatPause))
     }
 }
