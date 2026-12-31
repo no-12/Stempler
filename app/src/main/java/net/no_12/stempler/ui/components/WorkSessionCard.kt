@@ -2,7 +2,6 @@ package net.no_12.stempler.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -53,7 +52,6 @@ fun WorkSessionCard(
                     modifier = Modifier.weight(1f)
                 )
             }
-            if (selection?.isActive != true) EditMark()
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -84,11 +82,3 @@ fun WorkSessionCard(
         }
     }
 }
-
-@Composable
-fun EditMark() = Icon(
-    Icons.Default.Edit,
-    contentDescription = null,
-    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = Modifier.size(18.dp)
-)
