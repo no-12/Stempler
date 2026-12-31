@@ -6,6 +6,11 @@ import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
 
+/** @property label begins with the sign, except for the first line */
+data class CalculationLine(val label: String, val hours: Double) {
+    val value: String get() = TimeUtils.formatDecimalHours(hours)
+}
+
 /** Key figures of any period, e.g. a week, a month or a year. */
 data class Overview(
     val workedTime: WorkedTime,
@@ -16,16 +21,14 @@ data class Overview(
     /** Worked hours that do not count yet, e.g. because the user is still clocked in today. */
     private val openHours get() = workedTime.roundedHours - balance.workedHours
 
-    /** How the overtime results from the hours worked, line by line. */
-    val calculation: List<String>
+    /** How the overtime results from the hours worked: all lines but the last one add up to it. */
+    val calculation: List<CalculationLine>
         get() = buildList {
-            fun add(label: String, hours: Double) = add("$label: ${TimeUtils.formatDecimalHours(hours)}")
-            if (balance.creditedHours > 0) {
-                add("+ Abwesenheit", balance.creditedHours)
-                add("= Zusammen", workedTime.roundedHours + balance.creditedHours)
-            }
-            add("Soll bisher", balance.targetHours)
-            if (openHours > 0.001) add("Noch nicht im Saldo", openHours)
+            add(CalculationLine("Arbeitszeit", workedTime.roundedHours))
+            if (balance.creditedHours > 0) add(CalculationLine("+ Abwesenheit", balance.creditedHours))
+            add(CalculationLine("− Soll bisher", balance.targetHours))
+            if (openHours > 0.001) add(CalculationLine("− Noch nicht im Saldo", openHours))
+            add(CalculationLine("= Überstunden", balance.overtimeHours))
         }
 
     companion object {

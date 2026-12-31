@@ -37,12 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.ui.components.HintText
 import net.no_12.stempler.ui.components.AbsenceCard
 import net.no_12.stempler.ui.components.AppCard
 import net.no_12.stempler.data.model.WorkLocation
-import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.model.registeredTags
 import net.no_12.stempler.ui.components.EntryEditDialogs
@@ -59,8 +57,7 @@ import net.no_12.stempler.ui.components.ForgottenWorkCard
 import net.no_12.stempler.ui.components.WorkSessionCard
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.TimeUtils
-import net.no_12.stempler.domain.WorkedTime
-import net.no_12.stempler.domain.workedTime
+import net.no_12.stempler.domain.netMinutes
 import java.util.Locale
 
 @Composable
@@ -123,7 +120,7 @@ fun TimeTrackingScreen(
     val tagUids = registeredTags(profile, locations)
     // Calculated here because liveDurationSeconds recomposes this every second, so that a running
     // session keeps counting. The card itself would be skipped as long as the list is the same.
-    val workedToday = todaySessions.workedTime(period.roundingMode)
+    val workedToday = todaySessions.sumOf { it.netMinutes() }
     val entryEdit = rememberEntryEditState()
 
     LaunchedEffect(activeSession?.id) {
@@ -152,12 +149,7 @@ fun TimeTrackingScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            TodaySummaryCard(
-                today = today,
-                workedTime = workedToday,
-                creditedMinutes = state.creditedMinutes,
-                period = period
-            )
+            TodaySummaryCard(state, workedToday)
         }
 
         items(state.uncheckedSessions, key = { "unchecked_${it.id}" }) { session ->
@@ -342,10 +334,7 @@ fun TimeTrackingScreen(
                         }
                     } else {
                         // Ongoing Session Meta Details
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
                             Text(
                                 text = "Start: ${TimeUtils.formatTime(activeSession.startTimeMillis)}",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -484,51 +473,40 @@ fun TimeTrackingScreen(
     EntryEditDialogs(entryEdit, state.sessions, locations, onUpdateSession, onDeleteSession, onDeleteAbsence)
 }
 
-/** Date, target and recorded time of today in one card. Absences count as recorded, too. */
+/** Date, recorded time and what is left of the target of today. Absences count as recorded, too. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TodaySummaryCard(
-    today: String,
-    workedTime: WorkedTime,
-    creditedMinutes: Int,
-    period: WorkPeriod
-) {
-    val recorded = workedTime + WorkedTime(creditedMinutes, creditedMinutes)
-    val isRounded = period.roundingMode != RoundingMode.EXACT
+private fun TodaySummaryCard(state: TimeTrackingUiState, workedMinutes: Int) {
+    val recorded = workedMinutes + state.creditedMinutes
+    val left = state.targetMinutes - recorded
 
     AppCard(modifier = Modifier.testTag("today_summary_card"), spacing = 8.dp) {
-        Column {
-            Text(
-                text = TimeUtils.formatDateWithWeekday(today),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            HintText(period.roundingMode.displayName)
-        }
-        Row(modifier = Modifier.fillMaxWidth()) {
-            SummaryValue("Erfasst", TimeUtils.formatDuration(recorded.netMinutes), Modifier.weight(1f))
-            if (isRounded) {
-                SummaryValue(
-                    "Gerundet",
-                    TimeUtils.formatDecimalHours(recorded.roundedHours),
-                    Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.primary
-                )
+        Text(
+            text = TimeUtils.formatDateWithWeekday(state.today),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SummaryValue("Erfasst", TimeUtils.formatDuration(recorded))
+            if (state.targetMinutes > 0) {
+                SummaryValue("Soll", TimeUtils.formatDuration(state.targetMinutes))
+                if (left >= 0) SummaryValue("Noch", TimeUtils.formatDuration(left), color = MaterialTheme.colorScheme.primary)
+                else SummaryValue("Mehr", "+${TimeUtils.formatDuration(-left)}", color = MaterialTheme.colorScheme.tertiary)
             }
-            SummaryValue(
-                "Soll / Tag",
-                TimeUtils.formatDecimalHours(period.dailyTargetHours),
-                Modifier.weight(1f)
-            )
         }
-        if (creditedMinutes > 0) {
-            HintText("davon Abwesenheit: ${TimeUtils.formatDuration(creditedMinutes)}", Modifier.testTag("credited_today"))
+        if (state.targetMinutes == 0) HintText("Heute ist kein Arbeitstag.", Modifier.testTag("day_off"))
+        state.targetReachedAt?.takeIf { left > 0 }?.let {
+            HintText("Soll erreicht um ${TimeUtils.formatTime(it)} Uhr", Modifier.testTag("target_reached_at"))
+        }
+        if (state.creditedMinutes > 0) {
+            HintText("davon Abwesenheit: ${TimeUtils.formatDuration(state.creditedMinutes)}", Modifier.testTag("credited_today"))
         }
     }
 }
 
 @Composable
-private fun SummaryValue(label: String, value: String, modifier: Modifier, color: Color = Color.Unspecified) {
-    Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
+private fun SummaryValue(label: String, value: String, color: Color = Color.Unspecified) {
+    Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,

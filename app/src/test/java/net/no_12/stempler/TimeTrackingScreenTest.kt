@@ -18,7 +18,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -33,12 +32,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.domain.WorkSchedule
-import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.ui.screens.TimeTrackingScreen
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.ui.screens.TimeTrackingUiState
+import net.no_12.stempler.util.TimeUtils
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h640dp")
@@ -65,12 +64,13 @@ class TimeTrackingScreenTest {
     )
 
     @Test
-    fun `date, recorded time and target share one card`() {
+    fun `date, recorded time and what is left share one card`() {
         var period by mutableStateOf(WorkPeriod(dailyTargetHours = 7.5))
         var sessions by mutableStateOf(emptyList<WorkSession>())
         compose.setContent { Screen(period, sessions) }
         summary("Erfasst").assertTextEquals("Erfasst", "0h 00m")
-        summary("Soll / Tag").assertTextEquals("Soll / Tag", "7,50 h")
+        summary("Soll").assertTextEquals("Soll", "7h 30m")
+        summary("Noch").assertTextEquals("Noch", "7h 30m")
 
         val minute = 60_000L
         sessions = listOf(
@@ -78,11 +78,35 @@ class TimeTrackingScreenTest {
             WorkSession(2, "2026-09-22", 200 * minute, 230 * minute, locationId = 1)
         )
         summary("Erfasst").assertTextEquals("Erfasst", "2h 10m")
-        summary("Gerundet").assertTextEquals("Gerundet", "2,25 h")
+        summary("Noch").assertTextEquals("Noch", "5h 20m")
+        compose.onNodeWithTag("target_reached_at").assertDoesNotExist()
 
-        period = period.copy(roundingMode = RoundingMode.EXACT)
-        compose.onNodeWithTag("today_summary_card").assertExists()
-        compose.onAllNodes(hasText("Gerundet") and hasAnyAncestor(hasTestTag("today_summary_card"))).assertCountEquals(0)
+        period = period.copy(dailyTargetHours = 2.0)
+        summary("Mehr").assertTextEquals("Mehr", "+0h 10m")
+        // 2026-09-22 is a Tuesday
+        period = period.copy(regularWorkDaysCsv = "1,3")
+        compose.onNodeWithTag("day_off").assertExists()
+        summary("Soll").assertDoesNotExist()
+    }
+
+    @Test
+    fun `while working it is shown when the target is reached`() {
+        val minute = 60_000L
+        val now = System.currentTimeMillis()
+        val done = WorkSession(1, "2026-09-22", 0, 100 * minute, locationId = 1)
+        val running = WorkSession(2, "2026-09-22", now - 60 * minute, pauseDurationMinutes = 20, locationId = 1)
+        fun state(active: WorkSession, vararg others: WorkSession, half: Boolean = false) = TimeTrackingUiState(
+            "2026-09-22", activeSession = active, todaySessions = others.toList() + active,
+            schedule = WorkSchedule(listOf(WorkPeriod(dailyTargetHours = 8.0))),
+            todayAbsences = if (half) absences("2026-09-22", half = true) else emptyList()
+        )
+        assertEquals(now + (480 - 40) * minute, state(running).targetReachedAt)
+        assertEquals(now + (480 - 40 - 100) * minute, state(running, done).targetReachedAt)
+        assertEquals(now + (240 - 40) * minute, state(running, half = true).targetReachedAt)
+        assertEquals(null, state(running.copy(currentPauseStartMillis = now)).targetReachedAt)
+
+        compose.setContent { Screen(WorkPeriod(), listOf(running)) }
+        compose.onNodeWithTag("target_reached_at").assertTextEquals("Soll erreicht um ${TimeUtils.formatTime(now + 440 * minute)} Uhr")
     }
 
     @Test
@@ -92,7 +116,7 @@ class TimeTrackingScreenTest {
         var absences by mutableStateOf(absences("2026-09-22", half = true))
         compose.setContent { Screen(period, sessions, absences = absences) }
         summary("Erfasst").assertTextEquals("Erfasst", "5h 55m")
-        summary("Gerundet").assertTextEquals("Gerundet", "6,00 h")
+        summary("Noch").assertTextEquals("Noch", "1h 35m")
         compose.onNodeWithTag("credited_today").assertTextEquals("davon Abwesenheit: 3h 45m")
 
         sessions = emptyList()
