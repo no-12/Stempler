@@ -20,7 +20,6 @@ import org.robolectric.annotation.Config
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
 
-/** A registered tag starts the app. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "de-w411dp-h891dp")
 class NfcStartTest {

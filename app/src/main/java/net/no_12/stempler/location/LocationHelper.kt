@@ -24,7 +24,6 @@ class LocationHelper(private val context: Context) {
 
     val hasPermission: Boolean get() = context.hasLocationPermission()
 
-    /** Newest known position that is not older than [MAX_AGE_MILLIS], a precise one if possible. */
     @SuppressLint("MissingPermission")
     private fun recentLocation(): Location? {
         if (!context.hasLocationPermission()) return null
@@ -40,10 +39,7 @@ class LocationHelper(private val context: Context) {
             .maxWithOrNull(compareBy({ it.isPrecise }, { it.elapsedRealtimeNanos }))
     }
 
-    /**
-     * Newly determined position. After [REQUEST_TIMEOUT_MILLIS] at the latest the best one there is or null.
-     * A precise recent one is better than a new one that is not, e.g. just after entering a building, see [isPrecise].
-     */
+    /** Waits [REQUEST_TIMEOUT_MILLIS] at most. A precise recent position beats an imprecise new one. */
     suspend fun currentLocation(): Location? {
         if (!context.hasLocationPermission()) return null
 
@@ -53,7 +49,7 @@ class LocationHelper(private val context: Context) {
             if (context.isGranted(android.Manifest.permission.ACCESS_FINE_LOCATION)) add(LocationManager.GPS_PROVIDER)
         }
         val enabled = locationManager?.getProviders(true).orEmpty()
-        // All at once, so that one without reception does not use up the time of the others
+        // In parallel, so that one without reception does not block the others
         var best: Location? = null
         val precise = withTimeoutOrNull(REQUEST_TIMEOUT_MILLIS) {
             channelFlow {
@@ -88,16 +84,12 @@ class LocationHelper(private val context: Context) {
         private const val MAX_AGE_MILLIS = 2 * 60_000L
         private const val REQUEST_TIMEOUT_MILLIS = 10_000L
 
-        /** Radius around a saved location in which the user counts as being there. */
         private const val MAX_DISTANCE_METERS = 500f
 
-        /** With a larger uncertainty, e.g. from a cell tower, the user could be somewhere else entirely. */
         private const val MAX_ACCURACY_METERS = 500f
 
-        /** Whether the position is good enough to recognize a location. */
         val Location.isPrecise: Boolean get() = accuracy <= MAX_ACCURACY_METERS
 
-        /** The closest saved location near [position], or null if there is none. */
         fun nearbyLocation(locations: List<WorkLocation>, position: Location): WorkLocation? =
             locations.mapNotNull { location ->
                 val latitude = location.latitude ?: return@mapNotNull null

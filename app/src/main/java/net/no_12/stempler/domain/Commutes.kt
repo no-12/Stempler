@@ -9,15 +9,7 @@ import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.model.commuteDistance
 import kotlin.math.floor
 
-/**
- * Commutes from [home] to [location], null if there was no home. Every day counts once, in only one of the groups.
- * Transport null = not recorded.
- *
- * @property isPrimary whether it was the primary workplace on these days; only then the commuter allowance applies
- * @property daysByTransport days with the usual way there and back
- * @property oneWayByTransport days with only one of the two ways
- * @property daysWithoutTrip days that neither started nor ended at home
- */
+/** Every day counts in only one of the groups. Transport null = not recorded. */
 data class CommuteSummary(
     val location: WorkLocation,
     val home: WorkLocation?,
@@ -31,26 +23,22 @@ data class CommuteSummary(
 
     val oneWayDays: Int get() = oneWayByTransport.values.sum()
 
-    /** All days with work there. */
     val totalDays: Int get() = days + oneWayDays + daysWithoutTrip
 
     val label: String get() = location.label + home?.let { ", ab ${it.label}" }.orEmpty()
 
-    /** One way, null if no road distance is entered. Only full kilometers count for the commuter allowance. */
+    /** Only full kilometers count for the commuter allowance. */
     val roadText: String?
         get() = distance?.takeIf { it.isRoad }?.let {
             (if (isPrimary) it.copy(km = floor(it.km)) else it).text
         }
 
-    /** False if there were no ways from or to home. */
     val needsRoad: Boolean get() = days + oneWayDays > 0
 
     val isRoadMissing: Boolean get() = needsRoad && roadText == null
 
-    /** Null if it does not apply. */
     val distanceText: String? get() = if (needsRoad) roadText ?: "Strecke fehlt" else null
 
-    /** Transport of the usual days, followed by the days that differ. Only then the usual ones are named. */
     val details: List<String>
         get() = listOfNotNull(
             when (days) {
@@ -70,14 +58,11 @@ data class CommuteSummary(
 
 fun formatDays(days: Int): String = if (days == 1) "1 Tag" else "$days Tage"
 
-/** On how many days the location of some work is unknown. */
 fun unknownPlaceDays(sessions: List<WorkSession>, from: String, to: String): Int =
     sessions.filter { it.date in from..to && it.locationId == null }.distinctBy { it.date }.size
 
 object Commutes {
-    /** All sessions of one day at the same place, they are one commute. */
     private class Day(sessions: List<WorkSession>) {
-        /** The way there decides. */
         val transport = sessions.sortedBy { it.startTimeMillis }.firstNotNullOfOrNull { it.transportation }
 
         /** 2 = there and back */
@@ -90,7 +75,6 @@ object Commutes {
         }.distinct().size
     }
 
-    /** The primary workplace first, then by days. */
     fun summarize(
         sessions: List<WorkSession>,
         locations: List<WorkLocation>,

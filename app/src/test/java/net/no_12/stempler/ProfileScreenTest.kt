@@ -70,7 +70,6 @@ class ProfileScreenTest {
         override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
     }
 
-    /** @param page null for the start page */
     private fun showProfile(page: String?) {
         compose.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides screen) { Profile() }
@@ -332,7 +331,6 @@ class ProfileScreenTest {
         compose.onNodeWithTag("save_location").performClick()
         assertEquals(mapOf(1L to null, 2L to 7.25), savedRoadKm)
 
-        // The home itself has none
         scrollTo("location_2").performClick()
         compose.onNodeWithTag("road_km_2").assertDoesNotExist()
         compose.onNodeWithTag("save_location").performClick()

@@ -12,7 +12,6 @@ import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.location.LocationHelper.Companion.isPrecise
 
-/** Where the user is, according to the position of the device. The app never guesses. */
 sealed interface DevicePlace {
     data class Known(val location: WorkLocation) : DevicePlace
 
@@ -22,12 +21,10 @@ sealed interface DevicePlace {
         IMPRECISE("Standort zu ungenau"),
         NO_PERMISSION("Standort nicht freigegeben");
 
-        /** Whether the user can still be at a location that was recognized before. */
         val isUndetermined: Boolean get() = this == NO_POSITION || this == IMPRECISE
     }
 }
 
-/** Finds out at which location the user is. */
 class PlaceSuggester(
     private val locationHelper: LocationHelper,
     private val repository: WorkRepository,
@@ -35,25 +32,21 @@ class PlaceSuggester(
 ) {
     private val _suggestion = MutableStateFlow<DevicePlace?>(null)
 
-    /** Null until the position was determined for the first time. */
+    /** Null until the position was determined once. */
     val suggestion: StateFlow<DevicePlace?> = _suggestion.asStateFlow()
 
-    /** Last determined position (latitude, longitude). */
     private val _deviceCoordinates = MutableStateFlow<Pair<Double, Double>?>(null)
     val deviceCoordinates: StateFlow<Pair<Double, Double>?> = _deviceCoordinates.asStateFlow()
 
     private var refreshJob: Job? = null
     private var determinedAt = 0L
 
-    /** Does not wait for the position. A newer call replaces one that is still running. */
     fun refresh() {
         refreshJob?.cancel()
-        // The user may be somewhere else by now
         if (SystemClock.elapsedRealtime() - determinedAt > MAX_AGE_MILLIS) _suggestion.value = null
         refreshJob = scope.launch { findPlace() }
     }
 
-    /** Determines the position and compares it with the active locations. May take several seconds. */
     suspend fun findPlace(): DevicePlace {
         val position = determinePosition()
         val place = when {
@@ -68,7 +61,6 @@ class PlaceSuggester(
         return place
     }
 
-    /** Current position as latitude and longitude, or null if it cannot be determined. May take several seconds. */
     suspend fun locateDevice(): Pair<Double, Double>? = determinePosition()?.let { it.latitude to it.longitude }
 
     private suspend fun determinePosition(): Location? =

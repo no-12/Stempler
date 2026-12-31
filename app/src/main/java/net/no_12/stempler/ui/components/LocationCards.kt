@@ -28,12 +28,7 @@ private fun WorkLocation.positionText(): String? =
 
 private fun WorkLocation.tagText(): String? = tagUid.takeIf { normalizeTagUid(it).isNotEmpty() }
 
-/**
- * Reads a tag for the location that is being edited.
- *
- * @property start returns why reading is impossible, or null.
- * @property readUid the tag that was read, until [stop] is called.
- */
+/** @property start returns why reading is impossible, or null */
 class LocationTagReader(
     val isReading: Boolean,
     val readUid: String?,
@@ -41,7 +36,6 @@ class LocationTagReader(
     val stop: () -> Unit
 )
 
-/** All work locations. Changes are stored immediately. */
 @Composable
 fun LocationsCard(
     locations: List<WorkLocation>,
@@ -69,7 +63,7 @@ fun LocationsCard(
     ) {
         active.forEach { location ->
             LocationRow(location, active, roadDistances, onEdit = { editing = location }) {
-                // The home is needed for distances and can only be replaced
+                // The home can only be replaced
                 if (active.size > 1 && !location.isHome) {
                     DeleteButton("${location.name} löschen", { deleting = location }, "delete_location_${location.id}")
                 }
@@ -145,7 +139,6 @@ private fun LocationRow(
     val distance = active.currentHome()?.takeIf { !location.isHome }?.let { location.commuteDistance(it, roadDistances) }
     SettingsRow(
         title = location.name,
-        // Not twice if the location has the same name
         badge = "Zuhause".takeIf { location.isHome && !location.isArchived && location.name != it },
         summary = when {
             location.isHome && location.isArchived -> "Früheres Zuhause"
@@ -167,7 +160,6 @@ private fun LocationRow(
     )
 }
 
-/** Creates (id 0) or edits a location. Nothing is stored before saving. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LocationDialog(
@@ -181,7 +173,7 @@ private fun LocationDialog(
     onDismiss: () -> Unit,
     onSave: (WorkLocation, roadKm: Map<Long, Double?>) -> Unit
 ) {
-    // A new location cannot have been reached from a former home
+    // A former home does not matter for a new location
     val roadHomes = remember(homes) { homes.filter { location.id != 0L || !it.isArchived } }
     var roadTexts by rememberSaveable {
         val known = roadDistances.filter { it.locationId == location.id }.associate { it.homeId to TimeUtils.formatForInput(it.km) }
@@ -203,7 +195,6 @@ private fun LocationDialog(
     }
 
     val currentHome = others.firstOrNull { it.isHome }
-    // A new home replaces the current one and may take over its name
     val isNameTaken = !location.isArchived && others.any { !(draft.isHome && it.isHome) && it.name.equals(draft.name.trim(), ignoreCase = true) }
 
     AppDialog(
@@ -282,7 +273,6 @@ private fun LocationDialog(
             }
         }
 
-        // An archived location must not stamp
         if (!location.isArchived) {
             Text("NFC-Chip", style = MaterialTheme.typography.labelMedium)
             Text(

@@ -51,7 +51,7 @@ fun StatisticsTab(viewModel: StatisticsViewModel = viewModel()) {
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class) // stickyHeader
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun StatisticsScreen(
     state: StatisticsUiState,
@@ -88,7 +88,6 @@ fun StatisticsScreen(
             }
         }
 
-        // Stays visible, so that it is always clear what is shown and what swiping leads to
         stickyHeader {
             Box(Modifier.background(MaterialTheme.colorScheme.background).padding(vertical = 8.dp)) {
                 AppCard(isCompact = true) {
@@ -111,7 +110,6 @@ fun StatisticsScreen(
 
         item { WorkplacesCard(report.commutes, report.homeOffice, report.hasPrimaryWorkplace, report.unknownPlaceDays) }
 
-        // Export / Share Button
         item {
             FilledTonalButton(
                 onClick = {
@@ -138,7 +136,6 @@ fun StatisticsScreen(
 private fun overtimeColor(hours: Double) =
     if (hours >= 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
 
-/** Only the results, how the overtime is calculated is shown on demand. */
 @Composable
 private fun KeyFigures(report: PeriodReport) {
     val overview = report.overview
@@ -236,7 +233,6 @@ private fun CalculationCard(overview: Overview) {
     }
 }
 
-/** Two cards of the same height, below each other if they are too narrow for the font size. */
 @Composable
 private fun KpiRow(cards: @Composable (Modifier) -> Unit) {
     BoxWithConstraints {
@@ -250,5 +246,4 @@ private fun KpiRow(cards: @Composable (Modifier) -> Unit) {
     }
 }
 
-/** With the normal font size. */
 private val MIN_KPI_ROW_WIDTH = 320.dp

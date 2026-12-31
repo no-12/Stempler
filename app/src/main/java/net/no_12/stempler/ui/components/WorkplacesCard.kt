@@ -25,18 +25,12 @@ import net.no_12.stempler.domain.formatDays
 import kotlin.math.roundToInt
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 
-/**
- * Where work was done how often, with the days and distances to copy into the tax return. Hints are only
- * shown if something is missing, everything else is explained on demand.
- *
- * @param unknownPlaceDays days with work at an unknown location
- * @param hasPrimaryWorkplace false if none is set for the whole time, then the commutes cannot be separated
- */
+/** @param hasPrimaryWorkplace false if none is set for the whole time */
 @Composable
 fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary, hasPrimaryWorkplace: Boolean, unknownPlaceDays: Int) {
     var showInfo by rememberSaveable { mutableStateOf(false) }
     val (primary, others) = commutes.partition { it.isPrimary }
-    // Shares are relative to the days of all places, one day can have several
+    // One day can have several places
     val allDays = commutes.sumOf { it.totalDays } + homeOffice.totalDays + unknownPlaceDays
     val showHomes = commutes.distinctBy { it.home?.id }.size > 1
 

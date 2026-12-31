@@ -27,14 +27,12 @@ interface WorkSessionDao {
     @Query("SELECT * FROM work_sessions WHERE startTimeMillis <= :time AND endTimeMillis > :time")
     suspend fun getSessionsAt(time: Long): List<WorkSession>
 
-    /** Those that start in the given time, [to] excluded, and have ended; the first one first. */
     @Query("SELECT * FROM work_sessions WHERE startTimeMillis >= :from AND startTimeMillis < :to AND endTimeMillis IS NOT NULL ORDER BY startTimeMillis")
     suspend fun getSessionsStartingIn(from: Long, to: Long): List<WorkSession>
 
     @Query("SELECT EXISTS(SELECT 1 FROM work_sessions WHERE locationId = :locationId OR homeId = :locationId)")
     suspend fun isLocationUsed(locationId: Long): Boolean
 
-    /** For sessions that were recorded before there was a home. */
     @Query("UPDATE work_sessions SET homeId = :homeId WHERE homeId IS NULL AND locationId NOT IN (SELECT id FROM work_locations WHERE isHome = 1)")
     suspend fun fillUnknownHome(homeId: Long)
 
@@ -83,7 +81,6 @@ interface UserProfileDao {
 
 @Dao
 interface WorkLocationDao {
-    /** The tag is removed because it must not stamp any more and can be used for another location. */
     @Query("UPDATE work_locations SET isArchived = 1, tagUid = '' WHERE id = :id")
     suspend fun archive(id: Long)
 

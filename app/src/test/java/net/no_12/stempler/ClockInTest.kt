@@ -132,7 +132,6 @@ class ClockInTest {
         waitUntil { state?.locatingIds?.isNotEmpty() == true && state?.activeSession != null }
         assertTrue(session().startTimeMillis - before < 5_000)
         assertTrue(messages.isEmpty())
-        // Not a warning yet
         assertTrue(state!!.unknownPlaceSessions.isEmpty())
 
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(9))
@@ -153,7 +152,6 @@ class ClockInTest {
         waitUntil { session().locationId != null }
         assertEquals(location(isHome = false).id, session().locationId)
         assertTrue(session().endTimeMillis != null)
-        // The message with the button to undo it is not replaced
         waitUntil { state?.locatingIds?.isEmpty() == true }
         repeat(20) {
             shadowOf(Looper.getMainLooper()).idle()
@@ -225,7 +223,6 @@ class ClockInTest {
         DevicePosition.moveTo(DevicePosition.OFFICE)
         placeSuggester.refresh()
         waitUntil { state?.suggestion is DevicePlace.Known }
-        // Too old to be used by itself
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(3))
         viewModel.startWork(null)
         waitForTimeout()

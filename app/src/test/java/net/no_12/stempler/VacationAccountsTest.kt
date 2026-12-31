@@ -44,7 +44,6 @@ class VacationAccountsTest {
         assertEquals(0.0, after.openLeftover, 0.0)
         assertEquals(33.0, after.total, 0.0)
         assertEquals(23.0, after.remaining, 0.0)
-        // Days that will expire are not carried over again
         listOf("2026-03-31", "2026-04-01").forEach {
             assertEquals(23.0, accounts(absences, today = it).of(2027).leftover, 0.0)
         }

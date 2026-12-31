@@ -9,15 +9,8 @@ import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
 
-/** @property workedHours rounded */
 data class DayHours(val day: CalendarDay, val workedHours: Double, val targetHours: Double)
 
-/**
- * Everything the app reports about a week, a month or a year.
- *
- * @property vacation account of the whole year
- * @property weekDays every day of a week, empty for longer periods
- */
 data class PeriodReport(
     val title: String,
     val subtitle: String?,
@@ -30,7 +23,6 @@ data class PeriodReport(
     val unknownPlaceDays: Int,
     val hasPrimaryWorkplace: Boolean
 ) {
-    /** To share with others. */
     val text: String
         get() = buildString {
             appendLine("=== STEMPLER BERICHT ===")
@@ -58,10 +50,6 @@ data class PeriodReport(
     }
 
     companion object {
-        /**
-         * @param date any day of the period
-         * @param now up to which a running session counts
-         */
         fun create(
             unit: PeriodUnit,
             date: String,

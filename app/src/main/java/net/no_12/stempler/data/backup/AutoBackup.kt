@@ -15,11 +15,7 @@ import java.security.MessageDigest
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/**
- * Keeps the last [AutoBackupState.maxCopies] different states of the data in a folder of the user, at most one for every day.
- *
- * @param setScheduled makes Android call [run] once a day, or stops that
- */
+/** Keeps the last [AutoBackupState.maxCopies] different states, at most one per day. */
 class AutoBackup(
     private val repository: WorkRepository,
     private val settings: AutoBackupSettings,
@@ -33,10 +29,8 @@ class AutoBackup(
 
     val state: StateFlow<AutoBackupState> = settings.state
 
-    /** The app, the settings and Android can start a backup at the same time. */
     private val mutex = Mutex()
 
-    /** @param password null to leave the copies readable */
     @Throws(IOException::class, SecurityException::class)
     suspend fun enable(folder: Uri, password: String?) = changeSettings {
         val protectedPassword = password?.let(secrets::protect)
@@ -45,7 +39,6 @@ class AutoBackup(
         setScheduled(true)
     }
 
-    /** All copies stay where they are. */
     suspend fun disable() = changeSettings {
         setScheduled(false)
         settings.update { it.copy(isEnabled = false, protectedPassword = null, lastSuccess = null, failure = null) }
@@ -55,14 +48,12 @@ class AutoBackup(
     @Throws(IOException::class, SecurityException::class)
     suspend fun changeFolder(folder: Uri) = changeSettings { useFolder(folder) }
 
-    /** Applies to new copies only. */
     @Throws(IOException::class)
     suspend fun changePassword(password: String?) = changeSettings {
         val protectedPassword = password?.let(secrets::protect)
         settings.update { it.copy(protectedPassword = protectedPassword, contentHash = null) }
     }
 
-    /** Surplus copies are deleted with the next successful [run]. */
     @Throws(IOException::class)
     suspend fun changeMaxCopies(count: Int) = changeSettings {
         require(count in MAX_COPIES_RANGE)
@@ -84,14 +75,13 @@ class AutoBackup(
         old?.let { folderAccess.releaseAccess(Uri.parse(it)) }
     }
 
-    /** For when the app is opened, because some devices do not start background work reliably. */
+    /** Some devices do not start background work reliably. */
     suspend fun runIfDue() {
         if (!settings.state.value.isEnabled) return
         setScheduled(true)
         if (settings.state.value.isDue(now())) run()
     }
 
-    /** Returns whether the folder contains the current data. Otherwise the state tells why not. */
     suspend fun run(): Boolean = mutex.withLock {
         withContext(Dispatchers.IO) {
             val before = settings.state.value
@@ -101,7 +91,7 @@ class AutoBackup(
                 null
             } catch (e: Failure) {
                 e.message
-            } catch (e: IOException) { // the device is full
+            } catch (e: IOException) {
                 WRITE_FAILURE
             } catch (e: SQLException) {
                 "Die Daten konnten nicht gelesen werden."
@@ -119,7 +109,6 @@ class AutoBackup(
         val content = folderAccess.list(folder) ?: throw Failure("Der Ordner ist nicht erreichbar. Bitte wähle ihn neu.")
         val dump = repository.exportDump()
         val hash = hashOf(dump)
-        // Files the user deleted must not count
         val existing = state.copies.filterNot { content.isMissing(Uri.parse(it.uri)) }
         if (hash == state.contentHash && existing.isNotEmpty() && existing.firstOrNull() == state.copies.firstOrNull()) {
             deleteSurplus(existing)
@@ -129,15 +118,15 @@ class AutoBackup(
         val password = try {
             state.protectedPassword?.let(secrets::reveal)
         } catch (e: IOException) {
-            // Never write a readable copy instead
+            // Never fall back to a readable copy
             throw Failure("Das Passwort ist nicht mehr lesbar. Bitte lege es neu fest.")
         }
         val time = localDateTime(now())
         val date = time.toLocalDate().toString()
-        // With the time, because for a name that is taken Android would append a number after the extension
+        // If the name is taken, Android appends a number after the extension
         val name = "stempler-auto-${FILE_TIME.format(time)}"
         val copies = try {
-            // If it was stopped in between, the file would stay forever because nobody knows it
+            // An interrupted run would leave a file that nobody deletes
             withContext(NonCancellable) {
                 val document = folderAccess.create(folder, BackupFile.nameOf(name, isEncrypted = password != null))
                 deletedOnFailure(document) {
@@ -149,15 +138,13 @@ class AutoBackup(
             }
         } catch (e: IOException) {
             throw Failure(WRITE_FAILURE)
-        } catch (e: InvalidBackupException) { // too large to be imported
+        } catch (e: InvalidBackupException) {
             throw Failure("Die Datei ist zu groß.")
         }
 
-        // Only now that the new copy is complete, others may be deleted
         deleteSurplus(copies)
     }
 
-    /** @param copies newest first */
     private fun deleteSurplus(copies: List<BackupCopy>) {
         val (sameDay, otherDays) = copies.drop(1).partition { it.date == copies.first().date }
         val deleted = (sameDay + otherDays.drop(settings.state.value.maxCopies - 1)).filter { folderAccess.delete(Uri.parse(it.uri)) }
@@ -168,7 +155,6 @@ class AutoBackup(
         }
     }
 
-    /** A file that is not registered would never be deleted later. */
     private inline fun <T> deletedOnFailure(document: Uri, action: () -> T): T = try {
         action()
     } catch (e: IOException) {
@@ -176,7 +162,7 @@ class AutoBackup(
         throw e
     }
 
-    /** Without the header, because it contains the date. */
+    /** Skips the header because it contains the date. */
     private fun hashOf(dump: String): String = MessageDigest.getInstance("SHA-256")
         .digest(dump.substring(dump.indexOf("PRAGMA user_version")).toByteArray())
         .joinToString("") { "%02x".format(it) }

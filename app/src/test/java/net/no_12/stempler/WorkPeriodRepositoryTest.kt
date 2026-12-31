@@ -120,18 +120,15 @@ class WorkPeriodRepositoryTest {
         assertEquals(listOf(absence), repository.allAbsences.first())
         assertFalse(repository.restoreEntries(deleted))
 
-        // Entered again meanwhile
         delete()
         repository.addAbsences(input)
         assertFalse(repository.restoreEntries(deleted))
         assertEquals(emptyList<WorkSession>(), repository.allSessions.first())
 
-        // Two sessions must not run at the same time
         val onlySession = deleted.copy(absences = emptyList())
         repository.startWork(place)
         assertFalse(repository.restoreEntries(onlySession))
         repository.stopWork()
-        // The location is gone, because no entry used it anymore
         assertFalse(repository.restoreEntries(deleted.copy(sessions = listOf(session.copy(locationId = 99)), absences = emptyList())))
         assertTrue(repository.restoreEntries(onlySession))
     }

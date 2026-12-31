@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/** Card of the profile with a list of [SettingsRow]s, shared so that all lists look the same. */
 @Composable
 fun SettingsListCard(
     title: String,
@@ -45,7 +44,6 @@ fun SettingsListCard(
     }
 }
 
-/** Leads from the start page of the settings to one of its pages. */
 @Composable
 fun SettingsPageCard(title: String, icon: ImageVector, summary: String, onOpen: () -> Unit, testTag: String) {
     AppCard(modifier = Modifier.testTag(testTag), onClick = onOpen) {
@@ -64,7 +62,6 @@ fun SettingsPageCard(title: String, icon: ImageVector, summary: String, onOpen: 
     }
 }
 
-/** Tapping the row edits the entry. [badge] also highlights it, [action] is shown at the end. */
 @Composable
 fun SettingsRow(
     title: String,

@@ -76,11 +76,9 @@ class HistoryScreenTest {
         compose.onNodeWithTag("calendar_day_2026-12-25").performClick()
         compose.onNodeWithText("1. Weihnachtstag").assertIsDisplayed()
 
-        // The newest entry of the month is selected
         compose.onNodeWithTag("calendar_next").performClick()
         compose.onNodeWithTag("calendar_title").assertTextEquals("Januar 2027")
         compose.onNodeWithTag("calendar_day_2027-01-05").assertIsSelected()
-        // Every day has its own entry
         compose.onNodeWithTag("absence_card_2").assertIsDisplayed()
         compose.onNodeWithTag("absence_card_1").assertIsDisplayed()
 
@@ -109,7 +107,7 @@ class HistoryScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "w320dp-h891dp") // text fields of dialogs never settle on wider screens in Robolectric
+    @Config(qualifiers = "w320dp-h891dp") // text fields in dialogs never settle otherwise
     fun `work and absences share one list that can be filtered`() {
         var deleted: Long? = null
         var updated: Absence? = null
@@ -145,7 +143,6 @@ class HistoryScreenTest {
             compose.onNodeWithTag(tag).performClick()
         }
         open("absence_card_1")
-        // Every type is only possible once a day
         compose.onNodeWithTag("absence_type_KRANKHEIT").performScrollTo().performClick()
         compose.onNodeWithTag("save_absence_button").assertIsNotEnabled()
         compose.onNodeWithTag("absence_type_SONDERURLAUB").performScrollTo().performClick()
@@ -154,7 +151,6 @@ class HistoryScreenTest {
         assertEquals(vacation.copy(type = AbsenceType.SONDERURLAUB, isHalfDay = true), updated)
         compose.onNodeWithTag("save_absence_button").assertDoesNotExist()
 
-        // Not deleting leads back to the editor
         open("absence_card_1")
         compose.onNodeWithTag("delete_entry").performClick()
         compose.onNodeWithTag("cancel_delete_button").performClick()
@@ -187,7 +183,6 @@ class HistoryScreenTest {
         fun card(tag: String) = compose.onNodeWithTag("history_list").performScrollToNode(hasTestTag(tag))
             .let { compose.onNodeWithTag(tag) }
 
-        // A long press starts the selection, the button to add and those of the cards are gone
         card("absence_card_2").performTouchInput { longClick() }
         assertCount("1 ausgewählt")
         compose.onNodeWithTag("absence_card_2").assertIsOn()
@@ -200,7 +195,6 @@ class HistoryScreenTest {
         restoration.emulateSavedInstanceStateRestore()
         assertCount("3 ausgewählt")
 
-        // Entries that vanish meanwhile are no longer counted
         sessions = sessions.take(1)
         assertCount("2 ausgewählt")
         compose.onNodeWithTag("delete_selection").performClick()
@@ -238,7 +232,6 @@ class HistoryScreenTest {
     private val addedSessions = mutableListOf<String>()
     private val addedAbsences = mutableListOf<String>()
 
-    /** One session on every day from November 1st to December 28th. */
     private fun showTwoMonths() {
         val dates = (1..30).map { "2026-11-%02d".format(it) } + (1..28).map { "2026-12-%02d".format(it) }
         compose.setContent {
@@ -297,7 +290,6 @@ class HistoryScreenTest {
         assertEquals(28f, cellHeight("2026-11-15").value, 0.5f)
         compose.onNodeWithTag("history_filter_ALL").assertDoesNotExist()
 
-        // The button stays in the corner and adds entries for the day the list was scrolled to
         val selected = (1..30).map { "2026-11-%02d".format(it) }.single {
             compose.onAllNodes(hasTestTag("calendar_day_$it") and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
@@ -309,7 +301,6 @@ class HistoryScreenTest {
         compose.onNodeWithTag("add_session_item").performClick()
         assertEquals(listOf(selected), addedSessions)
 
-        // Scrolling back a little restores the calendar
         compose.onNodeWithTag("history_list").performTouchInput {
             swipeDown(startY = top + 5, endY = top + 5 + 200.dp.toPx(), durationMillis = 1000)
         }
@@ -341,7 +332,6 @@ class HistoryScreenTest {
     @Test
     fun `every day is listed, with a filter only days with entries`() {
         showTwoMonths()
-        // Neighbours without entries, across the turn of the year
         compose.onNodeWithTag("calendar_day_2026-12-31").performClick()
         assertAtTop("2026-12-31")
         compose.onNodeWithTag("history_day_2026-12-30").assertIsDisplayed()
@@ -350,7 +340,6 @@ class HistoryScreenTest {
         }
         compose.onNodeWithTag("calendar_title").assertTextEquals("Januar 2027")
 
-        // Far outside of the recorded time
         compose.onNodeWithTag("calendar_today").performClick()
         repeat(14) { compose.onNodeWithTag("calendar_previous").performClick() }
         compose.onNodeWithTag("calendar_title").assertTextEquals("Oktober 2025")
@@ -379,11 +368,9 @@ class HistoryScreenTest {
         compose.onNodeWithTag("calendar_title").assertTextEquals("Dezember 2026")
         assertAtTop("2026-12-29")
 
-        // Vertically it still scrolls the list
         swipe("2026-12-16", dx = 0.dp, dy = (-100).dp)
         compose.onNodeWithTag("calendar_title").assertTextEquals("Dezember 2026")
         compose.onNodeWithTag("calendar_day_2026-12-29").assertIsNotSelected()
-        // Days can still be tapped
         compose.onNodeWithTag("calendar_day_2026-12-10").performClick()
         assertAtTop("2026-12-10")
     }

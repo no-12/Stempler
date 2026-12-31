@@ -1,5 +1,3 @@
-# Everything else comes with the libraries: Room, WorkManager and Compose bring the rules they need.
-
-# Stack traces of the published app stay readable
+# Readable stack traces
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

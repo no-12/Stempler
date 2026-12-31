@@ -26,7 +26,6 @@ import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.domain.findOverlap
 import net.no_12.stempler.domain.overlapMessage
 
-/** Which entry is being corrected or deleted. */
 @Stable
 class EntryEditState(
     session: MutableState<WorkSession?>,
@@ -37,13 +36,11 @@ class EntryEditState(
     var session by session
         private set
 
-    /** Whether saving also confirms an estimated end that was not changed. */
     var isCheckingEnd by isCheckingEnd
         private set
     var absence by absence
         private set
 
-    /** Whether the user is asked if the entry should be deleted. The editor stays open in the background. */
     var isDeleting by isDeleting
 
     fun edit(session: WorkSession, isCheckingEnd: Boolean = false) {
@@ -73,13 +70,6 @@ fun rememberEntryEditState(): EntryEditState {
     }
 }
 
-/**
- * The dialogs for the entry chosen in [state], if there is one.
- *
- * @param sessions all recorded ones, which the corrected session must not overlap
- * @param absences at least those of the day of the corrected one
- * @param defaultTransportation see [EditSessionDialog]
- */
 @Composable
 fun EntryEditDialogs(
     state: EntryEditState,
@@ -128,7 +118,7 @@ fun EntryEditDialogs(
     }
 }
 
-/** @param defaultTransportation suggested if [session] had no commute and gets a location that has one */
+/** @param defaultTransportation suggested if [session] had no commute */
 @Composable
 fun EditSessionDialog(
     session: WorkSession,
@@ -146,7 +136,6 @@ fun EditSessionDialog(
         saveTag = "save_edit_session_button",
         saveLabel = "Speichern",
         initialInput = remember(session) { SessionInput.from(session) },
-        // Only stored if the chosen location has a commute
         initial = if (hadCommute) session else session.copy(transportation = defaultTransportation),
         dateEditable = false,
         sessions = sessions,
@@ -203,7 +192,7 @@ private fun SessionFormDialog(
     saveTag: String,
     saveLabel: String,
     initialInput: SessionInput,
-    initial: WorkSession, // everything but the times
+    initial: WorkSession,
     dateEditable: Boolean,
     sessions: List<WorkSession>,
     locations: List<WorkLocation>,
@@ -221,9 +210,8 @@ private fun SessionFormDialog(
     var notes by rememberSaveable { mutableStateOf(initial.notes) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // An unknown location has no commute
     val hasCommute = locations.firstOrNull { it.id == locationId }?.isHome == false
-    // Previous homes stay selectable for entries from the time before moving
+    // For entries from before moving
     val homes = locations.filter { it.isHome }
     val locationOptions = locations.filter { !it.isArchived || it.isHome || it.id == initial.locationId }
 
@@ -238,7 +226,7 @@ private fun SessionFormDialog(
         )
     )
 
-    // Entries that already overlap can still be changed otherwise, for example their notes
+    // Existing overlaps must not block other changes
     fun findOverlap(session: WorkSession): WorkSession? =
         if (session.id != 0L && input.hasSameTimes(initialInput)) null
         else session.findOverlap(sessions, System.currentTimeMillis())
@@ -261,7 +249,6 @@ private fun SessionFormDialog(
                 label = "Datum",
                 date = input.date,
                 onDateChange = { date ->
-                    // ISO dates can be compared as text
                     input = input.copy(date = date, endDate = input.endDate?.takeIf { it > date })
                 },
                 modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_date_input")
@@ -334,7 +321,6 @@ private fun SessionFormDialog(
             }
         }
 
-        // Transportmittel (nur wenn nicht von Zuhause / Home)
         if (hasCommute) {
             Text("Transportmittel", style = MaterialTheme.typography.labelMedium)
             TransportChips(transportation, { transportation = it }, tagPrefix)

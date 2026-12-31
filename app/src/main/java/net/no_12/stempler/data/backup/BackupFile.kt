@@ -15,25 +15,21 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
-/** @property isWrong false if there was none although the file is encrypted */
+/** @property isWrong false if the password is missing */
 class PasswordException(val isWrong: Boolean) : Exception()
 
-/** Reads and writes dumps in places the user has chosen. */
 class BackupFile(private val context: Context) {
 
     /**
-     * Writes a dump and checks that it can be read back. If that fails, the previous content is restored
-     * or, if there was none, the file is deleted. A file whose content cannot be read, and therefore not be
-     * restored either, is not touched at all. Not interrupted once it has started.
-     *
-     * @param password null to leave it readable
+     * If writing fails, the previous content is restored. A file that cannot be read is not touched, because it could
+     * not be restored.
      */
     @Throws(IOException::class, InvalidBackupException::class)
     suspend fun write(uri: Uri, dump: String, password: String? = null) = withContext(Dispatchers.IO) {
         val bytes = dump.toByteArray().let { if (password == null) it else BackupCrypto.encrypt(it, password) }
         val previous = try {
             readBytes(uri)
-        } catch (e: InvalidBackupException) { // much larger than any backup, so it is something else
+        } catch (e: InvalidBackupException) {
             throw IOException(e)
         }
         var isWritten = false
@@ -54,21 +50,16 @@ class BackupFile(private val context: Context) {
         try {
             writeBytes(uri, previous)
         } catch (e: IOException) {
-            // Not deleted: if the file could not even be opened for writing, its content is still intact
+            // Not deleted, the old content may still be intact
         }
     }
 
     private fun writeBytes(uri: Uri, bytes: ByteArray) = access {
-        // "t" cuts off the rest of a longer file that is overwritten
+        // "t" truncates a longer file
         val stream = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No access to $uri")
         stream.use { it.write(bytes) }
     }
 
-    /**
-     * Reads and checks a dump without changing any data of the app.
-     *
-     * @param password only needed if the file is encrypted
-     */
     @Throws(IOException::class, InvalidBackupException::class, PasswordException::class)
     suspend fun read(uri: Uri, password: String? = null): BackupData = withContext(Dispatchers.IO) {
         load(SqlDump.parse(decode(readBytes(uri), password)))
@@ -79,7 +70,7 @@ class BackupFile(private val context: Context) {
         stream.use { it.readLimited() }
     }
 
-    /** The file belongs to another app, which reports failures in its own way. */
+    /** Providers of other apps throw all kinds of exceptions. */
     private inline fun <T> access(action: () -> T): T = try {
         action()
     } catch (e: RuntimeException) {
@@ -89,13 +80,13 @@ class BackupFile(private val context: Context) {
     private fun decode(bytes: ByteArray, password: String?): String {
         if (!BackupCrypto.isEncrypted(bytes)) return try {
             bytes.decodeToString(throwOnInvalidSequence = true)
-        } catch (e: CharacterCodingException) { // otherwise umlauts would silently get lost
+        } catch (e: CharacterCodingException) {
             throw InvalidBackupException("Die Datei ist nicht lesbar. Wurde sie bearbeitet, speichere sie als UTF-8.", e)
         }
         if (password == null) throw PasswordException(isWrong = false)
         return try {
             BackupCrypto.decrypt(bytes, password)?.decodeToString(throwOnInvalidSequence = true)
-        } catch (e: CharacterCodingException) { // rarely a wrong password goes unnoticed, then the text is garbage
+        } catch (e: CharacterCodingException) { // a wrong password that goes unnoticed
             null
         } ?: throw PasswordException(isWrong = true)
     }
@@ -111,7 +102,6 @@ class BackupFile(private val context: Context) {
         }
     }
 
-    /** Runs the dump in a separate database. Opening it with Room updates and checks its structure. */
     private suspend fun load(dump: SqlDump): BackupData {
         if (dump.version > DATABASE_VERSION) {
             throw InvalidBackupException("Die Sicherung stammt aus einer neueren Version der App.")
@@ -144,7 +134,6 @@ class BackupFile(private val context: Context) {
     }
 
     companion object {
-        /** Several thousand years of work. */
         private const val MAX_BYTES = 20 * 1024 * 1024
 
         fun nameOf(name: String, isEncrypted: Boolean): String = if (isEncrypted) "$name.sql.enc" else "$name.sql"

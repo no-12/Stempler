@@ -7,10 +7,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import net.no_12.stempler.nfc.scannedTagUid
 
-/**
- * Receives tags while the app is not open. Android cannot filter by UID, so this invisible
- * activity does it: registered tags are passed on to the app, all others are ignored.
- */
+/** Invisible. Android cannot filter by UID, so only registered tags are passed on to the app. */
 class NfcScanActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,7 +27,6 @@ class NfcScanActivity : ComponentActivity() {
         startActivity(
             Intent(intent)
                 .setClass(this, MainActivity::class.java)
-                // Reuses an app that is already running instead of opening it a second time
                 .setFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP or

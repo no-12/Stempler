@@ -22,9 +22,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import net.no_12.stempler.data.backup.BackupCrypto
 
-// Typed passwords are not kept when the device is rotated: Android would write them to the disk.
+// Deliberately not saveable: Android would write typed passwords to the disk.
 
-/** @param onConfirm receives null if the user does not want a password */
+/** @param onConfirm receives null for no password */
 @Composable
 fun ChoosePasswordDialog(
     title: String,
@@ -63,7 +63,6 @@ fun ChoosePasswordDialog(
     }
 }
 
-/** @param isWrong whether another password was tried before */
 @Composable
 fun EnterPasswordDialog(isWrong: Boolean, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var password by remember { mutableStateOf("") }

@@ -12,7 +12,6 @@ import net.no_12.stempler.util.TimeUtils
 private fun dateAndTime(millis: Long) =
     TimeUtils.formatDate(millis) + ", " + TimeUtils.formatTime(millis)
 
-/** For a session that is still running although the user has probably gone home long ago. */
 @Composable
 fun ForgottenWorkCard(session: WorkSession, onEnd: () -> Unit) = WarningCard(
     testTag = "forgotten_work_card",
@@ -22,7 +21,6 @@ fun ForgottenWorkCard(session: WorkSession, onEnd: () -> Unit) = WarningCard(
     Button(onClick = onEnd, modifier = Modifier.testTag("end_forgotten_work")) { Text("Ende nachtragen") }
 }
 
-/** Asks to check the end of [session], which the app had to estimate. */
 @Composable
 fun EstimatedEndCard(session: WorkSession, onEdit: () -> Unit, onConfirm: () -> Unit) = WarningCard(
     testTag = "estimated_end_card_${session.id}",

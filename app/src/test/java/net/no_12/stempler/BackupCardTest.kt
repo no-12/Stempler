@@ -30,7 +30,7 @@ import net.no_12.stempler.ui.components.BackupCard
 import net.no_12.stempler.ui.screens.BackupUiState
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "de-w320dp-h470dp") // otherwise text fields in dialogs never settle in Robolectric
+@Config(sdk = [34], qualifiers = "de-w320dp-h470dp") // text fields in dialogs never settle otherwise
 class BackupCardTest {
 
     @get:Rule

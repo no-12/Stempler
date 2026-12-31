@@ -21,15 +21,9 @@ import kotlin.math.sign
 private val MIN_DISTANCE = 72.dp
 private val MIN_FLING_VELOCITY = 500.dp // per second
 
-/** How far the content follows the finger. */
 private const val FOLLOW = 0.3f
 
-/**
- * Swiping sideways shows the next (to the left) or previous period, like the arrows of [PeriodSwitcher].
- * The content follows the finger a bit, so that the gesture can be noticed and taken back.
- *
- * @param onMove gets 1 for the next period and -1 for the previous one
- */
+/** @param onMove gets 1 for the next period and -1 for the previous one */
 @Composable
 fun Modifier.swipePeriods(onMove: (step: Int) -> Unit): Modifier {
     val scope = rememberCoroutineScope()

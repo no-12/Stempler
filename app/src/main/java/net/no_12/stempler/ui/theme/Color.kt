@@ -2,7 +2,6 @@ package net.no_12.stempler.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Navy & Cyan Theme for Stempler
 val NavyPrimary = Color(0xFF1E3A5F)
 val NavyOnPrimary = Color(0xFFFFFFFF)
 val NavyPrimaryContainer = Color(0xFFD6E4FF)

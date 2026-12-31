@@ -14,7 +14,6 @@ class AbsenceInputTest {
     @Test
     fun `every work day gets its own entry, once per type`() {
         val bavaria = WorkSchedule(listOf(WorkPeriod(federalState = FederalState.BY)))
-        // Corpus Christi is Thursday, June 4th
         val input = AbsenceInput("2026-06-03", "2026-06-09", AbsenceType.URLAUB, isHalfDay = true, notes = "See")
         val all = input.toAbsences(bavaria, emptyList())
         assertEquals(

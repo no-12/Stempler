@@ -12,13 +12,12 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Protects a secret that has to be stored on the device. Both functions fail with an [IOException]. */
+/** Both functions fail with an [IOException]. */
 interface SecretStore {
     fun protect(secret: String): String
     fun reveal(protected: String): String
 }
 
-/** The key never leaves the secure storage of Android, so the result is useless on any other device. */
 class KeystoreSecretStore : SecretStore {
 
     override fun protect(secret: String): String = guarded {
@@ -52,9 +51,9 @@ class KeystoreSecretStore : SecretStore {
         action()
     } catch (e: GeneralSecurityException) {
         throw IOException(e)
-    } catch (e: ProviderException) { // the secure storage itself failed
+    } catch (e: ProviderException) {
         throw IOException(e)
-    } catch (e: IllegalArgumentException) { // damaged
+    } catch (e: IllegalArgumentException) {
         throw IOException(e)
     }
 

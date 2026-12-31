@@ -62,7 +62,6 @@ private enum class HistoryFilter(val label: String) {
     ABSENCES("Abwesenheiten")
 }
 
-/** Everything that is listed under one date. */
 private class HistoryDay(
     val date: String,
     val sessions: List<WorkSession>,
@@ -71,7 +70,6 @@ private class HistoryDay(
     val hasEntries get() = sessions.isNotEmpty() || absences.isNotEmpty()
 }
 
-/** Every day from the year of the first entry to the end of next year, newest first. */
 @Composable
 private fun rememberAllDates(
     sessions: List<WorkSession>,
@@ -94,10 +92,6 @@ private fun rememberAllDates(
     }
 }
 
-/**
- * Newest first. Without a filter these are [allDates], otherwise only days with matching entries
- * and [pickedDate], so that the selected day never disappears.
- */
 private fun historyDays(
     sessions: List<WorkSession>,
     absences: List<Absence>,
@@ -202,7 +196,6 @@ fun HistoryScreen(
 private const val DAY_KEY_PREFIX = "day_"
 private val FILTER_HEIGHT = 48.dp
 
-/** Makes the calendar compact while scrolling down and restores it while scrolling up. */
 private class CalendarCollapse(private val rangePx: Float) : NestedScrollConnection {
     var fraction by mutableFloatStateOf(0f)
         private set
@@ -214,10 +207,7 @@ private class CalendarCollapse(private val rangePx: Float) : NestedScrollConnect
     }
 }
 
-/**
- * Date of the topmost day whose header is visible. If the next header is still in the lower half,
- * it is the day that fills the top of the list.
- */
+/** If the next header is still in the lower half, the day before it fills the top of the list. */
 private fun LazyListState.topDate(maxHiddenPx: Float): String? {
     val days = layoutInfo.visibleItemsInfo.filter { (it.key as? String)?.startsWith(DAY_KEY_PREFIX) == true }
     val top = days.firstOrNull { it.offset >= -maxHiddenPx && it.offset < layoutInfo.viewportSize.height / 2 }
@@ -226,11 +216,7 @@ private fun LazyListState.topDate(maxHiddenPx: Float): String? {
     return (top?.key as? String)?.removePrefix(DAY_KEY_PREFIX)
 }
 
-/**
- * The calendar and the list always show the same day: the selected one is at the top of the list.
- *
- * @param now up to which a running session counts
- */
+/** The selected day of the calendar is always at the top of the list. */
 @Composable
 internal fun HistoryContent(
     sessions: List<WorkSession>,
@@ -253,9 +239,7 @@ internal fun HistoryContent(
 
     var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
     var selectedDate by rememberSaveable { mutableStateOf(today) }
-    // Stays in the filtered list even without entries until another day is picked
     var pickedDate by rememberSaveable { mutableStateOf(today) }
-    // Day the list still has to jump to
     var jumpTarget by remember { mutableStateOf<String?>(selectedDate) }
 
     val density = LocalDensity.current
@@ -276,7 +260,7 @@ internal fun HistoryContent(
             try {
                 listState.scrollToItem(days.indexOfFirst { it.date == target }.coerceAtLeast(0))
             } finally {
-                // Also if the user is dragging the list, which cancels the jump. A newer target has its own jump.
+                // Also if dragging cancels the jump. A newer target has its own jump.
                 if (jumpTarget == target) jumpTarget = null
             }
         }
@@ -380,7 +364,6 @@ internal fun HistoryContent(
 
     BoxWithConstraints(Modifier.fillMaxSize().testTag("history_screen")) {
         if (maxWidth > maxHeight && maxWidth >= 560.dp) {
-            // Landscape: not enough height for both below each other
             Row(
                 modifier = Modifier.fillMaxSize().padding(start = 16.dp, top = 16.dp, end = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -394,7 +377,6 @@ internal fun HistoryContent(
         } else {
             val showFilter by remember(collapse) { derivedStateOf { collapse.fraction < 0.95f } }
             Column(Modifier.fillMaxSize().nestedScroll(collapse).padding(horizontal = 16.dp)) {
-                // Dragging the calendar scrolls the list too
                 calendar(
                     Modifier
                         .padding(top = 16.dp, bottom = 4.dp)
@@ -469,7 +451,6 @@ private fun DayHeader(
     isSelected: Boolean
 ) {
     val summary = buildList {
-        // A single entry shows its time itself
         if (day.sessions.size > 1) {
             val workedTime = day.sessions.workedTime(schedule, now)
             add(TimeUtils.formatDuration(workedTime.netMinutes))
@@ -480,7 +461,6 @@ private fun DayHeader(
         schedule.holidayAt(day.date)?.let { add(it) }
     }
 
-    // Days without anything to show stay in the background
     val isHighlighted = isSelected || day.hasEntries || summary.isNotEmpty()
 
     Row(
@@ -509,7 +489,6 @@ private fun DayHeader(
 private fun dayLabel(date: String) =
     "${TimeUtils.formatDayOfWeek(date)}, ${TimeUtils.formatDateDisplay(date)}"
 
-/** Floating button that adds an entry for the selected day, which the menu names. */
 @Composable
 private fun AddEntryMenu(
     date: String,

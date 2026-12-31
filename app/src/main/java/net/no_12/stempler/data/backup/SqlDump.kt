@@ -9,25 +9,18 @@ import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.TimeUtils
 
-/** Why a file cannot be imported, as a message for the user. */
 class InvalidBackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/**
- * The whole database as SQL text, which can be read with any editor and loaded with any SQLite program.
- *
- * @property version of the database structure
- * @property statements create and fill the tables
- */
 class SqlDump private constructor(val version: Int, val statements: List<String>) {
 
     companion object {
-        /** Restored in this order. The others refer to the locations. */
+        /** In this order, the others refer to the locations. */
         val TABLES = listOf(
             "work_locations", "road_distances", "work_periods", "work_sessions",
             "absences", "vacation_adjustments", "user_profile"
         )
 
-        /** What the sqlite3 command line tool adds to its own dumps; not needed here. */
+        /** Added by the sqlite3 command line tool. */
         private val INTERNAL_TABLES = listOf("android_metadata", "room_master_table", "sqlite_sequence")
 
         private val IGNORED = Regex("PRAGMA\\s+foreign_keys\\s*=\\s*\\w+|DELETE\\s+FROM\\s+[\"`]?sqlite_sequence[\"`]?", RegexOption.IGNORE_CASE)
@@ -44,7 +37,6 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
         /** A backslash, followed by another one or the code of a character. Any other backslash is an error. */
         private val UNISTR_ESCAPE = Regex("\\\\(?:\\\\|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|\\+([0-9a-fA-F]{6})|([0-9a-fA-F]{4}))?")
 
-        /** @param date of the export, for the reader */
         suspend fun write(db: WorkDatabase, date: String): String = db.withTransaction {
             val data = db.backupDao().readAll()
             val comments = data.sessions.associate { it.id to describe(it, data.locations) }
@@ -84,7 +76,6 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
             -- user_profile          Einstellungen für neue Einträge
             -- Wochentage: 1 = Montag bis 7 = Sonntag. Ja/Nein: 1/0.
 
-
         """.trimIndent()
 
         private fun describe(session: WorkSession, locations: List<WorkLocation>): String {
@@ -107,7 +98,6 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
             else -> "'" + row.getString(column).replace("'", "''") + "'"
         }
 
-        /** Accepts only statements that fill the known tables. */
         fun parse(text: String): SqlDump {
             var version: Int? = null
             var isOpen = false
@@ -125,11 +115,10 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
             }
             if (isOpen) throw InvalidBackupException("Die Sicherung ist unvollständig.")
             if (accepted.isEmpty()) throw InvalidBackupException("Das ist keine Sicherung von Stempler.")
-            // Dumps of other programs lack the version. Then the structure decides whether it fits.
+            // Dumps of other programs lack the version
             return SqlDump(version ?: DATABASE_VERSION, accepted)
         }
 
-        /** Index of the quote that closes the text literal whose content begins at [start]. */
         private fun literalEnd(text: String, start: Int): Int {
             var end = text.indexOf('\'', start)
             while (end >= 0 && text.getOrNull(end + 1) == '\'') end = text.indexOf('\'', end + 2)
@@ -137,10 +126,7 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
             return end
         }
 
-        /**
-         * SQLite 3.50 and later writes text with line breaks as unistr('...\u000a...'), which Android does not know.
-         * Takes and returns the content of the literal, so quotes in it are doubled.
-         */
+        /** SQLite 3.50 and later writes line breaks as unistr('...\u000a...'), which Android does not know. */
         private fun decodeUnistr(content: String): String = UNISTR_ESCAPE.replace(content) { match ->
             val code = match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.toLongOrNull(16)
             when {
@@ -150,7 +136,6 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
             }
         }
 
-        /** Statements without the comments between them. Semicolons and comment signs inside of quotes are text. */
         private fun split(text: String): List<String> {
             val statements = mutableListOf<String>()
             val current = StringBuilder()

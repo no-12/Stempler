@@ -92,7 +92,7 @@ fun ProfileScreen(
     val appearance = state.appearance
     var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     BackHandler(enabled = page != null) { page = null }
-    // Also in the background and on another page: a tag scanned later is meant to stamp
+    // A tag scanned later is meant to stamp
     LifecycleStartEffect(page) {
         onStopOrDispose { onStopReadingTag() }
     }
@@ -211,7 +211,6 @@ fun ProfileScreen(
     }
     Column(Modifier.fillMaxSize()) {
         page?.let { PageHeader(it, onBack = { page = null }) }
-        // Every page starts at its top
         key(page) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().testTag("profile_screen"),

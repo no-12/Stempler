@@ -8,20 +8,18 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 
-/** @property undo takes back what the message is about. Returns false if that is not possible anymore. */
+/** @property undo returns false if it is not possible anymore */
 class Message(val text: String, val undo: (suspend () -> Boolean)? = null)
 
-/** Tells the user what happened. */
 class Notifier(private val context: Context) {
-    // Keeps messages until the UI is ready: a scanned tag can stamp while the app is still starting
+    // Buffered: a tag can stamp while the app is still starting
     private val _messages = Channel<Message>(Channel.BUFFERED)
 
-    /** Every message is delivered once, so only one part of the UI may collect them. */
+    /** Delivered once, so only one collector is allowed. */
     val messages: Flow<Message> = _messages.receiveAsFlow()
 
     suspend fun show(text: String, undo: (suspend () -> Boolean)? = null) = _messages.send(Message(text, undo))
 
-    /** Confirms stamping, also if nobody looks at the display. */
     @Suppress("DEPRECATION")
     fun vibrate() {
         try {
@@ -34,7 +32,7 @@ class Notifier(private val context: Context) {
                 }
             }
         } catch (e: Exception) {
-            // Non-fatal
+            // Vibration is optional
         }
     }
 }

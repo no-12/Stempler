@@ -4,9 +4,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * Absences had a first and a last day, now every day has its own entry. Days of the week that are
- * free anyway never counted and are left out, unless the absence only lasted that one day.
- * Impossible dates of an imported backup become one entry with an invalid date, so that its check finds them.
+ * One entry per absence day instead of ranges. Ranges skip free days. Invalid dates of an imported backup stay
+ * invalid, so that its check finds them.
  */
 private val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -14,9 +13,8 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
             "CREATE TABLE `absences_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, " +
                 "`type` TEXT NOT NULL, `isHalfDay` INTEGER NOT NULL, `notes` TEXT NOT NULL)"
         )
-        // The modifier makes SQLite check the date instead of just returning it
+        // The modifier makes SQLite validate the date
         val isValid = "startDate IS date(startDate, '+0 days') AND endDate IS date(endDate, '+0 days') AND startDate <= endDate"
-        // The period that applies on the day, or else the first one
         val workDays = """
             COALESCE(
                 (SELECT regularWorkDaysCsv FROM work_periods WHERE IFNULL(validFrom, '') <= day ORDER BY IFNULL(validFrom, '') DESC LIMIT 1),
@@ -47,7 +45,7 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-/** The location of a session may be unknown. */
+/** Allows an unknown location. */
 private val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -68,7 +66,7 @@ private val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
-/** Pauses are stored in seconds. The column cannot just be renamed, which SQLite only knows since Android 11. */
+/** Pauses in seconds. SQLite can rename columns only since Android 11. */
 private val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -81,7 +79,7 @@ private val MIGRATION_3_4 = object : Migration(3, 4) {
         )
         val others = "id, date, startTimeMillis, endTimeMillis, currentPauseStartMillis, locationId, " +
             "transportation, notes, triggeredByTagUid, homeId, commuteTrips, isEndEstimated"
-        // Calculating with an invalid value of an imported backup would hide it from the check
+        // Keeps invalid values of an imported backup for its check
         val seconds = "CASE typeof(pauseDurationMinutes) WHEN 'integer' THEN pauseDurationMinutes * 60 ELSE pauseDurationMinutes END"
         db.execSQL("INSERT INTO work_sessions_new ($others, pauseDurationSeconds) SELECT $others, $seconds FROM work_sessions")
         db.execSQL("DROP TABLE work_sessions")

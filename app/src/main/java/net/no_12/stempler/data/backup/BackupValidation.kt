@@ -15,10 +15,8 @@ import net.no_12.stempler.domain.findOverlap
 import java.util.Locale
 import kotlin.math.abs
 
-// A dump may be written by hand or by another program, so nothing about its content is certain.
-// Whatever the app itself can store must be accepted, otherwise a backup would be worthless.
+// Dumps may be edited by hand. Everything the app itself can store must be accepted.
 
-/** Checks what would get lost silently or crash when reading the entities. */
 internal fun checkRawValues(db: RoomDatabase) {
     fun firstId(sql: String, vararg args: String): String? =
         db.query(sql, args).use { if (it.moveToFirst()) it.getString(0) else null }
@@ -58,7 +56,6 @@ internal fun checkRawValues(db: RoomDatabase) {
     }
 }
 
-/** Checks the rules that the app relies on. */
 internal fun BackupData.check() {
     sessions.forEach { if (!isPlausible(it.date)) invalid("work_sessions", it.id, "ungültiges Datum") }
     absences.forEach { if (!isPlausible(it.date)) invalid("absences", it.id, "ungültiges Datum") }
@@ -84,10 +81,7 @@ internal fun BackupData.check() {
     }
 }
 
-/**
- * What looks wrong but can exist in the app as well, for example because it accepted overlaps
- * in the past or because the clock or the time zone of the device was changed.
- */
+/** Suspicious, but possible: older versions accepted overlaps, and the clock or time zone may have changed. */
 fun BackupData.warnings(now: Long): List<String> {
     fun warning(text: String, isWrong: (WorkSession) -> Boolean): String? =
         sessions.count(isWrong).takeIf { it > 0 }?.let { "$text: $it" }
@@ -100,7 +94,6 @@ fun BackupData.warnings(now: Long): List<String> {
             minutes >= 0 && it.pauseDurationSeconds / 60 > minutes
         },
         warning("Datum passt nicht zum Beginn") {
-            // Up to a day can be explained by another time zone
             abs(it.startTimeMillis - Dates.toUtcMillis(it.date) - NOON) > 36 * 3_600_000L
         }
     )
@@ -108,7 +101,7 @@ fun BackupData.warnings(now: Long): List<String> {
 
 private const val NOON = 12 * 3_600_000L
 
-/** What the date picker offers. The calendar lists every day between the entries, so a mistyped year would be too much for it. */
+/** The calendar lists every day between the entries, so a mistyped year must not get through. */
 private val YEARS = 1900..2100
 
 private fun isPlausible(date: String) = Dates.isValid(date) && Dates.yearOf(date) in YEARS

@@ -39,7 +39,6 @@ class NfcScanActivityTest {
     @get:Rule
     val freshDatabase = FreshDatabaseRule()
 
-    /** Scans a tag while the app is closed and returns what was opened. */
     private fun scan(vararg uid: Byte): Intent? {
         val intent = Intent(NfcAdapter.ACTION_TAG_DISCOVERED).putExtra(NfcAdapter.EXTRA_ID, uid)
         val activity = Robolectric.buildActivity(NfcScanActivity::class.java, intent).setup().get()

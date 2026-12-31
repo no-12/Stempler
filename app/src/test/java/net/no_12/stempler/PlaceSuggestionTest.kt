@@ -57,7 +57,6 @@ class PlaceSuggestionTest {
             scenario.moveToState(Lifecycle.State.RESUMED)
             waitForText("Per Standort erkannt: Büro")
 
-            // Somewhere else the app does not guess
             scenario.moveToState(Lifecycle.State.CREATED)
             moveTo(ELSEWHERE)
             scenario.moveToState(Lifecycle.State.RESUMED)

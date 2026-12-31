@@ -15,7 +15,7 @@ private val DarkColorScheme = darkColorScheme(
     onPrimary = NavyOnPrimaryContainer,
     primaryContainer = DarkNavyPrimaryContainer,
     secondary = DarkCyanSecondary,
-    // Selected chips, tabs and filters; the default is hardly visible on the cards
+    // The default is hardly visible on the cards
     secondaryContainer = DarkCyanSecondaryContainer,
     onSecondaryContainer = DarkCyanOnSecondaryContainer,
     tertiary = DarkTealTertiary,
@@ -43,7 +43,7 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun MyApplicationTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false, // Keep consistent branding colors
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {

@@ -7,7 +7,6 @@ import androidx.compose.ui.platform.LocalContext
 import net.no_12.stempler.location.LOCATION_PERMISSIONS
 import net.no_12.stempler.location.hasLocationPermission
 
-/** Returns an action that calls [onGranted], after asking for the permission if it is missing. */
 @Composable
 fun rememberWithLocationPermission(onGranted: () -> Unit, onDenied: () -> Unit): () -> Unit {
     val context = LocalContext.current

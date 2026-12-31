@@ -14,7 +14,6 @@ import org.robolectric.Robolectric
 import java.io.File
 import java.io.FileNotFoundException
 
-/** Stands for a folder the user has chosen: everything in [directory] is accessible with [uri]. */
 class TestFolder(val directory: File) {
     val uri: Uri = DocumentsContract.buildTreeDocumentUri(AUTHORITY, "primary:${directory.name}")
     val names get() = directory.list()!!.sorted()
@@ -38,7 +37,7 @@ class TestFolder(val directory: File) {
     }
 }
 
-/** Answers like a DocumentsProvider, which Robolectric cannot query. */
+/** Robolectric cannot query a DocumentsProvider. */
 class FolderProvider : ContentProvider() {
     override fun onCreate() = true
 
@@ -92,7 +91,6 @@ class FolderProvider : ContentProvider() {
         var isUnreadable = false
         var maxBytes = Int.MAX_VALUE
 
-        /** Whether files can be missing in the list. */
         var isLoading = false
     }
 }

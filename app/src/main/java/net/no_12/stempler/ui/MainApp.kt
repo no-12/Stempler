@@ -38,7 +38,6 @@ fun MainApp(
     var currentScreen by rememberSaveable { mutableStateOf(AppScreen.TIMER) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Listen to snackbar notifications from ViewModel
     LaunchedEffect(Unit) {
         viewModel.messages.collectLatest { msg ->
             val result = snackbarHostState.showSnackbar(
@@ -50,7 +49,6 @@ fun MainApp(
         }
     }
 
-    // Android standard back handling: Return to Home (TIMER) if on another tab
     if (currentScreen != AppScreen.TIMER) {
         BackHandler {
             currentScreen = AppScreen.TIMER
@@ -60,7 +58,6 @@ fun MainApp(
     Scaffold(
         modifier = modifier.testTag("main_app_scaffold"),
         snackbarHost = {
-            // With a large font the button would leave too little width for the text
             val isFontLarge = LocalDensity.current.fontScale > 1.3f
             SnackbarHost(snackbarHostState) { Snackbar(it, actionOnNewLine = isFontLarge) }
         },
@@ -69,10 +66,8 @@ fun MainApp(
                 modifier = Modifier.testTag("main_bottom_nav"),
                 windowInsets = WindowInsets.navigationBars
             ) {
-                // All labels shrink together until the longest one fits, also with a large system font
                 val initialSize = MaterialTheme.typography.labelMedium.fontSize
                 var labelSize by remember { mutableStateOf(initialSize) }
-                // Also names the current screen, so there is no title bar
                 AppScreen.entries.forEach { screen ->
                     NavigationBarItem(
                         selected = currentScreen == screen,

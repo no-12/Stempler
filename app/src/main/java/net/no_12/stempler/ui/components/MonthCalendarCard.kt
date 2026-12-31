@@ -47,7 +47,6 @@ import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
 import java.time.YearMonth
 
-/** What a day can be marked with. The letter keeps the meaning readable without colors. */
 internal enum class DayMark(val letter: String, val label: String, val light: Color, val dark: Color) {
     HOLIDAY("F", "Feiertag", Color(0xFFFBE3A2), Color(0xFF6B5310)),
     SICK("K", "Krankheit", Color(0xFFF7C6C5), Color(0xFF7A2E2E)),
@@ -62,7 +61,6 @@ internal fun AbsenceType.mark(): DayMark = when (this) {
     AbsenceType.SONDERURLAUB -> DayMark.SPECIAL
 }
 
-/** All marks of the day, the first one determines the color. */
 private fun CalendarDay.marks(): List<DayMark> = buildList {
     if (holiday != null) add(DayMark.HOLIDAY)
     addAll(absences.map { it.type.mark() }.distinct().sorted())
@@ -77,7 +75,7 @@ private fun CalendarDay.details(): List<String> = buildList {
     if (isEmpty()) add("Keine Einträge")
 }
 
-/** Height that shrinks from [expanded] to [compact]; [collapse] is only read during layout. */
+/** [collapse] is only read during layout. */
 internal fun Modifier.collapsingHeight(expanded: Dp, compact: Dp, collapse: () -> Float): Modifier =
     layout { measurable, constraints ->
         val height = lerp(expanded, compact, collapse()).roundToPx()
@@ -85,11 +83,9 @@ internal fun Modifier.collapsingHeight(expanded: Dp, compact: Dp, collapse: () -
         layout(placeable.width, height) { placeable.place(0, 0) }
     }
 
-/** Height of a day in the calendar, more than usual if a large font needs it. */
 @Composable
 internal fun dayHeight(): Dp = maxOf(40.dp, textHeight(NUMBER_LINE) + textHeight(LETTER_LINE) + DAY_MARGIN)
 
-/** Like [dayHeight] for the compact calendar, which shows number and letter next to each other. */
 @Composable
 internal fun compactDayHeight(): Dp = maxOf(28.dp, textHeight(NUMBER_LINE) + DAY_MARGIN)
 
@@ -99,18 +95,12 @@ private fun textHeight(line: TextUnit): Dp = with(LocalDensity.current) { line.t
 private val NUMBER_LINE = 16.sp
 private val LETTER_LINE = 12.sp
 private val DAY_PADDING = 2.dp
-private val DAY_MARGIN = 8.dp // padding and some space around the text
+private val DAY_MARGIN = 8.dp
 
-/** With larger fonts, number and letter do not fit next to each other. The color of the day still shows. */
 private const val MAX_COMPACT_LETTER_SCALE = 1.3f
 private const val FREE_DAY_ALPHA = 0.4f
 
-/**
- * Overview of the month of [selectedDate] with work days, absences and public holidays.
- *
- * @param now up to which a running session counts
- * @param collapse 0 = normal, 1 = compact
- */
+/** @param collapse 0 = normal, 1 = compact */
 @Composable
 fun MonthCalendarCard(
     sessions: List<WorkSession>,
@@ -145,7 +135,6 @@ fun MonthCalendarCard(
     }
 }
 
-/** Month navigation and calendar actions in a single line. */
 @Composable
 private fun CalendarHeader(
     month: YearMonth,
@@ -233,7 +222,6 @@ private fun DayCell(
 ) {
     val marks = day.marks()
     val shape = RoundedCornerShape(8.dp)
-    // Free days step back unless there is something to see
     val isSubdued = !day.isRegularWorkDay && marks.isEmpty() && !isToday && !isSelected
     val description = "${TimeUtils.formatDateDisplay(day.date)}${if (isToday) ", heute" else ""}" +
         "${if (day.isRegularWorkDay) "" else ", kein Arbeitstag"}: " +
@@ -299,7 +287,6 @@ private fun DayCell(
     }
 }
 
-/** One tinted label per mark; its bold first letter is the one shown in the day cells. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Legend() {

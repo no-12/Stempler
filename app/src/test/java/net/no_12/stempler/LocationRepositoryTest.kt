@@ -55,7 +55,6 @@ class LocationRepositoryTest {
         assertEquals(listOf("Zuhause", "Büro"), repository.allLocations.first().map { it.name })
         assertEquals(office.id, sessions().single().locationId)
 
-        // The name can be used for the new office, the old one then cannot return under it
         assertTrue(repository.saveLocation(WorkLocation(name = "büro")))
         assertFalse(repository.restoreLocation(office))
         assertFalse(repository.saveLocation(location("Zuhause").copy(name = "Büro")))
@@ -96,7 +95,6 @@ class LocationRepositoryTest {
         repository.saveLocation(location("Büro"), mapOf(oldHome to 14.5))
         assertEquals(listOf(14.5), distances())
 
-        // The straight line until the road distance from the new home is known
         repository.saveLocation(WorkLocation(name = "Neu", latitude = 50.05, longitude = 8.0, isHome = true))
         record(office.id)
         assertEquals(listOf(14.5, 5.6), distances())
@@ -105,7 +103,6 @@ class LocationRepositoryTest {
         repository.saveLocation(location("Büro"), mapOf(oldHome to null))
         assertEquals(listOf(11.1, 7.0), distances())
 
-        // New locations get theirs at once, unused ones are deleted with it
         repository.saveLocation(WorkLocation(name = "Kunde"), mapOf(location("Neu").id to 30.0))
         assertEquals(30.0, repository.roadDistances.first().single { it.locationId != office.id }.km, 0.0)
         assertFalse(repository.deleteLocation(location("Kunde")))
@@ -119,7 +116,6 @@ class LocationRepositoryTest {
         record(home.id)
         repository.saveLocation(WorkLocation(name = "Neu", isHome = true))
         val archived = repository.allLocations.first().single { it.id == home.id }
-        // The name of an active one is allowed as well, but then it cannot be restored
         assertTrue(repository.saveLocation(archived.copy(name = "Büro")))
         assertFalse(repository.restoreLocation(archived.copy(name = "Büro")))
         assertTrue(repository.saveLocation(archived.copy(name = "Altbau")))
@@ -134,7 +130,6 @@ class LocationRepositoryTest {
         move(old, 50.0)
         move(location("Büro").id, 50.1)
         record(old)
-        // It may have the same name as the one it replaces, but not that of another location
         assertFalse(repository.saveLocation(WorkLocation(name = "Büro", isHome = true)))
         assertTrue(repository.saveLocation(WorkLocation(name = "Zuhause", latitude = 50.05, longitude = 8.0, isHome = true)))
         val home = repository.getActiveLocations().single { it.isHome }
@@ -144,7 +139,6 @@ class LocationRepositoryTest {
         assertEquals(5.6, distances()[1]!!, 0.0)
         assertEquals(home.id, sessions()[1].homeId)
 
-        // An entry from the time before moving can use the previous home
         sessions()[1].let { repository.updateSession(it, it.copy(homeId = old)) }
         assertEquals(11.1, distances()[1]!!, 0.0)
         sessions()[1].let { repository.updateSession(it, it.copy(homeId = home.id)) }
@@ -154,7 +148,6 @@ class LocationRepositoryTest {
         )
         assertEquals(11.1, distances()[2]!!, 0.0)
 
-        // Editing it replaces nothing, restoring the old one does
         assertTrue(repository.saveLocation(home.copy(name = "Neue Wohnung")))
         assertEquals(home.id, repository.getActiveLocations().single { it.isHome }.id)
         assertTrue(repository.restoreLocation(repository.allLocations.first().single { it.id == old }))
@@ -162,7 +155,6 @@ class LocationRepositoryTest {
     }
 }
 
-/** Distance between the location and the home of [session], null at home or if nothing is known. */
 private fun List<WorkLocation>.commuteDistance(session: WorkSession, roads: List<RoadDistance>): CommuteDistance? {
     val location = firstOrNull { it.id == session.locationId }?.takeIf { !it.isHome } ?: return null
     return firstOrNull { it.id == session.homeId }?.let { location.commuteDistance(it, roads) }

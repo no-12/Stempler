@@ -12,29 +12,19 @@ import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 import java.util.concurrent.ConcurrentHashMap
 
-/** @property workedMinutes net working time, null if nothing was recorded */
 data class CalendarDay(
     val date: String,
     val dayOfWeek: Int, // 1 = Monday .. 7 = Sunday
-    val isRegularWorkDay: Boolean, // work day in the profile, even if it is a public holiday
+    val isRegularWorkDay: Boolean, // also on public holidays
     val holiday: String?,
     val absences: List<Absence>,
     val workedMinutes: Int?,
-    val isPlaceUnknown: Boolean // of at least one session
+    val isPlaceUnknown: Boolean
 )
 
-/**
- * Overtime and absence calculation. Dates are ISO strings ("yyyy-MM-dd"), so they can be
- * compared alphabetically.
- */
 object WorkBalance {
 
-    /**
-     * @property targetHours hours due within the period up to [countedUntil]
-     * @property workedHours rounded hours worked on the counted days
-     * @property creditedHours hours of [targetHours] covered by absences
-     * @property countedUntil last day included in the balance, null if no day is due yet
-     */
+    /** @property countedUntil last day included, null if no day is due yet */
     data class Balance(
         val workedHours: Double,
         val targetHours: Double,
@@ -44,13 +34,8 @@ object WorkBalance {
     )
 
     /**
-     * Balance = worked (rounded) + credited absences - target.
-     *
-     * Only days that are really due count: from the very first recorded session up to yesterday.
-     * Today joins in once something was recorded or the whole day is off, and nobody is clocked in
-     * anymore, so that the balance does not drop by a whole day every morning.
-     *
-     * @param now up to which a running session counts
+     * Rounded work + credited absences - target, from the first session up to yesterday. Today counts once it is
+     * finished, otherwise the balance would drop by a day every morning.
      */
     fun calculate(
         sessions: List<WorkSession>,
@@ -86,14 +71,10 @@ object WorkBalance {
         )
     }
 
-    /** Hours that the absences of a [day] count as if they had been worked. */
     fun creditedHours(day: String, ofDay: List<Absence>, schedule: WorkSchedule): Double =
         if (schedule.isWorkDay(day)) absentFraction(ofDay) * schedule.settingsAt(day).dailyTargetHours else 0.0
 
-    /**
-     * Absence days of [type] in the period. Only the user's work days count, no public holidays.
-     * Being sick or on special leave during a vacation does not use it up.
-     */
+    /** Being sick or on special leave during a vacation does not use it up. */
     fun absenceDays(
         absences: List<Absence>,
         type: AbsenceType,
@@ -108,14 +89,10 @@ object WorkBalance {
         }
     }
 
-    /** How much of a day a single absence counts. [others] are needed for other absences during a vacation. */
     fun absenceDays(absence: Absence, schedule: WorkSchedule, others: List<Absence> = emptyList()): Double =
         absenceDays(listOf(absence) + others.filter { it.type != absence.type }, absence.type, schedule, absence.date, absence.date)
 
-    /**
-     * Date and name of the public holidays observed in all of Germany plus, if given, those of the federal [state].
-     * Holidays that only apply to some municipalities are not included.
-     */
+    /** Without holidays that only apply to some municipalities. */
     fun publicHolidays(year: Int, state: FederalState? = null): Map<String, String> =
         holidayCache.getOrPut(year to state) { calculatePublicHolidays(year, state) }
 
@@ -164,7 +141,6 @@ object WorkBalance {
             if (state in setOf(BW, BY, NW, RP, SL)) put(date(11, 1), "Allerheiligen")
             if (state == SN) put(repentanceDay(year), "Buß- und Bettag")
 
-            // One-off holidays in Berlin
             if (state == BE && year == 2025) put(date(5, 8), "Tag der Befreiung")
             if (state == BE && year == 2028) put(date(6, 17), "Jahrestag des Volksaufstands")
         }
@@ -174,11 +150,9 @@ object WorkBalance {
     private fun repentanceDay(year: Int): String =
         LocalDate.of(year, 11, 23).with(TemporalAdjusters.previous(DayOfWeek.WEDNESDAY)).toString()
 
-    /** Several absences on the same day never add up to more than one day. */
     private fun absentFraction(ofDay: List<Absence>?): Double =
         ofDay.orEmpty().sumOf { if (it.isHalfDay) 0.5 else 1.0 }.coerceAtMost(1.0)
 
-    /** All days of a month with what happened on them, for the calendar view. */
     fun calendarMonth(
         sessions: List<WorkSession>,
         absences: List<Absence>,
@@ -190,7 +164,6 @@ object WorkBalance {
         return calendarDays(sessions, absences, schedule, from, to, now)
     }
 
-    /** All days of a period with what happened on them. */
     fun calendarDays(
         sessions: List<WorkSession>,
         absences: List<Absence>,
@@ -208,7 +181,6 @@ object WorkBalance {
                 dayOfWeek = Dates.dayOfWeek(day),
                 isRegularWorkDay = schedule.isRegularWorkDay(day),
                 holiday = schedule.holidayAt(day),
-                // As in the statistics, absences only count on work days
                 absences = if (schedule.isWorkDay(day)) absencesByDate[day].orEmpty() else emptyList(),
                 workedMinutes = sessionsByDate[day]?.sumOf { it.netMinutes(now) },
                 isPlaceUnknown = sessionsByDate[day].orEmpty().any { it.locationId == null }

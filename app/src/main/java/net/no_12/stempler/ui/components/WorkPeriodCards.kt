@@ -40,10 +40,8 @@ private fun WorkPeriod.details() =
     "$yearlyVacationAllowance Urlaubstage / Jahr, ${leftoverText()} • ${roundingMode.displayName} • " +
         (federalState?.displayName ?: "bundesweite Feiertage")
 
-/** One line for the start page of the settings. */
 fun WorkPeriod.shortSummary() = "${summary()} • $yearlyVacationAllowance Urlaubstage"
 
-/** Shown until something is recorded, so that nobody calculates with defaults they do not know. */
 @Composable
 fun FirstSetupCard(schedule: WorkSchedule, locations: List<WorkLocation>, today: String, onSave: (WorkPeriod) -> Unit) {
     var isEditing by rememberSaveable { mutableStateOf(false) }
@@ -69,7 +67,6 @@ fun FirstSetupCard(schedule: WorkSchedule, locations: List<WorkLocation>, today:
     }
 }
 
-/** All working time agreements, newest first. Changes are stored immediately. */
 @Composable
 fun WorkPeriodsCard(
     schedule: WorkSchedule,
@@ -85,7 +82,6 @@ fun WorkPeriodsCard(
     SettingsListCard(
         title = "Arbeitszeit",
         hint = "Ändert sich etwas, lege einen neuen Zeitraum an. Frühere Tage rechnen dann weiter mit den alten Werten. Zum Korrigieren auf einen Zeitraum tippen.",
-        // Id 0 = new; most settings usually stay the same
         onAdd = { editing = schedule.periods.last().copy(id = 0, validFrom = today) },
         testTag = "work_periods_card",
         addTestTag = "add_period_button"
@@ -137,7 +133,6 @@ fun WorkPeriodsCard(
     }
 }
 
-/** Creates (id 0) or corrects a period. [others] are all remaining periods, oldest first. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkPeriodDialog(
@@ -159,7 +154,7 @@ fun WorkPeriodDialog(
 
     val parsedHours = parseDecimal(hours)?.takeIf { it > 0 && it <= 24 }
     val parsedVacation = vacation.trim().toIntOrNull()?.takeIf { it in 0..366 }
-    // Only the first period can have no start or mark the start of the job
+    // Only the first period can have no start
     val isFirst = period.id != 0L && others.none { it.validFrom.orEmpty() < period.validFrom.orEmpty() }
     val next = others.firstOrNull().takeIf { isFirst }?.validFrom
     val dateError = when {
@@ -235,7 +230,7 @@ fun WorkPeriodDialog(
             optionTestTag = { "rounding_${it.name}" }
         )
 
-        // Archived ones may have been it in former periods
+        // May be archived meanwhile
         val workplaces = locations.filter { !it.isHome }.sortedBy { it.isArchived }
         DropdownField(
             label = "Erste Tätigkeitsstätte",
@@ -278,7 +273,6 @@ fun WorkPeriodDialog(
         )
         DropdownField(
             label = "Resturlaub verfällt",
-            // Keeps a chosen day in the list
             options = listOf(
                 LeftoverExpiry.YEAR_END,
                 leftoverExpiry?.takeIf { it != LeftoverExpiry.YEAR_END } ?: LeftoverExpiry.DEFAULT,
@@ -325,7 +319,6 @@ fun WorkPeriodDialog(
     }
 }
 
-/** Vacation entitlement per year, to which extra days can be added. */
 @Composable
 fun VacationCard(
     accounts: VacationAccounts,
@@ -406,7 +399,6 @@ private fun VacationAccount.breakdown(): String = buildString {
 
 private fun formatSigned(days: Double) = (if (days > 0) "+" else "") + TimeUtils.formatForInput(days)
 
-/** Read-only field that opens a menu with all options. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> DropdownField(

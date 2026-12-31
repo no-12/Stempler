@@ -82,7 +82,6 @@ class MainViewModelTest {
         tagReader.start(TagTarget.AnyPlace)
         waitUntil { viewModel.isNfcNeeded.value }
         scanAfter(10)
-        // Saved before the UI is ready to show messages
         waitUntil { isTagScanEnabled }
         scope.launch { notifier.messages.collect { messages += it.text } }
         waitUntil { messages.size == 1 }
@@ -93,7 +92,7 @@ class MainViewModelTest {
         waitUntil { messages.size == 2 }
         assertEquals("NFC-Chip erkannt: 04:5B\nEingestempelt, Arbeitsort unbekannt: Standort nicht freigegeben", messages.last())
 
-        // The phone lies on the tag, which is reported every two seconds
+        // A tag on the phone is reported every two seconds
         repeat(3) { scanAfter(2) }
         scanAfter(4)
         waitUntil { messages.size == 3 }

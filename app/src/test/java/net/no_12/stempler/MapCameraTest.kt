@@ -44,7 +44,6 @@ class MapCameraTest {
         assertTrue(tiles.minOf { it.top } <= 0 && tiles.maxOf { it.top + it.size } >= 1800)
         assertTrue(tiles.all { it.size in 256.0..512.0 })
         assertEquals(tiles.size, tiles.map { it.key }.distinct().size)
-        // At low zoom levels the world repeats
         val world = MapCamera(0.0, 0.0, 0.0).visibleTiles(1080, 200)
         assertEquals(setOf(TileKey(0, 0, 0)), world.map { it.key }.toSet())
         assertTrue(world.size > 1)

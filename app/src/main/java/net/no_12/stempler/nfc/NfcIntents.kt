@@ -5,7 +5,6 @@ import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Build
 
-/** UID of the scanned tag like "04:5B:3A", or null if this is no NFC intent. */
 fun Intent.scannedTagUid(): String? {
     if (action != NfcAdapter.ACTION_NDEF_DISCOVERED &&
         action != NfcAdapter.ACTION_TAG_DISCOVERED &&

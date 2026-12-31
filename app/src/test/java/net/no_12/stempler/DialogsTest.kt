@@ -58,7 +58,6 @@ class DialogsTest {
         var saved: WorkSession? = null
         val locations = listOf(WorkLocation(1, "Office"), WorkLocation(2, "Home", isHome = true))
         compose.setContent { EditSessionDialog(session, listOf(session), locations, Transport.CAR, onDismiss = {}, onDelete = {}, onSave = { saved = it }) }
-        // Nothing to say about the way to an unknown location
         compose.onNodeWithTag("edit_trips_differ").assertDoesNotExist()
         compose.onNodeWithTag("edit_pause_input").performScrollTo().performTextReplacement("30")
         compose.onNodeWithTag("save_edit_session_button").performClick()
@@ -130,7 +129,6 @@ class DialogsTest {
         compose.onNodeWithTag("save_edit_session_button").performClick()
         assertEquals(session.copy(homeId = 2), saved)
 
-        // A day at the previous home
         compose.onNodeWithTag("edit_chip_Home (archiviert)").performScrollTo().performClick()
         compose.onNodeWithTag("edit_home_Home").assertDoesNotExist()
         compose.onNodeWithTag("save_edit_session_button").performClick()
@@ -175,7 +173,6 @@ class DialogsTest {
                 afternoon, listOf(morning, afternoon), listOf(WorkLocation(1, "Office")), Transport.CAR, onDismiss = {}, onDelete = {}, onSave = { saved = it }
             )
         }
-        // Entries that already overlap can still get a note
         compose.onNodeWithTag("edit_notes_input").performScrollTo().performTextReplacement("Kunde")
         compose.onNodeWithTag("save_edit_session_button").performClick()
         assertEquals(afternoon.copy(notes = "Kunde"), saved)
@@ -221,7 +218,6 @@ class DialogsTest {
         assertEquals(1L, saved?.locationId)
         assertEquals(Transport.PUBLIC, saved?.transportation)
 
-        // There is no way to work at home
         compose.onNodeWithTag("edit_chip_Home").performScrollTo().performClick()
         compose.onNodeWithTag("save_edit_session_button").performClick()
         assertEquals(2L, saved?.locationId)

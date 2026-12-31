@@ -35,7 +35,6 @@ class WorkDatabaseMigrationTest {
         context.deleteDatabase(name)
     }
 
-    /** Creates the database as an older version of the app did, according to its exported schema. */
     private fun create(version: Int, vararg inserts: String) {
         val schema = JSONObject(File("schemas/${WorkDatabase::class.java.name}/$version.json").readText()).getJSONObject("database")
         val file = context.getDatabasePath(name).apply { parentFile?.mkdirs() }
@@ -52,7 +51,6 @@ class WorkDatabaseMigrationTest {
         }
     }
 
-    /** Room also checks the structure when opening. */
     private fun absencesAfterMigration(): List<Absence> {
         val db = WorkDatabase.buildDatabase(context, name)
         return try {
@@ -79,7 +77,6 @@ class WorkDatabaseMigrationTest {
             absence(1, "2026-12-24", "2026-12-29", notes = "It''s ä"),
             absence(2, "2026-12-31", "2027-01-08"),
             absence(3, "2026-12-28", "2026-12-28", "KRANKHEIT", half = 1),
-            // A single day stays, even on a Sunday
             absence(4, "2026-11-01", "2026-11-01", "SONDERURLAUB")
         )
         val result = absencesAfterMigration()

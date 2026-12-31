@@ -16,16 +16,8 @@ import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.domain.WorkedTime
 
-/** Instead of the location while the position is being determined. */
 const val LOCATING_TEXT = "Standort wird bestimmt …"
 
-/**
- * A recorded work session, looks the same in the punch clock and in the calendar. Tapping it opens the editor,
- * which shows everything else.
- *
- * @param workedTime passed in because the time of a running session changes although [session] stays the same
- * @param isLocating whether an unknown location is about to be found
- */
 @Composable
 fun WorkSessionCard(
     session: WorkSession,
@@ -68,7 +60,6 @@ fun WorkSessionCard(
             Column(modifier = Modifier.weight(1f)) {
                 val end = session.endTimeMillis?.let { TimeUtils.formatTime(it) } ?: "läuft …"
                 Text("${TimeUtils.formatTime(session.startTimeMillis)} – $end", style = MaterialTheme.typography.bodyMedium)
-                // Only what applies, so that most entries have a single line
                 val details = listOfNotNull(
                     session.transportation?.label,
                     session.commuteTrips?.label,
@@ -94,7 +85,6 @@ fun WorkSessionCard(
     }
 }
 
-/** Tells that a card can be tapped to edit it. */
 @Composable
 fun EditMark() = Icon(
     Icons.Default.Edit,
