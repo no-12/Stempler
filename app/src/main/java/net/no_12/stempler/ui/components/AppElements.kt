@@ -8,6 +8,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -102,28 +103,25 @@ fun PeriodSwitcher(
         IconButton(onClick = { onMove(-1) }, modifier = Modifier.size(40.dp).testTag("${testTag}_previous")) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = unit.previous)
         }
-        Row(
-            modifier = Modifier.weight(1f, fill),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag("${testTag}_title")
-                )
-                subtitle?.let { HintText(it, textAlign = TextAlign.Center) }
-            }
+        Column(modifier = Modifier.weight(1f, fill), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("${testTag}_title")
+            )
+            subtitle?.let { HintText(it, textAlign = TextAlign.Center) }
             if (onToday != null) {
-                TextButton(
-                    onClick = onToday,
-                    enabled = isTodayEnabled,
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    modifier = Modifier.testTag("${testTag}_today")
-                ) { Text("Heute") }
+                // Flat to save height, the area that can be tapped is still larger
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                    TextButton(
+                        onClick = onToday,
+                        enabled = isTodayEnabled,
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        modifier = Modifier.height(28.dp).testTag("${testTag}_today")
+                    ) { Text("Heute") }
+                }
             }
         }
         IconButton(onClick = { onMove(1) }, modifier = Modifier.size(40.dp).testTag("${testTag}_next")) {
