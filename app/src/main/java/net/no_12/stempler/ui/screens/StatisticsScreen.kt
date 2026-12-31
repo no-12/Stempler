@@ -25,6 +25,7 @@ import net.no_12.stempler.ui.components.PeriodSwitcher
 import net.no_12.stempler.ui.components.AppCard
 import net.no_12.stempler.ui.components.WeekDaysCard
 import net.no_12.stempler.ui.components.WorkplacesCard
+import net.no_12.stempler.ui.components.swipePeriods
 import net.no_12.stempler.util.TimeUtils
 import java.util.Locale
 
@@ -48,6 +49,7 @@ fun StatisticsScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .swipePeriods(onMove)
             .testTag("statistics_screen"),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
