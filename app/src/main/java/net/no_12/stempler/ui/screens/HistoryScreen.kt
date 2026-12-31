@@ -266,8 +266,12 @@ internal fun HistoryContent(
 
     LaunchedEffect(jumpTarget) {
         jumpTarget?.let { target ->
-            listState.scrollToItem(days.indexOfFirst { it.date == target }.coerceAtLeast(0))
-            jumpTarget = null
+            try {
+                listState.scrollToItem(days.indexOfFirst { it.date == target }.coerceAtLeast(0))
+            } finally {
+                // Also if the user is dragging the list, which cancels the jump. A newer target has its own jump.
+                if (jumpTarget == target) jumpTarget = null
+            }
         }
     }
     LaunchedEffect(listState, density) {
