@@ -39,13 +39,14 @@ import androidx.compose.ui.unit.sp
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.ui.components.HintText
+import net.no_12.stempler.ui.components.AbsenceCard
 import net.no_12.stempler.ui.components.AppCard
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.model.registeredTags
-import net.no_12.stempler.ui.components.SessionEditDialogs
-import net.no_12.stempler.ui.components.rememberSessionEditState
+import net.no_12.stempler.ui.components.EntryEditDialogs
+import net.no_12.stempler.ui.components.rememberEntryEditState
 import net.no_12.stempler.ui.components.rememberWithLocationPermission
 import net.no_12.stempler.location.SuggestionBasis
 import net.no_12.stempler.ui.components.EstimatedEndCard
@@ -62,7 +63,7 @@ import java.util.Locale
 fun TimeTrackingTab(
     onSimulateTagScan: (String) -> Unit,
     viewModel: TimeTrackingViewModel = viewModel(),
-    editViewModel: SessionEditViewModel = viewModel()
+    editViewModel: EntryEditViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val refreshLocation = rememberWithLocationPermission(
@@ -81,6 +82,7 @@ fun TimeTrackingTab(
         onSimulateRfid = onSimulateTagScan,
         onUpdateSession = editViewModel::updateSession,
         onDeleteSession = editViewModel::deleteSession,
+        onDeleteAbsence = editViewModel::deleteAbsence,
         onRefreshLocation = refreshLocation
     )
 }
@@ -98,6 +100,7 @@ fun TimeTrackingScreen(
     onSimulateRfid: (String) -> Unit,
     onUpdateSession: (before: WorkSession, after: WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
+    onDeleteAbsence: (Long) -> Unit,
     onRefreshLocation: () -> Unit
 ) {
     val today = state.today
@@ -121,7 +124,7 @@ fun TimeTrackingScreen(
     val workedToday = todaySessions.workedTime(period.roundingMode)
     var showRfidDialog by rememberSaveable { mutableStateOf(false) }
     var showTransportPrompt by rememberSaveable { mutableStateOf(false) }
-    val sessionEdit = rememberSessionEditState()
+    val entryEdit = rememberEntryEditState()
 
     LaunchedEffect(activeSession?.id) {
         if (activeSession != null) chosenLocationId = null
@@ -152,6 +155,7 @@ fun TimeTrackingScreen(
             TodaySummaryCard(
                 today = today,
                 workedTime = workedToday,
+                creditedMinutes = state.creditedMinutes,
                 period = period,
                 onOpenRfidDialog = { showRfidDialog = true }
             )
@@ -160,7 +164,7 @@ fun TimeTrackingScreen(
         items(state.uncheckedSessions, key = { "unchecked_${it.id}" }) { session ->
             EstimatedEndCard(
                 session = session,
-                onEdit = { sessionEdit.toEdit = session },
+                onEdit = { entryEdit.toEdit = session },
                 onConfirm = { onUpdateSession(session, session.copy(isEndEstimated = false)) }
             )
         }
@@ -417,7 +421,7 @@ fun TimeTrackingScreen(
             )
         }
 
-        if (todaySessions.isEmpty()) {
+        if (todaySessions.isEmpty() && state.todayAbsences.isEmpty()) {
             item {
                 AppCard {
                     Column(
@@ -445,14 +449,17 @@ fun TimeTrackingScreen(
                 }
             }
         } else {
+            items(state.todayAbsences, key = { "absence_${it.id}" }) { absence ->
+                AbsenceCard(absence, state.todayAbsences, state.schedule, onDelete = { entryEdit.absenceToDelete = absence })
+            }
             items(todaySessions, key = { it.id }) { session ->
                 WorkSessionCard(
                     session = session,
                     locations = locations,
                     roadDistances = roadDistances,
                     roundingMode = period.roundingMode,
-                    onEdit = { sessionEdit.toEdit = it },
-                    onDelete = { sessionEdit.toDelete = it }
+                    onEdit = { entryEdit.toEdit = it },
+                    onDelete = { entryEdit.toDelete = it }
                 )
             }
         }
@@ -481,17 +488,19 @@ fun TimeTrackingScreen(
         )
     }
 
-    SessionEditDialogs(sessionEdit, state.sessions, locations, onUpdateSession, onDeleteSession)
+    EntryEditDialogs(entryEdit, state.sessions, locations, onUpdateSession, onDeleteSession, onDeleteAbsence)
 }
 
-/** Date, target and recorded time of today in one card. */
+/** Date, target and recorded time of today in one card. Absences count as recorded, too. */
 @Composable
 private fun TodaySummaryCard(
     today: String,
     workedTime: WorkedTime,
+    creditedMinutes: Int,
     period: WorkPeriod,
     onOpenRfidDialog: () -> Unit
 ) {
+    val recorded = workedTime + WorkedTime(creditedMinutes, creditedMinutes)
     val isRounded = period.roundingMode != RoundingMode.EXACT
 
     AppCard(modifier = Modifier.testTag("today_summary_card"), spacing = 8.dp) {
@@ -516,11 +525,11 @@ private fun TodaySummaryCard(
             }
         }
         Row(modifier = Modifier.fillMaxWidth()) {
-            SummaryValue("Erfasst", TimeUtils.formatDuration(workedTime.netMinutes), Modifier.weight(1f))
+            SummaryValue("Erfasst", TimeUtils.formatDuration(recorded.netMinutes), Modifier.weight(1f))
             if (isRounded) {
                 SummaryValue(
                     "Gerundet",
-                    TimeUtils.formatDecimalHours(workedTime.roundedHours),
+                    TimeUtils.formatDecimalHours(recorded.roundedHours),
                     Modifier.weight(1f),
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -530,6 +539,9 @@ private fun TodaySummaryCard(
                 TimeUtils.formatDecimalHours(period.dailyTargetHours),
                 Modifier.weight(1f)
             )
+        }
+        if (creditedMinutes > 0) {
+            HintText("davon Abwesenheit: ${TimeUtils.formatDuration(creditedMinutes)}", Modifier.testTag("credited_today"))
         }
     }
 }

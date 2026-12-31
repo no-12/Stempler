@@ -180,14 +180,13 @@ enum class AbsenceType(val displayName: String) {
 }
 
 /**
- * Represents an absence period (Vacation or Sick leave).
+ * Vacation, sickness or special leave on a single day. Longer ones have an entry for every day.
  */
 @Entity(tableName = "absences")
 data class Absence(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
-    val startDate: String, // "yyyy-MM-dd"
-    val endDate: String,   // "yyyy-MM-dd"
+    val date: String, // "yyyy-MM-dd"
     val type: AbsenceType,
     val isHalfDay: Boolean = false,
     val notes: String = ""

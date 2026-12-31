@@ -35,13 +35,15 @@ fun WorkSessionCard(
     roundingMode: RoundingMode,
     onEdit: (WorkSession) -> Unit,
     onDelete: (WorkSession) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selection: CardSelection? = null
 ) {
     val workedTime = session.workedTime(roundingMode)
 
-    AppCard(modifier = modifier.testTag("session_card_${session.id}"), isCompact = true) {
+    AppCard(modifier = modifier.testTag("session_card_${session.id}"), isCompact = true, selection = selection) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            // As high as with the buttons, which are missing while selecting
+            modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -94,7 +96,7 @@ fun WorkSessionCard(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (selection?.isActive != true) Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = { onEdit(session) },
                     modifier = Modifier

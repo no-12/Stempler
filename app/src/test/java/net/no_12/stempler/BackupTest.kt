@@ -18,6 +18,7 @@ import net.no_12.stempler.data.backup.BackupFile
 import net.no_12.stempler.data.backup.InvalidBackupException
 import net.no_12.stempler.data.backup.SqlDump
 import net.no_12.stempler.data.backup.warnings
+import net.no_12.stempler.data.local.DATABASE_VERSION
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
@@ -73,7 +74,7 @@ class BackupTest {
         } + session(21, "2026-06-11") {
             it.copy(endTimeMillis = null, currentPauseStartMillis = it.startTimeMillis + 60_000)
         },
-        absences = AbsenceType.entries.mapIndexed { i, type -> Absence(i + 1L, "2026-07-0${i + 1}", "2026-07-09", type, i == 0, "n$i") },
+        absences = AbsenceType.entries.mapIndexed { i, type -> Absence(i + 1L, "2026-07-0${i + 1}", type, i == 0, "n$i") },
         periods = FederalState.entries.mapIndexed { i, state ->
             WorkPeriod(
                 i + 1L, if (i == 0) null else "20${10 + i}-01-01", 7.6666666666666667, "1,3", RoundingMode.entries[i % 4], state, 28,
@@ -145,7 +146,7 @@ class BackupTest {
         assertRejected("keine Sicherung", "CREATE TABLE notes (id INTEGER);")
         assertRejected("keine Sicherung", "ATTACH DATABASE 'x' AS y;$dump")
         assertRejected("keine Sicherung", dump.replace("COMMIT;", "DROP TABLE absences; COMMIT;"))
-        assertRejected("neueren Version", dump.replace("user_version = 1;", "user_version = 2;"))
+        assertRejected("neueren Version", dump.replace("user_version = $DATABASE_VERSION;", "user_version = ${DATABASE_VERSION + 1};"))
         assertRejected("Aufbau", dump.replace("`isHalfDay` INTEGER NOT NULL, ", "").lines().filterNot { "`absences` (`id`" in it && "INSERT" in it }.joinToString("\n"))
         assertRejected("beschädigt", dump.replace("VALUES (20, '2026-06-10', ", "VALUES (20, NULL, "))
         // Cut off anywhere, also between two statements
@@ -189,7 +190,7 @@ class BackupTest {
     fun `dumps of other programs are accepted`() {
         val dump = dump()
         val other = "PRAGMA foreign_keys=OFF;\r\n" + dump
-            .replace("PRAGMA user_version = 1;", "/* no version; */")
+            .replace("PRAGMA user_version = $DATABASE_VERSION;", "/* no version; */")
             .replace("BEGIN TRANSACTION;", "BEGIN TRANSACTION;\nCREATE TABLE android_metadata (locale TEXT);\nINSERT INTO android_metadata VALUES('de_DE');")
             .replace("COMMIT;", "DELETE FROM sqlite_sequence;\nINSERT INTO sqlite_sequence VALUES('absences',3);\nCOMMIT;")
         assertEquals(everything, read("\uFEFF$other"))

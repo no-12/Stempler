@@ -30,10 +30,12 @@ object WorkBalance {
 
     /**
      * @property targetHours hours due within the period up to [countedUntil]
+     * @property workedHours rounded hours worked on the counted days
      * @property creditedHours hours of [targetHours] covered by absences
      * @property countedUntil last day included in the balance, null if no day is due yet
      */
     data class Balance(
+        val workedHours: Double,
         val targetHours: Double,
         val creditedHours: Double,
         val overtimeHours: Double,
@@ -44,8 +46,8 @@ object WorkBalance {
      * Balance = worked (rounded) + credited absences - target.
      *
      * Only days that are really due count: from the very first recorded session up to yesterday.
-     * Today joins in once something was recorded and nobody is clocked in anymore, so that the
-     * balance does not drop by a whole day every morning.
+     * Today joins in once something was recorded or the whole day is off, and nobody is clocked in
+     * anymore, so that the balance does not drop by a whole day every morning.
      */
     fun calculate(
         sessions: List<WorkSession>,
@@ -57,27 +59,32 @@ object WorkBalance {
     ): Balance {
         val sessionsByDate = sessions.groupBy { it.date }
         val firstSession = sessionsByDate.keys.minOrNull()
-        val countToday = today in sessionsByDate && sessions.none { it.endTimeMillis == null }
+        val absencesByDate = absences.groupBy { it.date }
+        val isOffToday = schedule.isWorkDay(today) && absentFraction(absencesByDate[today]) == 1.0
+        val countToday = (today in sessionsByDate || isOffToday) && sessions.none { it.endTimeMillis == null }
 
         val dueDays = Dates.daysBetween(from, to).filter {
             firstSession != null && it >= firstSession && (it < today || (it == today && countToday))
         }
 
         val targetDays = dueDays.filter { schedule.isWorkDay(it) }
-        fun target(day: String) = schedule.settingsAt(day).dailyTargetHours
-
-        val targetHours = targetDays.sumOf { target(it) }
-        val creditedHours = targetDays.sumOf { absentFraction(it, absences) * target(it) }
-        val workedMinutes = dueDays.sumOf { day ->
+        val targetHours = targetDays.sumOf { schedule.settingsAt(it).dailyTargetHours }
+        val creditedHours = targetDays.sumOf { creditedHours(it, absencesByDate[it].orEmpty(), schedule) }
+        val workedHours = dueDays.sumOf { day ->
             sessionsByDate[day].orEmpty().workedTime(schedule.roundingAt(day)).roundedMinutes
-        }
+        } / 60.0
         return Balance(
+            workedHours = workedHours,
             targetHours = targetHours,
             creditedHours = creditedHours,
-            overtimeHours = withoutRoundingNoise(workedMinutes / 60.0 + creditedHours - targetHours),
+            overtimeHours = withoutRoundingNoise(workedHours + creditedHours - targetHours),
             countedUntil = dueDays.lastOrNull()
         )
     }
+
+    /** Hours that the absences of a [day] count as if they had been worked. */
+    fun creditedHours(day: String, ofDay: List<Absence>, schedule: WorkSchedule): Double =
+        if (schedule.isWorkDay(day)) absentFraction(ofDay) * schedule.settingsAt(day).dailyTargetHours else 0.0
 
     /**
      * Absence days of [type] in the period. Only the user's work days count, no public holidays.
@@ -90,19 +97,16 @@ object WorkBalance {
         from: String,
         to: String
     ): Double {
-        val ofType = absences.filter { it.type == type }
-        if (ofType.isEmpty()) return 0.0
-        val sickLeave = if (type == AbsenceType.URLAUB) {
-            absences.filter { it.type == AbsenceType.KRANKHEIT }
-        } else emptyList()
-        return Dates.daysBetween(from, to).filter { schedule.isWorkDay(it) }.sumOf { day ->
-            minOf(absentFraction(day, ofType), 1.0 - absentFraction(day, sickLeave))
+        val absencesByDate = absences.filter { it.date in from..to }.groupBy { it.date }
+        return absencesByDate.filterKeys { schedule.isWorkDay(it) }.values.sumOf { ofDay ->
+            val sickLeave = if (type == AbsenceType.URLAUB) ofDay.filter { it.type == AbsenceType.KRANKHEIT } else emptyList()
+            minOf(absentFraction(ofDay.filter { it.type == type }), 1.0 - absentFraction(sickLeave))
         }
     }
 
-    /** Length of a single absence in work days. [others] are needed for sickness during a vacation. */
+    /** How much of a day a single absence counts. [others] are needed for sickness during a vacation. */
     fun absenceDays(absence: Absence, schedule: WorkSchedule, others: List<Absence> = emptyList()): Double =
-        absenceDays(listOf(absence) + others.filter { it.type != absence.type }, absence.type, schedule, absence.startDate, absence.endDate)
+        absenceDays(listOf(absence) + others.filter { it.type != absence.type }, absence.type, schedule, absence.date, absence.date)
 
     /**
      * Date and name of the public holidays observed in all of Germany plus, if given, those of the federal [state].
@@ -163,11 +167,9 @@ object WorkBalance {
     private fun repentanceDay(year: Int): String =
         LocalDate.of(year, 11, 23).with(TemporalAdjusters.previous(DayOfWeek.WEDNESDAY)).toString()
 
-    /** Overlapping absences never add up to more than one day. */
-    private fun absentFraction(day: String, absences: List<Absence>): Double =
-        absences.filter { day in it.startDate..it.endDate }
-            .sumOf { if (it.isHalfDay) 0.5 else 1.0 }
-            .coerceAtMost(1.0)
+    /** Several absences on the same day never add up to more than one day. */
+    private fun absentFraction(ofDay: List<Absence>?): Double =
+        ofDay.orEmpty().sumOf { if (it.isHalfDay) 0.5 else 1.0 }.coerceAtMost(1.0)
 
     /** All days of a month with what happened on them, for the calendar view. */
     fun calendarMonth(
@@ -189,6 +191,7 @@ object WorkBalance {
         to: String
     ): List<CalendarDay> {
         val sessionsByDate = sessions.groupBy { it.date }
+        val absencesByDate = absences.groupBy { it.date }
 
         return Dates.daysBetween(from, to).map { day ->
             CalendarDay(
@@ -197,9 +200,7 @@ object WorkBalance {
                 isRegularWorkDay = schedule.isRegularWorkDay(day),
                 holiday = schedule.holidayAt(day),
                 // As in the statistics, absences only count on work days
-                absences = if (schedule.isWorkDay(day)) {
-                    absences.filter { day in it.startDate..it.endDate }
-                } else emptyList(),
+                absences = if (schedule.isWorkDay(day)) absencesByDate[day].orEmpty() else emptyList(),
                 workedMinutes = sessionsByDate[day]?.sumOf { it.netMinutes() }
             )
         }

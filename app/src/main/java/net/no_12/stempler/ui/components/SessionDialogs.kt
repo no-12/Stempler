@@ -16,6 +16,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.CommuteTrips
+import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.model.currentHome
@@ -27,30 +28,37 @@ import net.no_12.stempler.domain.overlapMessage
 
 /** Which session is being corrected or deleted. */
 @Stable
-class SessionEditState(toEdit: MutableState<WorkSession?>, toDelete: MutableState<WorkSession?>) {
+class EntryEditState(
+    toEdit: MutableState<WorkSession?>,
+    toDelete: MutableState<WorkSession?>,
+    absenceToDelete: MutableState<Absence?>
+) {
     var toEdit by toEdit
     var toDelete by toDelete
+    var absenceToDelete by absenceToDelete
 }
 
 @Composable
-fun rememberSessionEditState(): SessionEditState {
+fun rememberEntryEditState(): EntryEditState {
     val toEdit = rememberSaveable { mutableStateOf<WorkSession?>(null) }
     val toDelete = rememberSaveable { mutableStateOf<WorkSession?>(null) }
-    return remember(toEdit, toDelete) { SessionEditState(toEdit, toDelete) }
+    val absenceToDelete = rememberSaveable { mutableStateOf<Absence?>(null) }
+    return remember(toEdit, toDelete, absenceToDelete) { EntryEditState(toEdit, toDelete, absenceToDelete) }
 }
 
 /**
- * The dialogs for the session chosen in [state], if there is one.
+ * The dialogs for the entry chosen in [state], if there is one.
  *
  * @param sessions all recorded ones, which the corrected session must not overlap
  */
 @Composable
-fun SessionEditDialogs(
-    state: SessionEditState,
+fun EntryEditDialogs(
+    state: EntryEditState,
     sessions: List<WorkSession>,
     locations: List<WorkLocation>,
     onUpdate: (before: WorkSession, after: WorkSession) -> Unit,
-    onDelete: (Long) -> Unit
+    onDelete: (Long) -> Unit,
+    onDeleteAbsence: (Long) -> Unit
 ) {
     state.toEdit?.let { session ->
         EditSessionDialog(
@@ -71,6 +79,15 @@ fun SessionEditDialogs(
                 state.toDelete = null
             },
             onDismiss = { state.toDelete = null }
+        )
+    }
+    state.absenceToDelete?.let { absence ->
+        DeleteAbsenceDialog(
+            onConfirm = {
+                onDeleteAbsence(absence.id)
+                state.absenceToDelete = null
+            },
+            onDismiss = { state.absenceToDelete = null }
         )
     }
 }

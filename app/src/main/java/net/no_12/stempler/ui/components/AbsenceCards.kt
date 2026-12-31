@@ -11,18 +11,24 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import net.no_12.stempler.data.model.Absence
-import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
 import java.util.Locale
 
 @Composable
-fun AbsenceCard(absence: Absence, allAbsences: List<Absence>, schedule: WorkSchedule, onDelete: () -> Unit) {
-    val effectiveDays = WorkBalance.absenceDays(absence, schedule, allAbsences)
+fun AbsenceCard(
+    absence: Absence,
+    absencesOfDay: List<Absence>,
+    schedule: WorkSchedule,
+    onDelete: () -> Unit,
+    selection: CardSelection? = null
+) {
+    val effectiveDays = WorkBalance.absenceDays(absence, schedule, absencesOfDay)
 
-    AppCard(modifier = Modifier.testTag("absence_card_${absence.id}"), isCompact = true) {
+    AppCard(modifier = Modifier.testTag("absence_card_${absence.id}"), isCompact = true, selection = selection) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            // As high as with the buttons, which are missing while selecting
+            modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -44,15 +50,6 @@ fun AbsenceCard(absence: Absence, allAbsences: List<Absence>, schedule: WorkSche
                     }
                 }
 
-                val s = TimeUtils.formatShortDate(absence.startDate)
-                val e = TimeUtils.formatShortDate(absence.endDate)
-                val dateRange = if (s == e) s else "$s – $e"
-                Text(
-                    text = dateRange,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-
                 if (absence.notes.isNotBlank()) {
                     HintText(absence.notes)
                 }
@@ -64,10 +61,9 @@ fun AbsenceCard(absence: Absence, allAbsences: List<Absence>, schedule: WorkSche
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                IconButton(
+                if (selection?.isActive != true) IconButton(
                     onClick = onDelete,
-                    modifier = Modifier.size(36.dp).testTag("delete_absence_btn_${absence.id}")
+                    modifier = Modifier.padding(start = 8.dp).size(36.dp).testTag("delete_absence_btn_${absence.id}")
                 ) {
                     Icon(
                         Icons.Default.Delete,

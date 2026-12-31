@@ -48,7 +48,7 @@ class Converters {
 }
 
 /** The first version of a release. Every later one needs a migration, see "Datenbank ändern" in README.md. */
-internal const val DATABASE_VERSION = 1
+internal const val DATABASE_VERSION = 2
 
 @Database(
     entities = [WorkSession::class, Absence::class, UserProfile::class, WorkLocation::class,
@@ -84,6 +84,7 @@ abstract class WorkDatabase : RoomDatabase() {
         // silently deleting all recorded working times.
         internal fun buildDatabase(context: Context, name: String): WorkDatabase =
             Room.databaseBuilder(context.applicationContext, WorkDatabase::class.java, name)
+                .addMigrations(*MIGRATIONS)
                 .build()
     }
 }

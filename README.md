@@ -97,7 +97,7 @@ Eine App lässt sich nur aktualisieren, wenn der Schlüssel gleich bleibt. Mit e
 Jede Änderung an den Entities in `data/model` braucht:
 
 1. eine höhere `version` in `WorkDatabase.kt`
-2. eine Migration, die `buildDatabase` in `WorkDatabase.kt` mit `addMigrations` bekommt
+2. eine Migration in `WorkMigrations.kt`, eingetragen in `MIGRATIONS`. Sie gilt auch für den Import alter Sicherungen.
 3. die beim Bauen erzeugte Schemadatei aus `app/schemas` im Commit
 4. bei einer neuen Tabelle auch `BackupData`, `BackupDao` und `SqlDump.TABLES`, sonst fehlt sie in der Datensicherung
 

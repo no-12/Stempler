@@ -1,5 +1,6 @@
 package net.no_12.stempler.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.horizontalScroll
@@ -13,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BeachAccess
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -39,15 +41,19 @@ import net.no_12.stempler.ui.components.AbsenceCard
 import net.no_12.stempler.ui.components.AddAbsenceDialog
 import net.no_12.stempler.ui.components.COMPACT_DAY_HEIGHT
 import net.no_12.stempler.ui.components.DAY_HEIGHT
-import net.no_12.stempler.ui.components.DeleteAbsenceDialog
-import net.no_12.stempler.ui.components.SessionEditDialogs
-import net.no_12.stempler.ui.components.rememberSessionEditState
+import net.no_12.stempler.ui.components.CardSelection
+import net.no_12.stempler.ui.components.DeleteSelectionDialog
+import net.no_12.stempler.ui.components.EntrySelection
+import net.no_12.stempler.ui.components.SelectionBar
+import net.no_12.stempler.ui.components.EntryEditDialogs
+import net.no_12.stempler.ui.components.rememberEntryEditState
 import net.no_12.stempler.ui.components.ManualSessionDialog
 import net.no_12.stempler.ui.components.MonthCalendarCard
 import net.no_12.stempler.ui.components.WorkSessionCard
 import net.no_12.stempler.ui.components.collapsingHeight
 import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
+import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.domain.workedTime
 
@@ -57,15 +63,11 @@ private enum class HistoryFilter(val label: String) {
     ABSENCES("Abwesenheiten")
 }
 
-/**
- * Everything that is listed under one date. Absences are listed under their first day,
- * [ongoingAbsences] started earlier.
- */
+/** Everything that is listed under one date. */
 private class HistoryDay(
     val date: String,
     val sessions: List<WorkSession>,
-    val absences: List<Absence>,
-    val ongoingAbsences: List<Absence>
+    val absences: List<Absence>
 ) {
     val hasEntries get() = sessions.isNotEmpty() || absences.isNotEmpty()
 }
@@ -81,7 +83,7 @@ private fun rememberAllDates(
     val (firstYear, lastYear) = remember(sessions, absences, today, pickedDate) {
         fun year(date: String) = Dates.yearOf(date)
         val years = sessions.map { year(it.date) } +
-            absences.flatMap { listOf(year(it.startDate), year(it.endDate)) } +
+            absences.map { year(it.date) } +
             year(pickedDate) + year(today) + (year(today) + 1)
         years.min() to years.max()
     }
@@ -106,7 +108,7 @@ private fun historyDays(
 ): List<HistoryDay> {
     val sessionsByDate = if (filter == HistoryFilter.ABSENCES) emptyMap() else sessions.groupBy { it.date }
     val shownAbsences = if (filter == HistoryFilter.WORK) emptyList() else absences
-    val absencesByDate = shownAbsences.groupBy { it.startDate }
+    val absencesByDate = shownAbsences.groupBy { it.date }
     val dates = if (filter == HistoryFilter.ALL) allDates
     else (sessionsByDate.keys + absencesByDate.keys + pickedDate).sortedDescending()
 
@@ -114,22 +116,22 @@ private fun historyDays(
         HistoryDay(
             date = date,
             sessions = sessionsByDate[date].orEmpty(),
-            absences = absencesByDate[date].orEmpty(),
-            ongoingAbsences = shownAbsences.filter { it.startDate < date && date <= it.endDate }
+            absences = absencesByDate[date].orEmpty()
         )
     }
 }
 
 @Composable
-fun HistoryTab(viewModel: HistoryViewModel = viewModel(), editViewModel: SessionEditViewModel = viewModel()) {
+fun HistoryTab(viewModel: HistoryViewModel = viewModel(), editViewModel: EntryEditViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     HistoryScreen(
         state = state ?: return,
         onUpdateSession = editViewModel::updateSession,
         onDeleteSession = editViewModel::deleteSession,
         onManualAdd = viewModel::addSession,
-        onAddAbsence = viewModel::addAbsence,
-        onDeleteAbsence = viewModel::deleteAbsence
+        onAddAbsence = viewModel::addAbsences,
+        onDeleteAbsence = editViewModel::deleteAbsence,
+        onDeleteEntries = editViewModel::deleteEntries
     )
 }
 
@@ -139,12 +141,12 @@ fun HistoryScreen(
     onUpdateSession: (before: WorkSession, after: WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
     onManualAdd: (WorkSession) -> Unit,
-    onAddAbsence: (Absence) -> Unit,
-    onDeleteAbsence: (Absence) -> Unit
+    onAddAbsence: (AbsenceInput) -> Unit,
+    onDeleteAbsence: (Long) -> Unit,
+    onDeleteEntries: (EntrySelection) -> Unit
 ) {
     val locations = state.locations
-    val sessionEdit = rememberSessionEditState()
-    var absenceToDelete by rememberSaveable { mutableStateOf<Absence?>(null) }
+    val entryEdit = rememberEntryEditState()
     var newSessionDate by rememberSaveable { mutableStateOf<String?>(null) }
     var newAbsenceDate by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -156,13 +158,14 @@ fun HistoryScreen(
         roadDistances = state.roadDistances,
         schedule = state.schedule,
         onAddSession = { newSessionDate = it },
-        onEditSession = { sessionEdit.toEdit = it },
-        onDeleteSession = { sessionEdit.toDelete = it },
+        onEditSession = { entryEdit.toEdit = it },
+        onDeleteSession = { entryEdit.toDelete = it },
         onAddAbsence = { newAbsenceDate = it },
-        onDeleteAbsence = { absenceToDelete = it }
+        onDeleteAbsence = { entryEdit.absenceToDelete = it },
+        onDeleteEntries = onDeleteEntries
     )
 
-    SessionEditDialogs(sessionEdit, state.sessions, locations, onUpdateSession, onDeleteSession)
+    EntryEditDialogs(entryEdit, state.sessions, locations, onUpdateSession, onDeleteSession, onDeleteAbsence)
 
     val activeLocations = locations.filter { !it.isArchived }
     val defaultLocation = activeLocations.firstOrNull { !it.isHome } ?: activeLocations.firstOrNull()
@@ -189,16 +192,6 @@ fun HistoryScreen(
                 onAddAbsence(it)
                 newAbsenceDate = null
             }
-        )
-    }
-
-    absenceToDelete?.let { absence ->
-        DeleteAbsenceDialog(
-            onConfirm = {
-                onDeleteAbsence(absence)
-                absenceToDelete = null
-            },
-            onDismiss = { absenceToDelete = null }
         )
     }
 }
@@ -243,8 +236,15 @@ internal fun HistoryContent(
     onEditSession: (WorkSession) -> Unit,
     onDeleteSession: (WorkSession) -> Unit,
     onAddAbsence: (date: String) -> Unit,
-    onDeleteAbsence: (Absence) -> Unit
+    onDeleteAbsence: (Absence) -> Unit,
+    onDeleteEntries: (EntrySelection) -> Unit
 ) {
+    // Null unless entries are being selected
+    var markedEntries by rememberSaveable { mutableStateOf<EntrySelection?>(null) }
+    val selection = remember(markedEntries, sessions, absences) { markedEntries?.existing(sessions, absences) }
+    var confirmDeletion by rememberSaveable { mutableStateOf(false) }
+    if (selection != null) BackHandler { markedEntries = null }
+
     var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
     var selectedDate by rememberSaveable { mutableStateOf(today) }
     // Stays in the filtered list even without entries until another day is picked
@@ -302,14 +302,23 @@ internal fun HistoryContent(
             collapse = fraction
         )
     }
-    val filterChips = @Composable { modifier: Modifier ->
-        FilterChips(
+    val filterRow = @Composable { modifier: Modifier ->
+        FilterRow(
             selected = filter,
             onSelect = {
                 filter = it
                 jumpTo(selectedDate)
             },
+            onStartSelection = { markedEntries = EntrySelection() },
             modifier = modifier
+        )
+    }
+    val selectionBar = @Composable { selection: EntrySelection ->
+        SelectionBar(
+            selection,
+            onDelete = { confirmDeletion = true },
+            onCancel = { markedEntries = null },
+            modifier = Modifier.height(FILTER_HEIGHT)
         )
     }
     val list = @Composable { modifier: Modifier ->
@@ -326,7 +335,15 @@ internal fun HistoryContent(
                         isSelected = day.date == selectedDate
                     )
                     day.absences.forEach { absence ->
-                        AbsenceCard(absence, absences, schedule, onDelete = { onDeleteAbsence(absence) })
+                        AbsenceCard(
+                            absence, day.absences, schedule,
+                            onDelete = { onDeleteAbsence(absence) },
+                            selection = CardSelection(
+                                isActive = selection != null,
+                                isSelected = selection != null && absence.id in selection.absenceIds,
+                                onToggle = { markedEntries = (selection ?: EntrySelection()).toggle(absence) }
+                            )
+                        )
                     }
                     day.sessions.forEach { session ->
                         WorkSessionCard(
@@ -335,7 +352,12 @@ internal fun HistoryContent(
                             roadDistances = roadDistances,
                             roundingMode = schedule.roundingAt(session.date),
                             onEdit = onEditSession,
-                            onDelete = onDeleteSession
+                            onDelete = onDeleteSession,
+                            selection = CardSelection(
+                                isActive = selection != null,
+                                isSelected = selection != null && session.id in selection.sessionIds,
+                                onToggle = { markedEntries = (selection ?: EntrySelection()).toggle(session) }
+                            )
                         )
                     }
                 }
@@ -354,7 +376,7 @@ internal fun HistoryContent(
             ) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     calendar(Modifier) { 0f }
-                    filterChips(Modifier.height(FILTER_HEIGHT))
+                    if (selection != null) selectionBar(selection) else filterRow(Modifier.height(FILTER_HEIGHT))
                 }
                 list(Modifier.weight(1f).fillMaxHeight())
             }
@@ -367,8 +389,9 @@ internal fun HistoryContent(
                         .padding(top = 16.dp, bottom = 4.dp)
                         .scrollable(listState, Orientation.Vertical, reverseDirection = true)
                 ) { collapse.fraction }
-                if (showFilter) {
-                    filterChips(
+                if (selection != null) selectionBar(selection)
+                else if (showFilter) {
+                    filterRow(
                         Modifier
                             .collapsingHeight(FILTER_HEIGHT, 0.dp) { collapse.fraction }
                             .clipToBounds()
@@ -378,29 +401,51 @@ internal fun HistoryContent(
                 list(Modifier.weight(1f).fillMaxWidth())
             }
         }
-        AddEntryMenu(
+        if (selection == null) AddEntryMenu(
             date = selectedDate,
             onAddSession = { onAddSession(selectedDate) },
             onAddAbsence = { onAddAbsence(selectedDate) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
         )
     }
+
+    if (confirmDeletion && selection != null) {
+        DeleteSelectionDialog(
+            selection,
+            onConfirm = {
+                confirmDeletion = false
+                markedEntries = null
+                onDeleteEntries(selection)
+            },
+            onDismiss = { confirmDeletion = false }
+        )
+    }
 }
 
 @Composable
-private fun FilterChips(selected: HistoryFilter, onSelect: (HistoryFilter) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        HistoryFilter.values().forEach { filter ->
-            FilterChip(
-                selected = filter == selected,
-                onClick = { onSelect(filter) },
-                label = { Text(filter.label) },
-                modifier = Modifier.testTag("history_filter_${filter.name}")
-            )
+private fun FilterRow(
+    selected: HistoryFilter,
+    onSelect: (HistoryFilter) -> Unit,
+    onStartSelection: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HistoryFilter.values().forEach { filter ->
+                FilterChip(
+                    selected = filter == selected,
+                    onClick = { onSelect(filter) },
+                    label = { Text(filter.label) },
+                    modifier = Modifier.testTag("history_filter_${filter.name}")
+                )
+            }
+        }
+        IconButton(onClick = onStartSelection, modifier = Modifier.testTag("start_selection")) {
+            Icon(Icons.Default.Checklist, contentDescription = "Einträge auswählen")
         }
     }
 }
@@ -417,11 +462,6 @@ private fun DayHeader(
             add("${TimeUtils.formatDuration(workedTime.netMinutes)} | ${TimeUtils.formatDecimalHours(workedTime.roundedHours)}")
         }
         schedule.holidayAt(day.date)?.let { add(it) }
-        if (day.ongoingAbsences.isNotEmpty() && schedule.isWorkDay(day.date)) {
-            day.ongoingAbsences.forEach {
-                add("${it.type.displayName} bis ${TimeUtils.formatShortDate(it.endDate)}")
-            }
-        }
     }
 
     // Days without anything to show stay in the background

@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -26,6 +27,7 @@ import net.no_12.stempler.domain.PeriodUnit
  *
  * @param actions shown at the end of the title line
  * @param isCompact for entries of a list and dense content
+ * @param selection for entries that can be marked, not together with [onClick]
  */
 @Composable
 fun AppCard(
@@ -37,10 +39,12 @@ fun AppCard(
     isCompact: Boolean = false,
     spacing: Dp = if (isCompact) 8.dp else 12.dp,
     onClick: (() -> Unit)? = null,
+    selection: CardSelection? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(16.dp)
-    val colors = CardDefaults.cardColors(containerColor = color, contentColor = MaterialTheme.colorScheme.onSurface)
+    val containerColor = if (selection?.isSelected == true) MaterialTheme.colorScheme.primaryContainer else color
+    val colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = MaterialTheme.colorScheme.onSurface)
     val body: @Composable ColumnScope.() -> Unit = {
         Column(
             modifier = Modifier.fillMaxWidth().padding(if (isCompact) 12.dp else 16.dp),
@@ -68,7 +72,8 @@ fun AppCard(
             content()
         }
     }
-    if (onClick == null) Card(modifier.fillMaxWidth(), shape, colors, content = body)
+    val cardModifier = if (selection == null) modifier else modifier.clip(shape).selectableCard(selection)
+    if (onClick == null) Card(cardModifier.fillMaxWidth(), shape, colors, content = body)
     else Card(onClick, modifier.fillMaxWidth(), shape = shape, colors = colors, content = body)
 }
 

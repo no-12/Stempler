@@ -43,17 +43,17 @@ interface WorkSessionDao {
 
 @Dao
 interface AbsenceDao {
-    @Query("SELECT * FROM absences ORDER BY startDate DESC")
+    @Query("SELECT * FROM absences ORDER BY date DESC, id")
     fun getAllAbsences(): Flow<List<Absence>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAbsence(absence: Absence): Long
+    @Query("SELECT * FROM absences WHERE date BETWEEN :from AND :to")
+    suspend fun getAbsences(from: String, to: String): List<Absence>
 
-    @Update
-    suspend fun updateAbsence(absence: Absence)
+    @Insert
+    suspend fun insertAbsences(absences: List<Absence>)
 
-    @Delete
-    suspend fun deleteAbsence(absence: Absence)
+    @Query("DELETE FROM absences WHERE id = :id")
+    suspend fun deleteAbsenceById(id: Long)
 }
 
 @Dao

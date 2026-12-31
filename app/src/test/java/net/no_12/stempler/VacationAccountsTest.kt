@@ -15,10 +15,10 @@ import net.no_12.stempler.domain.WorkSchedule
 class VacationAccountsTest {
 
     private fun vacation(from: String, to: String = from, half: Boolean = false) =
-        Absence(startDate = from, endDate = to, type = AbsenceType.URLAUB, isHalfDay = half)
+        absences(from, to, AbsenceType.URLAUB, half)
 
     // 25 of 30 days in 2025: five weeks without a public holiday
-    private val year2025 = listOf(vacation("2025-07-07", "2025-08-08"))
+    private val year2025 = vacation("2025-07-07", "2025-08-08")
 
     private fun accounts(
         absences: List<Absence>,

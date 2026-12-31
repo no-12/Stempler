@@ -13,6 +13,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import net.no_12.stempler.domain.AbsenceInput
+import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
@@ -75,5 +77,27 @@ class WorkPeriodRepositoryTest {
         assertEquals(mapOf(2026 to 1.5, 2027 to -1.0), repository.vacationAdjustments.first())
         repository.saveVacationAdjustment(2026, 0.0)
         assertEquals(mapOf(2027 to -1.0), repository.vacationAdjustments.first())
+    }
+
+    @Test
+    fun `absences are added once for every work day and deleted together with sessions`() = runBlocking {
+        repository.ensureDefaultLocationsAndProfile()
+        val input = AbsenceInput("2026-06-05", "2026-06-09", AbsenceType.URLAUB, isHalfDay = false, notes = "")
+        suspend fun absences() = repository.allAbsences.first()
+        assertEquals(3, repository.addAbsences(input))
+        assertEquals(1, repository.addAbsences(input.copy(to = "2026-06-10")))
+        assertEquals(0, repository.addAbsences(input))
+        assertEquals(listOf("2026-06-10", "2026-06-09", "2026-06-08", "2026-06-05"), absences().map { it.date })
+
+        val place = repository.allLocations.first().first().id
+        listOf("2026-06-01", "2026-06-02").forEach {
+            repository.insertManualSession(WorkSession(date = it, startTimeMillis = 0, endTimeMillis = 1, locationId = place))
+        }
+        val session = repository.allSessions.first().first { it.date == "2026-06-01" }
+        repository.deleteEntries(setOf(session.id), absences().take(2).map { it.id }.toSet())
+        assertEquals(listOf("2026-06-08", "2026-06-05"), absences().map { it.date })
+        assertEquals(listOf("2026-06-02"), repository.allSessions.first().map { it.date })
+        repository.deleteAbsence(absences().first().id)
+        assertEquals(listOf("2026-06-05"), absences().map { it.date })
     }
 }

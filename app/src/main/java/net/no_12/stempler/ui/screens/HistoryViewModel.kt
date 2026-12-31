@@ -14,6 +14,7 @@ import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.ui.Notifier
 import net.no_12.stempler.ui.asScreenState
 import net.no_12.stempler.ui.today
+import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.domain.WorkSchedule
 
 data class HistoryUiState(
@@ -50,17 +51,16 @@ class HistoryViewModel(
         }
     }
 
-    fun addAbsence(absence: Absence) {
+    fun addAbsences(input: AbsenceInput) {
         viewModelScope.launch {
-            repository.insertAbsence(absence)
-            notifier.show("${absence.type.displayName} hinzugefügt")
-        }
-    }
-
-    fun deleteAbsence(absence: Absence) {
-        viewModelScope.launch {
-            repository.deleteAbsence(absence)
-            notifier.show("Abwesenheit gelöscht")
+            val type = input.type.displayName
+            notifier.show(
+                when (val days = repository.addAbsences(input)) {
+                    0 -> "Nichts eingetragen: Dort ist frei oder schon $type eingetragen"
+                    1 -> "$type für 1 Tag eingetragen"
+                    else -> "$type für $days Tage eingetragen"
+                }
+            )
         }
     }
 }

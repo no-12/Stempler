@@ -24,8 +24,7 @@ class WorkBalanceTest {
     private fun work(date: String, hours: Int) =
         WorkSession(date = date, startTimeMillis = 0, endTimeMillis = hours * 3_600_000L, locationId = 1)
 
-    private fun absence(start: String, end: String, type: AbsenceType = AbsenceType.URLAUB, half: Boolean = false) =
-        Absence(startDate = start, endDate = end, type = type, isHalfDay = half)
+    private fun days(absences: List<Absence>, schedule: WorkSchedule) = absences.sumOf { WorkBalance.absenceDays(it, schedule) }
 
     private fun balance(
         sessions: List<WorkSession>,
@@ -75,10 +74,10 @@ class WorkBalanceTest {
     fun `every absence type is credited and overlaps count once`() {
         val sessions = listOf(work("2026-06-01", 8))
         AbsenceType.values().forEach { type ->
-            val absences = listOf(absence("2026-06-02", "2026-06-05", type), absence("2026-06-05", "2026-06-05"))
+            val absences = absences("2026-06-02", "2026-06-05", type) + absences("2026-06-05", "2026-06-05")
             assertEquals(0.0, balance(sessions, absences, "2026-06-08").overtimeHours, 0.0)
         }
-        val half = listOf(absence("2026-06-02", "2026-06-02", half = true))
+        val half = absences("2026-06-02", "2026-06-02", half = true)
         assertEquals(0.0, balance(sessions + work("2026-06-02", 4), half, "2026-06-03").overtimeHours, 0.0)
     }
 
@@ -86,7 +85,7 @@ class WorkBalanceTest {
     fun `part time absences only credit own work days`() {
         val partTime = WorkSchedule(listOf(WorkPeriod(regularWorkDaysCsv = "1,2,3")))
         val result = balance(
-            listOf(work("2026-06-01", 8)), listOf(absence("2026-06-02", "2026-06-07")), "2026-06-08", schedule = partTime
+            listOf(work("2026-06-01", 8)), absences("2026-06-02", "2026-06-07"), "2026-06-08", schedule = partTime
         )
         assertEquals(24.0, result.targetHours, 0.0)
         assertEquals(0.0, result.overtimeHours, 0.0)
@@ -94,16 +93,16 @@ class WorkBalanceTest {
 
     @Test
     fun `absence days skip weekends, cover whole months and stop at the year end`() {
-        assertEquals(10.0, WorkBalance.absenceDays(absence("2026-06-01", "2026-06-12"), fullTime), 0.0)
-        assertEquals(0.0, WorkBalance.absenceDays(absence("2026-06-06", "2026-06-07"), fullTime), 0.0)
+        assertEquals(10.0, days(absences("2026-06-01", "2026-06-12"), fullTime), 0.0)
+        assertEquals(0.0, days(absences("2026-06-06", "2026-06-07"), fullTime), 0.0)
         // across the switch to daylight saving time
-        assertEquals(2.0, WorkBalance.absenceDays(absence("2026-03-27", "2026-03-30"), fullTime), 0.0)
+        assertEquals(2.0, days(absences("2026-03-27", "2026-03-30"), fullTime), 0.0)
 
-        val sick = listOf(absence("2026-01-12", "2026-03-20", AbsenceType.KRANKHEIT))
+        val sick = absences("2026-01-12", "2026-03-20", AbsenceType.KRANKHEIT)
         val (from, to) = Dates.monthRange(YearMonth.of(2026, 2))
         assertEquals(20.0, WorkBalance.absenceDays(sick, AbsenceType.KRANKHEIT, fullTime, from, to), 0.0)
 
-        val turnOfYear = listOf(absence("2026-12-28", "2027-01-08"))
+        val turnOfYear = absences("2026-12-28", "2027-01-08")
         val (start, end) = Dates.yearRange(2026)
         assertEquals(4.0, WorkBalance.absenceDays(turnOfYear, AbsenceType.URLAUB, fullTime, start, end), 0.0)
     }
@@ -170,7 +169,7 @@ class WorkBalanceTest {
         val schedule = WorkSchedule(listOf(WorkPeriod(federalState = FederalState.BY)))
         val days = WorkBalance.calendarMonth(
             listOf(work("2026-06-01", 3), work("2026-06-01", 4)),
-            listOf(absence("2026-06-02", "2026-06-08"), absence("2026-05-20", "2026-06-01", AbsenceType.KRANKHEIT, half = true)),
+            absences("2026-06-02", "2026-06-08") + absences("2026-05-20", "2026-06-01", AbsenceType.KRANKHEIT, half = true),
             schedule, YearMonth.of(2026, 6)
         ).associateBy { it.date }
 
@@ -207,10 +206,10 @@ class WorkBalanceTest {
         assertEquals(10 / 60.0, result.overtimeHours, 1e-6)
 
         // Friday the 5th still was a work day, Friday the 12th no longer is
-        val vacation = absence("2026-06-05", "2026-06-12")
-        assertEquals(4.0, WorkBalance.absenceDays(vacation, schedule), 0.0)
+        val vacation = absences("2026-06-05", "2026-06-12")
+        assertEquals(4.0, days(vacation, schedule), 0.0)
         // Vacation is credited with the hours of the respective day: Mo, Tu 8 h, We 6 h
-        val credited = balance(listOf(minutes("2026-06-05", 480)), listOf(absence("2026-06-08", "2026-06-10")), "2026-06-11", schedule = schedule)
+        val credited = balance(listOf(minutes("2026-06-05", 480)), absences("2026-06-08", "2026-06-10"), "2026-06-11", schedule = schedule)
         assertEquals(22.0, credited.creditedHours, 0.0)
         assertEquals(0.0, credited.overtimeHours, 0.0)
 
@@ -231,7 +230,7 @@ class WorkBalanceTest {
         val result = balance(listOf(work("2026-06-08", 2)), today = "2026-06-11", schedule = schedule)
         assertEquals(8.0, result.targetHours, 0.0)
         assertEquals(-6.0, result.overtimeHours, 0.0)
-        assertEquals(0.0, WorkBalance.absenceDays(absence("2026-06-01", "2026-06-09"), schedule), 0.0)
+        assertEquals(0.0, days(absences("2026-06-01", "2026-06-09"), schedule), 0.0)
     }
 
     @Test
@@ -261,20 +260,20 @@ class WorkBalanceTest {
 
     @Test
     fun `sickness during a vacation does not use it up`() {
-        fun vacationDays(sick: Absence, vacation: Absence = absence("2026-06-08", "2026-06-12")): Double {
-            val all = listOf(vacation, sick)
+        fun vacationDays(sick: List<Absence>, vacation: List<Absence> = absences("2026-06-08", "2026-06-12")): Double {
+            val all = vacation + sick
             val total = WorkBalance.absenceDays(all, AbsenceType.URLAUB, fullTime, june.first, june.second)
             // The card of the vacation shows the same as the statistics
-            assertEquals(total, WorkBalance.absenceDays(vacation, fullTime, all), 0.0)
+            assertEquals(total, vacation.sumOf { WorkBalance.absenceDays(it, fullTime, all) }, 0.0)
             return total
         }
-        val sick = absence("2026-06-10", "2026-06-10", AbsenceType.KRANKHEIT)
+        val sick = absences("2026-06-10", "2026-06-10", AbsenceType.KRANKHEIT)
         assertEquals(4.0, vacationDays(sick), 0.0)
-        assertEquals(4.5, vacationDays(sick.copy(isHalfDay = true)), 0.0)
+        assertEquals(4.5, vacationDays(sick.map { it.copy(isHalfDay = true) }), 0.0)
         // Half a day off and half a day sick fit into one day
-        assertEquals(0.5, vacationDays(sick.copy(isHalfDay = true), absence("2026-06-10", "2026-06-10", half = true)), 0.0)
+        assertEquals(0.5, vacationDays(sick.map { it.copy(isHalfDay = true) }, absences("2026-06-10", "2026-06-10", half = true)), 0.0)
         // Only sickness gives vacation back
-        assertEquals(5.0, vacationDays(sick.copy(type = AbsenceType.SONDERURLAUB)), 0.0)
-        assertEquals(1.0, WorkBalance.absenceDays(sick, fullTime, listOf(absence("2026-06-08", "2026-06-12"))), 0.0)
+        assertEquals(5.0, vacationDays(sick.map { it.copy(type = AbsenceType.SONDERURLAUB) }), 0.0)
+        assertEquals(1.0, WorkBalance.absenceDays(sick.single(), fullTime, absences("2026-06-08", "2026-06-12")), 0.0)
     }
 }

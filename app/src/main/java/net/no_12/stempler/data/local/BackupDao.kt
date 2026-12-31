@@ -43,7 +43,7 @@ abstract class BackupDao {
     @Query("SELECT * FROM work_locations ORDER BY id") protected abstract suspend fun locations(): List<WorkLocation>
     @Query("SELECT * FROM road_distances ORDER BY homeId, locationId") protected abstract suspend fun roadDistances(): List<RoadDistance>
     @Query("SELECT * FROM work_sessions ORDER BY startTimeMillis") protected abstract suspend fun sessions(): List<WorkSession>
-    @Query("SELECT * FROM absences ORDER BY startDate") protected abstract suspend fun absences(): List<Absence>
+    @Query("SELECT * FROM absences ORDER BY date, id") protected abstract suspend fun absences(): List<Absence>
     @Query("SELECT * FROM work_periods ORDER BY validFrom") protected abstract suspend fun periods(): List<WorkPeriod>
     @Query("SELECT * FROM vacation_adjustments ORDER BY year") protected abstract suspend fun vacationAdjustments(): List<VacationAdjustment>
     @Query("SELECT * FROM user_profile WHERE id = 1") protected abstract suspend fun profile(): UserProfile?

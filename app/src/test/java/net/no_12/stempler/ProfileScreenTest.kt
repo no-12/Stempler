@@ -22,7 +22,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.Absence
-import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.FederalState
 import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.RoundingMode
@@ -134,7 +133,7 @@ class ProfileScreenTest {
     @Test
     fun `leftover vacation is explained and its rule can be changed`() {
         schedule = WorkSchedule(listOf(full))
-        absences = listOf(Absence(1, "2025-06-02", "2025-06-06", AbsenceType.URLAUB), Absence(2, "2026-02-02", "2026-02-06", AbsenceType.URLAUB))
+        absences = absences("2025-06-02", "2025-06-06") + absences("2026-02-02", "2026-02-06")
         firstYear = 2025
         showProfile()
         scrollTo("vacation_breakdown").assertTextEquals("30 aus Arbeitszeit + 5 Resturlaub (20 am 31.03. verfallen)")
