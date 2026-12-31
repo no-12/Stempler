@@ -15,7 +15,7 @@ import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.data.repository.messageAt
 import net.no_12.stempler.location.ClockIn
 import net.no_12.stempler.location.PlaceSuggester
-import net.no_12.stempler.ui.theme.ThemeMode
+import net.no_12.stempler.ui.theme.Appearance
 import net.no_12.stempler.nfc.TagScanFilter
 import net.no_12.stempler.util.TimeUtils
 
@@ -26,7 +26,7 @@ class MainViewModel(
     private val clockIn: ClockIn,
     private val tagReader: TagReader,
     private val notifier: Notifier,
-    val themeMode: StateFlow<ThemeMode>,
+    val appearance: StateFlow<Appearance>,
     private val backUp: suspend () -> Unit,
     setTagScanEnabled: (Boolean) -> Unit
 ) : ViewModel() {

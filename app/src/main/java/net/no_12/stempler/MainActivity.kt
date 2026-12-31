@@ -15,6 +15,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -24,6 +25,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import net.no_12.stempler.ui.MainApp
 import net.no_12.stempler.ui.MainViewModel
+import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.ui.theme.MyApplicationTheme
 import net.no_12.stempler.ui.theme.ThemeMode
 import net.no_12.stempler.nfc.scannedTagUid
@@ -64,8 +66,8 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-            val isDark = when (themeMode) {
+            val appearance by viewModel.appearance.collectAsStateWithLifecycle()
+            val isDark = when (appearance.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
@@ -79,8 +81,10 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
             MyApplicationTheme(darkTheme = isDark) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    MainApp(viewModel = viewModel)
+                CompositionLocalProvider(LocalShowPlaceWarnings provides appearance.showPlaceWarnings) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        MainApp(viewModel = viewModel)
+                    }
                 }
             }
         }

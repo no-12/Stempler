@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,6 +31,7 @@ import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.ui.screens.TimeTrackingScreen
+import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.ui.screens.TimeTrackingUiState
 
 @RunWith(RobolectricTestRunner::class)
@@ -147,14 +149,17 @@ class TimeTrackingScreenTest {
             "2026-09-22", activeSession = session, sessions = listOf(session), todaySessions = listOf(session),
             locations = listOf(WorkLocation(1, "Office")), locatingIds = setOf(1)
         )
+        var showWarnings by mutableStateOf(false)
         var shown by mutableStateOf(state)
         val answers = mutableListOf<Transport?>()
         var saved: WorkSession? = null
         compose.setContent {
-            TimeTrackingScreen(
-                shown, 0, onStartWork = { _, _ -> }, onAnswerTransport = { _, transport -> answers += transport },
-                {}, {}, {}, {}, {}, { _, after -> saved = after }, {}, {}, {}
-            )
+            CompositionLocalProvider(LocalShowPlaceWarnings provides showWarnings) {
+                TimeTrackingScreen(
+                    shown, 0, onStartWork = { _, _ -> }, onAnswerTransport = { _, transport -> answers += transport },
+                    {}, {}, {}, {}, {}, { _, after -> saved = after }, {}, {}, {}
+                )
+            }
         }
         // No warning yet
         compose.onNodeWithText("Arbeit läuft: Standort wird bestimmt …").assertExists()
@@ -162,6 +167,8 @@ class TimeTrackingScreenTest {
 
         shown = state.copy(locatingIds = emptySet())
         compose.onNodeWithText("Arbeit läuft: Arbeitsort unbekannt").assertExists()
+        compose.onNodeWithTag("unknown_place_card").assertDoesNotExist() // switched off
+        showWarnings = true
         compose.onNodeWithTag("choose_unknown_place").performClick()
         compose.onNodeWithTag("edit_unknown_place").assertExists()
         compose.onNodeWithTag("edit_chip_Office").performScrollTo().performClick()

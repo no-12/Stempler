@@ -31,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import net.no_12.stempler.ui.theme.ThemeMode
-import net.no_12.stempler.ui.theme.ThemeSetting
+import net.no_12.stempler.ui.theme.AppearanceSettings
 import net.no_12.stempler.nfc.NfcScanComponent
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.repository.WorkRepository
@@ -96,7 +96,7 @@ class MainAppTest {
 
         select(ThemeMode.DARK)
         assertTrue(isDark())
-        assertEquals(ThemeMode.DARK, ThemeSetting(compose.activity).mode.value)
+        assertEquals(ThemeMode.DARK, AppearanceSettings(compose.activity).appearance.value.themeMode)
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
         assertTrue(isDark())

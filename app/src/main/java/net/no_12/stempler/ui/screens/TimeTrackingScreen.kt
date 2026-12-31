@@ -61,6 +61,7 @@ import net.no_12.stempler.ui.components.ForgottenWorkCard
 import net.no_12.stempler.ui.components.RfidTestDialog
 import net.no_12.stempler.ui.components.TransportSelectionDialog
 import net.no_12.stempler.ui.components.WorkSessionCard
+import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.domain.WorkedTime
 import net.no_12.stempler.domain.workedTime
@@ -126,7 +127,8 @@ fun TimeTrackingScreen(
     val chosenLocation = activeLocations.firstOrNull { it.id == chosenLocationId }
     val foundLocation = activeLocations.firstOrNull { it.id == (suggestion as? DevicePlace.Known)?.location?.id }
     val isLocating = activeSession != null && activeSession.id in state.locatingIds
-    val isPlaceUnknown = activeSession != null && activeSession.locationId == null && !isLocating
+    val showPlaceWarnings = LocalShowPlaceWarnings.current
+    val isPlaceWarning = showPlaceWarnings && activeSession != null && activeSession.locationId == null && !isLocating
     val tagUids = registeredTags(profile, locations)
     // Calculated here because liveDurationSeconds recomposes this every second, so that a running
     // session keeps counting. The card itself would be skipped as long as the list is the same.
@@ -179,7 +181,7 @@ fun TimeTrackingScreen(
             )
         }
 
-        if (state.unknownPlaceSessions.isNotEmpty()) {
+        if (showPlaceWarnings && state.unknownPlaceSessions.isNotEmpty()) {
             item { UnknownPlaceCard(state.unknownPlaceSessions, onChoose = { entryEdit.toEdit = it }) }
         }
 
@@ -221,7 +223,7 @@ fun TimeTrackingScreen(
                     Surface(
                         shape = CircleShape,
                         color = when {
-                            isRunning && isPlaceUnknown -> MaterialTheme.colorScheme.error
+                            isRunning && isPlaceWarning -> MaterialTheme.colorScheme.error
                             isRunning -> MaterialTheme.colorScheme.primary
                             isPaused -> MaterialTheme.colorScheme.tertiary
                             else -> MaterialTheme.colorScheme.surfaceVariant
@@ -234,7 +236,7 @@ fun TimeTrackingScreen(
                         ) {
                             Icon(
                                 imageVector = when {
-                                    isRunning && isPlaceUnknown -> Icons.Default.Warning
+                                    isRunning && isPlaceWarning -> Icons.Default.Warning
                                     isRunning -> Icons.Default.PlayArrow
                                     isPaused -> Icons.Default.Pause
                                     else -> Icons.Outlined.Timer

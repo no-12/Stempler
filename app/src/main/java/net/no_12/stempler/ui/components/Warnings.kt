@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.no_12.stempler.data.model.UNKNOWN_PLACE
 import net.no_12.stempler.data.model.WorkSession
+import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.TimeUtils
 
 /** Something the user has to check or complete. */
@@ -45,15 +46,23 @@ fun WarningIcon(size: Dp, modifier: Modifier = Modifier) = Icon(
     modifier = modifier.size(size)
 )
 
-/** Stands wherever the location of a session would be. */
+/** Stands wherever the location of a session would be. Plain text if the user does not want warnings. */
 @Composable
-fun UnknownPlace(modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.titleSmall) = Row(
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
-    modifier = modifier
-) {
-    WarningIcon(16.dp)
-    Text(UNKNOWN_PLACE, style = style, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+fun UnknownPlace(modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.titleSmall) {
+    val isWarning = LocalShowPlaceWarnings.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier
+    ) {
+        if (isWarning) WarningIcon(16.dp)
+        Text(
+            UNKNOWN_PLACE,
+            style = style,
+            fontWeight = if (isWarning) FontWeight.Bold else null,
+            color = if (isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 /** @param failure why the automatic backup does not work */

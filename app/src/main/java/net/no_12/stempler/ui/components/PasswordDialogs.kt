@@ -1,8 +1,6 @@
 package net.no_12.stempler.ui.components
 
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
@@ -10,7 +8,6 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,10 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -51,15 +46,7 @@ fun ChoosePasswordDialog(
         confirmTestTag = "confirm_password_choice"
     ) {
         Text(text)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-                .toggleable(isProtected, role = Role.Switch, onValueChange = { isProtected = it })
-                .testTag("use_password")
-        ) {
-            Text("Mit Passwort schützen", modifier = Modifier.weight(1f))
-            Switch(checked = isProtected, onCheckedChange = null)
-        }
+        SwitchRow("Mit Passwort schützen", isProtected, { isProtected = it }, testTag = "use_password")
         if (isProtected) {
             PasswordField(
                 password, { password = it }, "Passwort", "new_password",

@@ -31,7 +31,7 @@ import net.no_12.stempler.ui.MainViewModel
 import net.no_12.stempler.ui.Notifier
 import net.no_12.stempler.ui.TagReader
 import net.no_12.stempler.ui.TagTarget
-import net.no_12.stempler.ui.theme.ThemeMode
+import net.no_12.stempler.ui.theme.Appearance
 import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
@@ -51,7 +51,7 @@ class MainViewModelTest {
 
     private val viewModel = MainViewModel(
         repository, placeSuggester, ClockIn(repository, placeSuggester, scope), tagReader, notifier,
-        MutableStateFlow(ThemeMode.SYSTEM), backUp = {}, setTagScanEnabled = { isTagScanEnabled = it }
+        MutableStateFlow(Appearance()), backUp = {}, setTagScanEnabled = { isTagScanEnabled = it }
     )
 
     @After

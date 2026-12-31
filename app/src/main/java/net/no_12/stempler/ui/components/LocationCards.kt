@@ -18,6 +18,7 @@ import net.no_12.stempler.data.model.currentHome
 import net.no_12.stempler.data.model.distanceKmTo
 import net.no_12.stempler.data.model.findByTag
 import net.no_12.stempler.data.model.normalizeTagUid
+import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.util.parseDecimal
 import java.util.Locale
@@ -147,7 +148,8 @@ private fun LocationRow(
         ).joinToString(" • ").ifEmpty { "Archiviert" },
         onEdit = onEdit,
         testTag = "location_${location.id}",
-        warning = "Wird beim Einstempeln nicht erkannt".takeIf { !location.isArchived && location.positionText() == null },
+        warning = "Wird beim Einstempeln nicht erkannt"
+            .takeIf { LocalShowPlaceWarnings.current && !location.isArchived && location.positionText() == null },
         action = action
     )
 }

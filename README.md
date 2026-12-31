@@ -15,7 +15,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 
 **Stempeluhr**
 - Ein- und Ausstempeln und Pausen per Knopf oder NFC. Beim Einstempeln bestimmt die App den Standort und trägt den nächsten Arbeitsort im Umkreis von 500 m ein. Die Ungenauigkeit der Ortung kommt dazu. Ein selbst gewählter Ort oder der feste Ort eines NFC-Tags gilt immer.
-- Arbeitsort unbekannt: Ist kein Ort in der Nähe oder der Standort nach 10 Sekunden nicht bestimmbar, bleibt der Ort offen. Das steht überall als Warnung, bis man ihn nachträgt. Orte ohne Koordinaten werden nicht erkannt.
+- Arbeitsort unbekannt: Ist kein Ort in der Nähe oder der Standort nach 10 Sekunden nicht bestimmbar, bleibt der Ort offen. Das steht überall als Warnung, bis man ihn nachträgt. Unter „Darstellung“ lässt sie sich abschalten. Orte ohne Koordinaten werden nicht erkannt.
 - Jeder Arbeitsort kann einen eigenen NFC-Tag haben, dazu gibt es einen Tag ohne festen Ort. Unbekannte Tags werden ignoriert.
 - Ausstempeln vergessen: Läuft ein Eintrag länger als 16 Stunden, beginnt der nächste Scan einen neuen Eintrag. Der alte endet mit Beginn der offenen Pause oder nach der Sollzeit und bleibt markiert, bis man das geschätzte Ende bestätigt oder korrigiert.
 
@@ -36,7 +36,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Krankheit und Sonderurlaub im Urlaub verbrauchen keinen Urlaub. Dafür trägt man sie zusätzlich zum Urlaub ein.
 - Arbeitsorte mit Standort, NFC-Tag und Straßenstrecke ab Zuhause. Es gibt genau ein aktives Zuhause, frühere Orte bleiben archiviert.
 - Datensicherung: Export aller Daten als SQL-Datei, die jeder Texteditor und jedes SQLite-Programm lesen kann (z. B. `sqlite3 stempler.db < stempler-2026-12-30.sql`). Der Import prüft die Datei und ersetzt nach einer Rückfrage alles.
-- Tägliche Sicherung in einen Ordner auf dem Handy. Die letzten 7 unterschiedlichen Stände bleiben erhalten, andere Dateien im Ordner rührt die App nicht an.
+- Tägliche Sicherung in einen Ordner auf dem Handy. Die letzten unterschiedlichen Stände bleiben erhalten (einstellbar, anfangs 7), andere Dateien im Ordner rührt die App nicht an.
 - Export und tägliche Sicherung lassen sich mit einem Passwort verschlüsseln, siehe [Verschlüsselte Sicherungen](#verschlüsselte-sicherungen).
 - Darstellung hell, dunkel oder wie das System.
 

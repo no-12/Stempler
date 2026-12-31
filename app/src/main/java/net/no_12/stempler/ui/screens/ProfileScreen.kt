@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import net.no_12.stempler.data.model.Transport
+import net.no_12.stempler.ui.components.SwitchRow
 import net.no_12.stempler.ui.components.TransportChips
 import net.no_12.stempler.ui.components.BackupSection
 import net.no_12.stempler.ui.components.HintText
@@ -26,6 +27,7 @@ import net.no_12.stempler.ui.components.LocationTagReader
 import net.no_12.stempler.ui.components.LocationsCard
 import net.no_12.stempler.ui.components.VacationCard
 import net.no_12.stempler.ui.components.WorkPeriodsCard
+import net.no_12.stempler.ui.theme.Appearance
 import net.no_12.stempler.ui.theme.ThemeMode
 import net.no_12.stempler.util.Dates
 
@@ -34,7 +36,7 @@ fun ProfileTab(viewModel: ProfileViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ProfileScreen(
         state = state ?: return,
-        onThemeModeChange = viewModel::setThemeMode,
+        onAppearanceChange = viewModel::setAppearance,
         onSavePeriod = viewModel::savePeriod,
         onDeletePeriod = viewModel::deletePeriod,
         onSaveVacationAdjustment = viewModel::saveVacationAdjustment,
@@ -54,7 +56,7 @@ fun ProfileTab(viewModel: ProfileViewModel = viewModel()) {
 @Composable
 fun ProfileScreen(
     state: ProfileUiState,
-    onThemeModeChange: (ThemeMode) -> Unit,
+    onAppearanceChange: (Appearance) -> Unit,
     onSavePeriod: (WorkPeriod) -> Unit,
     onDeletePeriod: (WorkPeriod) -> Unit,
     onSaveVacationAdjustment: (year: Int, days: Double) -> Unit,
@@ -76,7 +78,7 @@ fun ProfileScreen(
     val roadDistances = state.roadDistances
     val deviceCoordinates = state.deviceCoordinates
     val tagReading = state.tagReading
-    val themeMode = state.themeMode
+    val appearance = state.appearance
     // Also in the background: a tag scanned later is meant to stamp
     LifecycleStartEffect(Unit) {
         onStopOrDispose { onStopReadingTag() }
@@ -169,13 +171,20 @@ fun ProfileScreen(
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     ThemeMode.entries.forEachIndexed { index, mode ->
                         SegmentedButton(
-                            selected = mode == themeMode,
-                            onClick = { onThemeModeChange(mode) },
+                            selected = mode == appearance.themeMode,
+                            onClick = { onAppearanceChange(appearance.copy(themeMode = mode)) },
                             shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
                             modifier = Modifier.testTag("theme_${mode.name}")
                         ) { Text(mode.label) }
                     }
                 }
+                SwitchRow(
+                    title = "Vor unbekanntem Arbeitsort warnen",
+                    isChecked = appearance.showPlaceWarnings,
+                    onChange = { onAppearanceChange(appearance.copy(showPlaceWarnings = it)) },
+                    testTag = "place_warnings_switch",
+                    hint = "Ausgeschaltet steht „Arbeitsort unbekannt“ nur noch unauffällig am Eintrag und in der Übersicht."
+                )
             }
         }
 
