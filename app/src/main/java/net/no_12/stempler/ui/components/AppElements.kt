@@ -115,6 +115,17 @@ fun PeriodSwitcher(
     }
 }
 
+/** Next to a [PeriodSwitcher]: back to the current period. */
+@Composable
+fun TodayButton(onClick: () -> Unit, testTag: String, enabled: Boolean = true) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        modifier = Modifier.testTag(testTag)
+    ) { Text("Heute") }
+}
+
 /** Key figure with an explanation below it. */
 @Composable
 fun KpiCard(

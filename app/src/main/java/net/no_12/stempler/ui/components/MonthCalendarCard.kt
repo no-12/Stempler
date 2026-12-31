@@ -142,13 +142,7 @@ private fun CalendarHeader(
             testTag = "calendar",
             modifier = Modifier.weight(1f)
         )
-        TextButton(
-            onClick = onToday,
-            contentPadding = PaddingValues(horizontal = 8.dp),
-            modifier = Modifier.testTag("calendar_today")
-        ) {
-            Text("Heute")
-        }
+        TodayButton(onToday, testTag = "calendar_today")
         IconButton(onClick = onToggleLegend, modifier = Modifier.size(40.dp).testTag("calendar_legend_toggle")) {
             Icon(
                 if (showLegend) Icons.Filled.Info else Icons.Outlined.Info,
