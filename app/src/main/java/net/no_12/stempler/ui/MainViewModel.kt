@@ -27,6 +27,7 @@ class MainViewModel(
     private val tagReader: TagReader,
     private val notifier: Notifier,
     val themeMode: StateFlow<ThemeMode>,
+    private val backUp: suspend () -> Unit,
     setTagScanEnabled: (Boolean) -> Unit
 ) : ViewModel() {
 
@@ -55,6 +56,7 @@ class MainViewModel(
         viewModelScope.launch {
             setup.join()
             placeSuggester.refresh()
+            backUp()
         }
     }
 

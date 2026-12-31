@@ -51,7 +51,7 @@ class MainViewModelTest {
 
     private val viewModel = MainViewModel(
         repository, placeSuggester, ClockIn(repository, placeSuggester, scope), tagReader, notifier,
-        MutableStateFlow(ThemeMode.SYSTEM), setTagScanEnabled = { isTagScanEnabled = it }
+        MutableStateFlow(ThemeMode.SYSTEM), backUp = {}, setTagScanEnabled = { isTagScanEnabled = it }
     )
 
     @After
