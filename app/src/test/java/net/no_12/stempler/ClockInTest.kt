@@ -59,7 +59,7 @@ class ClockInTest {
             }
         }
         DevicePosition.allow()
-        scope.launch { notifier.messages.collect { messages += it } }
+        scope.launch { notifier.messages.collect { messages += it.text } }
         scope.launch { viewModel.uiState.collect { state = it } }
         waitUntil { state != null }
     }

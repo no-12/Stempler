@@ -175,7 +175,7 @@ class HistoryScreenTest {
         sessions = sessions.take(1)
         assertCount("2 ausgewählt")
         compose.onNodeWithTag("delete_selection").performClick()
-        compose.onNodeWithText("1 Arbeitszeit und 1 Abwesenheit unwiderruflich löschen?").assertIsDisplayed()
+        compose.onNodeWithText("1 Arbeitszeit und 1 Abwesenheit löschen?").assertIsDisplayed()
         compose.onNodeWithTag("dismiss_dialog").performClick()
         assertCount("2 ausgewählt")
         assertEquals(emptyList<EntrySelection>(), deletedEntries)

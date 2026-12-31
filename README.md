@@ -19,6 +19,8 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Arbeitsort unbekannt: Ist kein Ort in der Nähe oder der Standort nach 10 Sekunden nicht genau genug bestimmbar, bleibt der Ort offen. War beim Tippen auf „Einstempeln“ schon ein Ort erkannt, gilt dieser, falls die neue Ortung scheitert. Das steht überall als Warnung, bis man ihn nachträgt. In den Einstellungen unter „Arbeitsorte“ lässt sie sich abschalten. Orte ohne Koordinaten werden nicht erkannt.
 - Oben steht, wie viel heute noch bis zum Soll fehlt und wann es ohne weitere Pause erreicht ist.
 - Jeder Arbeitsort kann einen eigenen NFC-Chip haben, dazu gibt es einen Chip ohne festen Ort. Unbekannte Chips werden ignoriert.
+- Nach „Feierabend“ und nach dem Löschen lässt sich das in der Meldung unten rückgängig machen. Der Eintrag läuft dann weiter, als wäre nichts gewesen.
+- Bis zum ersten Eintrag zeigt die Stempeluhr, mit welcher Arbeitszeit die App rechnet. Ein Tipp genügt zum Anpassen.
 - Ausstempeln vergessen: Läuft ein Eintrag länger als 16 Stunden, beginnt der nächste Scan einen neuen Eintrag. Der alte endet mit Beginn der offenen Pause oder nach der Sollzeit und bleibt markiert, bis man das geschätzte Ende bestätigt oder korrigiert.
 
 **Kalender** (Monate blättern per Pfeil oder Wischen)
@@ -32,7 +34,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Karte „Arbeitsorte & Steuererklärung“: Tage und Anteil je Arbeitsort mit den Angaben für die Steuer, siehe unten.
 - Bericht zum Teilen als Text.
 
-**Einstellungen**
+**Einstellungen** (Seiten „Arbeitszeit & Urlaub“, „Arbeitsorte & Arbeitsweg“ und „Datensicherung“)
 - Arbeitszeit in Zeiträumen mit „gültig ab“: Soll, Arbeitstage, Rundung, Bundesland, Jahresurlaub, Verfall von Resturlaub und erste Tätigkeitsstätte.
 - Urlaubsanspruch je Jahr, monatsweise berechnet, mit automatischem Übertrag und Zusatztagen.
 - Krankheit und Sonderurlaub im Urlaub verbrauchen keinen Urlaub. Dafür trägt man sie zusätzlich zum Urlaub ein.

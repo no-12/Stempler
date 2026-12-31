@@ -100,4 +100,37 @@ class WorkPeriodRepositoryTest {
         repository.deleteAbsence(absences().first().id)
         assertEquals(listOf("2026-06-05"), absences().map { it.date })
     }
+
+    @Test
+    fun `deleted entries are restored as they were unless something else took their place`() = runBlocking {
+        repository.ensureDefaultLocationsAndProfile()
+        val input = AbsenceInput("2026-06-05", "2026-06-05", AbsenceType.URLAUB, isHalfDay = false, notes = "")
+        repository.addAbsences(input)
+        val place = repository.allLocations.first().first().id
+        repository.insertManualSession(WorkSession(date = "2026-06-01", startTimeMillis = 0, locationId = place, notes = "läuft"))
+        val session = repository.allSessions.first().single()
+        val absence = repository.allAbsences.first().single()
+        suspend fun delete() = repository.deleteEntries(setOf(session.id), setOf(absence.id))
+
+        val deleted = delete()
+        assertTrue(repository.restoreEntries(deleted))
+        assertEquals(listOf(session), repository.allSessions.first())
+        assertEquals(listOf(absence), repository.allAbsences.first())
+        assertFalse(repository.restoreEntries(deleted))
+
+        // Entered again meanwhile
+        delete()
+        repository.addAbsences(input)
+        assertFalse(repository.restoreEntries(deleted))
+        assertEquals(emptyList<WorkSession>(), repository.allSessions.first())
+
+        // Two sessions must not run at the same time
+        val onlySession = deleted.copy(absences = emptyList())
+        repository.startWork(place)
+        assertFalse(repository.restoreEntries(onlySession))
+        repository.stopWork()
+        // The location is gone, because no entry used it anymore
+        assertFalse(repository.restoreEntries(deleted.copy(sessions = listOf(session.copy(locationId = 99)), absences = emptyList())))
+        assertTrue(repository.restoreEntries(onlySession))
+    }
 }

@@ -369,6 +369,6 @@ private fun DeleteSessionDialog(
         confirmTestTag = "confirm_delete_button",
         dismissTestTag = "cancel_delete_button"
     ) {
-        Text("Möchtest du diesen Zeiteintrag wirklich unwiderruflich löschen?")
+        Text("Möchtest du diesen Zeiteintrag löschen?")
     }
 }

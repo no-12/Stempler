@@ -159,7 +159,13 @@ class TimeTrackingViewModel(
 
     fun resumeWork() = changeActiveSession("Pause beendet – Weiter geht's!") { repository.resumeWork() }
 
-    fun stopWork() = changeActiveSession("Arbeitstag beendet und gespeichert") { repository.stopWork() }
+    fun stopWork() {
+        viewModelScope.launch {
+            val work = repository.stopWork() ?: return@launch
+            notifier.vibrate()
+            notifier.show("Feierabend gespeichert", undo = { repository.undoStop(work) })
+        }
+    }
 
     fun endForgottenWork() = changeActiveSession("Ende geschätzt, bitte prüfen") { repository.endForgottenWork() }
 

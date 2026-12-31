@@ -33,6 +33,42 @@ private fun WorkPeriod.leftoverText() = when (leftoverExpiry) {
     else -> "Rest bis ${LeftoverExpiry.format(leftoverExpiry)}"
 }
 
+private fun WorkPeriod.summary() =
+    "${formatHours(dailyTargetHours)} Std. / Tag, ${TimeUtils.formatWorkDaysSummary(TimeUtils.parseWorkDaysCsv(regularWorkDaysCsv))}"
+
+private fun WorkPeriod.details() =
+    "$yearlyVacationAllowance Urlaubstage / Jahr, ${leftoverText()} • ${roundingMode.displayName} • " +
+        (federalState?.displayName ?: "bundesweite Feiertage")
+
+/** One line for the start page of the settings. */
+fun WorkPeriod.shortSummary() = "${summary()} • $yearlyVacationAllowance Urlaubstage"
+
+/** Shown until something is recorded, so that nobody calculates with defaults they do not know. */
+@Composable
+fun FirstSetupCard(schedule: WorkSchedule, locations: List<WorkLocation>, today: String, onSave: (WorkPeriod) -> Unit) {
+    var isEditing by rememberSaveable { mutableStateOf(false) }
+    val period = schedule.settingsAt(today)
+    AppCard(modifier = Modifier.testTag("first_setup_card"), title = "Passt deine Arbeitszeit?", spacing = 8.dp) {
+        Text(period.summary(), style = MaterialTheme.typography.bodyMedium)
+        HintText(period.details())
+        HintText("Damit rechnet die App. Ändern kannst du es jederzeit in den Einstellungen.")
+        OutlinedButton(onClick = { isEditing = true }, modifier = Modifier.testTag("first_setup_edit")) { Text("Anpassen") }
+    }
+    if (isEditing) {
+        WorkPeriodDialog(
+            period = period,
+            others = schedule.periods.filter { it.id != period.id },
+            locations = locations,
+            today = today,
+            onDismiss = { isEditing = false },
+            onSave = {
+                onSave(it)
+                isEditing = false
+            }
+        )
+    }
+}
+
 /** All working time agreements, newest first. Changes are stored immediately. */
 @Composable
 fun WorkPeriodsCard(
@@ -55,13 +91,11 @@ fun WorkPeriodsCard(
         addTestTag = "add_period_button"
     ) {
         schedule.periods.asReversed().forEach { period ->
-            val days = TimeUtils.formatWorkDaysSummary(TimeUtils.parseWorkDaysCsv(period.regularWorkDaysCsv))
             SettingsRow(
                 title = period.startLabel(),
                 badge = "Aktuell".takeIf { period == current },
-                summary = "${formatHours(period.dailyTargetHours)} Std. / Tag, $days",
-                details = "${period.yearlyVacationAllowance} Urlaubstage / Jahr, ${period.leftoverText()} • ${period.roundingMode.displayName} • " +
-                    (period.federalState?.displayName ?: "bundesweite Feiertage") +
+                summary = period.summary(),
+                details = period.details() +
                     locations.firstOrNull { it.id == period.primaryWorkplaceId }?.let { " • Erste Tätigkeitsstätte: ${it.label}" }.orEmpty(),
                 onEdit = { editing = period },
                 testTag = "period_${period.id}",

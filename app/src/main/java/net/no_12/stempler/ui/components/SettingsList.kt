@@ -3,12 +3,14 @@ package net.no_12.stempler.ui.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,13 +45,32 @@ fun SettingsListCard(
     }
 }
 
+/** Leads from the start page of the settings to one of its pages. */
+@Composable
+fun SettingsPageCard(title: String, icon: ImageVector, summary: String, onOpen: () -> Unit, testTag: String) {
+    AppCard(modifier = Modifier.testTag(testTag), onClick = onOpen) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                HintText(summary)
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
 /** Tapping the row edits the entry. [badge] also highlights it, [action] is shown at the end. */
 @Composable
 fun SettingsRow(
     title: String,
     badge: String?,
     summary: String,
-    details: String,
+    details: String?,
     onEdit: () -> Unit,
     testTag: String,
     warning: String? = null,
@@ -81,7 +102,7 @@ fun SettingsRow(
                     }
                 }
                 Text(summary, style = MaterialTheme.typography.bodyMedium)
-                HintText(details)
+                details?.let { HintText(it) }
                 warning?.let { ErrorText(it) }
             }
             action?.invoke()

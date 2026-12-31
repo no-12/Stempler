@@ -21,24 +21,16 @@ class EntryEditViewModel(
         }
     }
 
-    fun deleteSession(id: Long) {
-        viewModelScope.launch {
-            repository.deleteSession(id)
-            notifier.show("Eintrag gelöscht")
-        }
-    }
+    fun deleteSession(id: Long) = delete(EntrySelection(sessionIds = setOf(id)), "Eintrag gelöscht")
 
-    fun deleteAbsence(id: Long) {
-        viewModelScope.launch {
-            repository.deleteAbsence(id)
-            notifier.show("Abwesenheit gelöscht")
-        }
-    }
+    fun deleteAbsence(id: Long) = delete(EntrySelection(absenceIds = setOf(id)), "Abwesenheit gelöscht")
 
-    fun deleteEntries(selection: EntrySelection) {
+    fun deleteEntries(selection: EntrySelection) = delete(selection, "Gelöscht: ${selection.label}")
+
+    private fun delete(selection: EntrySelection, message: String) {
         viewModelScope.launch {
-            repository.deleteEntries(selection.sessionIds, selection.absenceIds)
-            notifier.show("Gelöscht: ${selection.label}")
+            val deleted = repository.deleteEntries(selection.sessionIds, selection.absenceIds)
+            notifier.show(message, undo = { repository.restoreEntries(deleted) })
         }
     }
 }

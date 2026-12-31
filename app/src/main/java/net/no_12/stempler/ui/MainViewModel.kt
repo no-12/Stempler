@@ -31,7 +31,7 @@ class MainViewModel(
     setTagScanEnabled: (Boolean) -> Unit
 ) : ViewModel() {
 
-    val messages: Flow<String> = notifier.messages
+    val messages: Flow<Message> = notifier.messages
 
     /** Whether the app wants to receive tags while it is in the foreground. */
     val isNfcNeeded: StateFlow<Boolean> = combine(
@@ -40,6 +40,12 @@ class MainViewModel(
     ) { hasTag, reading ->
         hasTag || reading.target != null
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun undo(message: Message) {
+        viewModelScope.launch {
+            if (message.undo?.invoke() == false) notifier.show("Rückgängig machen ist nicht mehr möglich")
+        }
+    }
 
     private val tagScanFilter = TagScanFilter()
 
@@ -85,7 +91,10 @@ class MainViewModel(
             TagScanResult.Resumed -> "Pause beendet"
             else -> "Ausgestempelt und Feierabend!"
         }
-        notifier.show("NFC-Chip erkannt: $tagUid\n$message")
+        notifier.show(
+            "NFC-Chip erkannt: $tagUid\n$message",
+            undo = (result as? TagScanResult.Stopped)?.let { { repository.undoStop(it.work) } }
+        )
     }
 
     /** Without a fixed location of the tag this may take several seconds. */

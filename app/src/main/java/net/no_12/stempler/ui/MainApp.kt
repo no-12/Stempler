@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
@@ -40,10 +41,12 @@ fun MainApp(
     // Listen to snackbar notifications from ViewModel
     LaunchedEffect(Unit) {
         viewModel.messages.collectLatest { msg ->
-            snackbarHostState.showSnackbar(
-                message = msg,
-                duration = SnackbarDuration.Short
+            val result = snackbarHostState.showSnackbar(
+                message = msg.text,
+                actionLabel = "Rückgängig".takeIf { msg.undo != null },
+                duration = if (msg.undo != null) SnackbarDuration.Long else SnackbarDuration.Short
             )
+            if (result == SnackbarResult.ActionPerformed) viewModel.undo(msg)
         }
     }
 
@@ -56,7 +59,11 @@ fun MainApp(
 
     Scaffold(
         modifier = modifier.testTag("main_app_scaffold"),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            // With a large font the button would leave too little width for the text
+            val isFontLarge = LocalDensity.current.fontScale > 1.3f
+            SnackbarHost(snackbarHostState) { Snackbar(it, actionOnNewLine = isFontLarge) }
+        },
         bottomBar = {
             NavigationBar(
                 modifier = Modifier.testTag("main_bottom_nav"),

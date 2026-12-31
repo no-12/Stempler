@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
@@ -168,6 +169,7 @@ class MainAppTest {
     @Config(qualifiers = NARROW)
     fun `forms and map of the settings survive a rotation`() {
         open("profile")
+        compose.onNodeWithTag("settings_PLACES").performClick()
         compose.onNodeWithTag("add_location_button").performClick()
         compose.onNodeWithTag("location_name").performTextReplacement("Kunde X")
         compose.onNodeWithTag("road_km_1").performScrollTo().performTextReplacement("23,4")
@@ -181,7 +183,9 @@ class MainAppTest {
         compose.onNodeWithTag("road_km_1").performScrollTo().assertTextContains("23,4")
         compose.onNodeWithTag("dismiss_dialog").performClick()
 
-        compose.onNodeWithTag("profile_screen").performScrollToNode(hasTestTag("add_period_button"))
+        // Back to the start page, not to the first tab
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("settings_WORKING_TIME").performClick()
         compose.onNodeWithTag("add_period_button").performClick()
         compose.onNodeWithTag("period_hours").performScrollTo().performTextReplacement("7,25")
         compose.onNodeWithTag("period_day_5").performScrollTo().performClick()
@@ -199,6 +203,12 @@ class MainAppTest {
         compose.waitUntil(20_000) { compose.onAllNodesWithText("Arbeit läuft: Büro (🚗 Auto)").fetchSemanticsNodes().isNotEmpty() }
 
         open("history")
+        waitFor("session_card_1")
+        compose.onNodeWithTag("delete_session_btn_1").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm_delete_button").performClick()
+        compose.waitUntil(20_000) { compose.onAllNodesWithTag("session_card_1").fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(20_000) { compose.onAllNodesWithText("Rückgängig").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Rückgängig").performClick()
         waitFor("session_card_1")
         compose.onNodeWithTag("delete_session_btn_1").performScrollTo().performClick()
         compose.onNodeWithTag("confirm_delete_button").performClick()

@@ -41,6 +41,7 @@ import net.no_12.stempler.ui.components.HintText
 import net.no_12.stempler.ui.components.AbsenceCard
 import net.no_12.stempler.ui.components.AppCard
 import net.no_12.stempler.data.model.WorkLocation
+import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.model.registeredTags
 import net.no_12.stempler.ui.components.EntryEditDialogs
@@ -53,6 +54,7 @@ import net.no_12.stempler.ui.components.UnknownPlace
 import net.no_12.stempler.ui.components.UnknownPlaceCard
 import net.no_12.stempler.ui.components.BackupWarningCard
 import net.no_12.stempler.ui.components.EstimatedEndCard
+import net.no_12.stempler.ui.components.FirstSetupCard
 import net.no_12.stempler.ui.components.ForgottenWorkCard
 import net.no_12.stempler.ui.components.WorkSessionCard
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
@@ -63,7 +65,8 @@ import java.util.Locale
 @Composable
 fun TimeTrackingTab(
     viewModel: TimeTrackingViewModel = viewModel(),
-    editViewModel: EntryEditViewModel = viewModel()
+    editViewModel: EntryEditViewModel = viewModel(),
+    settingsViewModel: ProfileViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val refreshLocation = rememberWithLocationPermission(
@@ -82,7 +85,8 @@ fun TimeTrackingTab(
         onUpdateSession = editViewModel::updateSession,
         onDeleteSession = editViewModel::deleteSession,
         onDeleteAbsence = editViewModel::deleteAbsence,
-        onRefreshLocation = refreshLocation
+        onRefreshLocation = refreshLocation,
+        onSavePeriod = settingsViewModel::savePeriod
     )
 }
 
@@ -99,7 +103,8 @@ fun TimeTrackingScreen(
     onUpdateSession: (before: WorkSession, after: WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
     onDeleteAbsence: (Long) -> Unit,
-    onRefreshLocation: () -> Unit
+    onRefreshLocation: () -> Unit,
+    onSavePeriod: (WorkPeriod) -> Unit
 ) {
     val today = state.today
     val activeSession = state.activeSession
@@ -114,6 +119,10 @@ fun TimeTrackingScreen(
     val activeLocations = locations.filter { !it.isArchived }
     val chosenLocation = activeLocations.firstOrNull { it.id == chosenLocationId }
     val foundLocation = activeLocations.firstOrNull { it.id == (suggestion as? DevicePlace.Known)?.location?.id }
+    // Before any position is set up it is no problem that the place is unknown
+    val undetectable = activeLocations.filter { it.latitude == null || it.longitude == null }
+    val isPlaceMissing = chosenLocation == null && suggestion is DevicePlace.Unknown
+    val isDetectionSetUp = undetectable.size < activeLocations.size
     val isLocating = activeSession != null && activeSession.id in state.locatingIds
     val showPlaceWarnings = LocalShowPlaceWarnings.current
     val isPlaceWarning = showPlaceWarnings && activeSession != null && activeSession.locationId == null && !isLocating
@@ -266,7 +275,7 @@ fun TimeTrackingScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                if (chosenLocation == null && suggestion is DevicePlace.Unknown) {
+                                if (isPlaceMissing && isDetectionSetUp) {
                                     UnknownPlace(style = MaterialTheme.typography.bodySmall)
                                 } else {
                                     Icon(
@@ -278,13 +287,13 @@ fun TimeTrackingScreen(
                                     Text(
                                         text = chosenLocation?.let { "Gewählt: ${it.name}" }
                                             ?: foundLocation?.let { "Per Standort erkannt: ${it.name}" }
-                                            ?: LOCATING_TEXT,
+                                            ?: if (isPlaceMissing) "Arbeitsort wählen" else LOCATING_TEXT,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
-                                IconButton(
+                                if (isDetectionSetUp) IconButton(
                                     onClick = {
                                             chosenLocationId = null
                                             onRefreshLocation()
@@ -299,16 +308,21 @@ fun TimeTrackingScreen(
                                 }
                             }
 
-                            if (chosenLocation == null && suggestion is DevicePlace.Unknown) {
+                            if (isPlaceMissing && !isDetectionSetUp) {
+                                HintText(
+                                    "Soll die App ihn selbst erkennen, lege in den Einstellungen unter „Arbeitsorte“ die Standorte fest.",
+                                    Modifier.testTag("detection_hint"),
+                                    TextAlign.Center
+                                )
+                            } else if (chosenLocation == null && suggestion is DevicePlace.Unknown) {
                                 HintText("${suggestion.reason}. Du kannst den Ort selbst wählen.", textAlign = TextAlign.Center)
-                                val undetectable = activeLocations.filter { it.latitude == null || it.longitude == null }
                                 if (undetectable.isNotEmpty()) HintText(
                                     "Ohne Koordinaten in den Einstellungen nicht erkennbar: ${undetectable.joinToString { it.name }}",
                                     Modifier.testTag("undetectable_locations"),
                                     TextAlign.Center
                                 )
                             }
-                            if (suggestion == DevicePlace.Unknown.NO_PERMISSION) {
+                            if (suggestion == DevicePlace.Unknown.NO_PERMISSION && isDetectionSetUp) {
                                 TextButton(
                                     onClick = onRefreshLocation,
                                     modifier = Modifier.testTag("allow_location_button")
@@ -414,6 +428,12 @@ fun TimeTrackingScreen(
                     }
                 }
             }
+        }
+
+        // Until something is recorded there is nothing to list
+        if (state.sessions.isEmpty() && todaySessions.isEmpty() && state.todayAbsences.isEmpty()) {
+            item { FirstSetupCard(state.schedule, locations, today, onSavePeriod) }
+            return@LazyColumn
         }
 
         // Today's Work Summary
