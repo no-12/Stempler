@@ -8,6 +8,7 @@ import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -288,5 +290,13 @@ class OverviewTest {
         compose.onNodeWithTag("stats_view_mode_toggle").assertIsNotDisplayed()
         compose.onNodeWithTag("period_title").assertIsDisplayed()
         compose.onNodeWithTag("period_today").assertIsDisplayed()
+
+        // Below the period and both in the middle between the arrows
+        fun bounds(tag: String) = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+        val center = (bounds("period_previous").left + bounds("period_next").right).value / 2
+        listOf("period_title", "period_today").forEach {
+            assertEquals(center, (bounds(it).left + bounds(it).right).value / 2, 1f)
+        }
+        assertTrue(bounds("period_today").top >= bounds("period_title").bottom)
     }
 }
