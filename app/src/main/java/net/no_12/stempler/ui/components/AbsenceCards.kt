@@ -44,7 +44,6 @@ fun AbsenceCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
-            if (selection?.isActive != true) EditMark()
         }
         if (absence.notes.isNotBlank()) HintText(absence.notes)
     }
