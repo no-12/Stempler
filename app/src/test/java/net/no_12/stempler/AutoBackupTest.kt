@@ -7,7 +7,13 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -285,5 +291,15 @@ class AutoBackupTest {
         blocker.delete()
         assertTrue(autoBackup.run())
         assertEquals(1, folder.names.size)
+    }
+
+    @Test
+    fun `a copy is still registered if the backup is stopped while writing`() = runBlocking {
+        autoBackup.enable(folder.uri, "ein langes Passwort")
+        val job = CoroutineScope(Dispatchers.Default).launch { autoBackup.run() }
+        withTimeout(20_000) { while (folder.names.isEmpty()) delay(1) }
+        job.cancelAndJoin()
+        assertEquals(folder.names, state.copies.map { File(Uri.parse(it.uri).lastPathSegment!!).name })
+        assertEquals(1, files.read(Uri.parse(state.copies.single().uri), "ein langes Passwort").periods.size)
     }
 }
