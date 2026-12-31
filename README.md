@@ -14,9 +14,10 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 ## Funktionen
 
 **Stempeluhr**
-- Ein- und Ausstempeln und Pausen per Knopf oder NFC. Beim Einstempeln bestimmt die App den Standort und trägt den nächsten Arbeitsort im Umkreis von 500 m ein. Die Ungenauigkeit der Ortung kommt dazu; ist sie größer als 500 m, etwa ohne Freigabe des genauen Standorts, bleibt der Ort unbekannt. Ein selbst gewählter Ort oder der feste Ort eines NFC-Tags gilt immer.
+- Ein- und Ausstempeln und Pausen per Knopf oder NFC. Beim Einstempeln bestimmt die App den Standort und trägt den nächsten Arbeitsort im Umkreis von 500 m ein. Die Ungenauigkeit der Ortung kommt dazu; ist sie größer als 500 m, etwa ohne Freigabe des genauen Standorts, bleibt der Ort unbekannt. Ein selbst gewählter Ort oder der feste Ort eines NFC-Chips gilt immer.
+- Als Transportmittel gilt der Standard aus den Einstellungen. Weicht es ab, ändert man es im Eintrag.
 - Arbeitsort unbekannt: Ist kein Ort in der Nähe oder der Standort nach 10 Sekunden nicht genau genug bestimmbar, bleibt der Ort offen. War beim Tippen auf „Einstempeln“ schon ein Ort erkannt, gilt dieser, falls die neue Ortung scheitert. Das steht überall als Warnung, bis man ihn nachträgt. In den Einstellungen unter „Arbeitsorte“ lässt sie sich abschalten. Orte ohne Koordinaten werden nicht erkannt.
-- Jeder Arbeitsort kann einen eigenen NFC-Tag haben, dazu gibt es einen Tag ohne festen Ort. Unbekannte Tags werden ignoriert.
+- Jeder Arbeitsort kann einen eigenen NFC-Chip haben, dazu gibt es einen Chip ohne festen Ort. Unbekannte Chips werden ignoriert.
 - Ausstempeln vergessen: Läuft ein Eintrag länger als 16 Stunden, beginnt der nächste Scan einen neuen Eintrag. Der alte endet mit Beginn der offenen Pause oder nach der Sollzeit und bleibt markiert, bis man das geschätzte Ende bestätigt oder korrigiert.
 
 **Kalender** (Monate blättern per Pfeil oder Wischen)
@@ -34,7 +35,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Arbeitszeit in Zeiträumen mit „gültig ab“: Soll, Arbeitstage, Rundung, Bundesland, Jahresurlaub, Verfall von Resturlaub und erste Tätigkeitsstätte.
 - Urlaubsanspruch je Jahr, monatsweise berechnet, mit automatischem Übertrag und Zusatztagen.
 - Krankheit und Sonderurlaub im Urlaub verbrauchen keinen Urlaub. Dafür trägt man sie zusätzlich zum Urlaub ein.
-- Arbeitsorte mit Standort, NFC-Tag und Straßenstrecke ab Zuhause. Es gibt genau ein aktives Zuhause, frühere Orte bleiben archiviert.
+- Arbeitsorte mit Standort, NFC-Chip und Straßenstrecke ab Zuhause. Es gibt genau ein aktives Zuhause, frühere Orte bleiben archiviert.
 - Datensicherung: Export aller Daten als SQL-Datei, die jeder Texteditor und jedes SQLite-Programm lesen kann (z. B. `sqlite3 stempler.db < stempler-2026-12-30.sql`). Der Import prüft die Datei und ersetzt nach einer Rückfrage alles.
 - Tägliche Sicherung in einen Ordner auf dem Handy. Die letzten unterschiedlichen Stände bleiben erhalten (einstellbar, anfangs 7), andere Dateien im Ordner rührt die App nicht an.
 - Export und tägliche Sicherung lassen sich mit einem Passwort verschlüsseln, siehe [Verschlüsselte Sicherungen](#verschlüsselte-sicherungen).

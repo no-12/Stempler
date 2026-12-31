@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Setup NFC Adapter for physical RFID/NFC cards & tags
+        // Setup NFC Adapter for physical NFC cards & tags
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT

@@ -194,10 +194,9 @@ class MainAppTest {
     @Config(qualifiers = "de-w411dp-h891dp")
     fun `all tabs show the same data and changes reach every one of them`() {
         waitFor("time_tracking_screen")
-        compose.onNodeWithTag("select_workplace_Office").performScrollTo().performClick()
+        compose.onNodeWithTag("select_workplace_Büro").performScrollTo().performClick()
         compose.onNodeWithTag("start_work_button").performScrollTo().performClick()
-        compose.onNodeWithTag("transport_option_BICYCLE").performScrollTo().performClick()
-        compose.waitUntil(20_000) { compose.onAllNodesWithText("Arbeit läuft: Office (🚲 Fahrrad)").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(20_000) { compose.onAllNodesWithText("Arbeit läuft: Büro (🚗 Auto)").fetchSemanticsNodes().isNotEmpty() }
 
         open("history")
         waitFor("session_card_1")

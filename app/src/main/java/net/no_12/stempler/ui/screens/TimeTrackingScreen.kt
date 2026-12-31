@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Timer
@@ -38,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.ui.components.HintText
 import net.no_12.stempler.ui.components.AbsenceCard
@@ -58,8 +56,6 @@ import net.no_12.stempler.ui.components.UnknownPlaceCard
 import net.no_12.stempler.ui.components.BackupWarningCard
 import net.no_12.stempler.ui.components.EstimatedEndCard
 import net.no_12.stempler.ui.components.ForgottenWorkCard
-import net.no_12.stempler.ui.components.RfidTestDialog
-import net.no_12.stempler.ui.components.TransportSelectionDialog
 import net.no_12.stempler.ui.components.WorkSessionCard
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.TimeUtils
@@ -69,7 +65,6 @@ import java.util.Locale
 
 @Composable
 fun TimeTrackingTab(
-    onSimulateTagScan: (String) -> Unit,
     viewModel: TimeTrackingViewModel = viewModel(),
     editViewModel: EntryEditViewModel = viewModel()
 ) {
@@ -83,12 +78,10 @@ fun TimeTrackingTab(
         state = state ?: return,
         liveDurationSeconds = liveDurationSeconds,
         onStartWork = viewModel::startWork,
-        onAnswerTransport = viewModel::answerTransportQuestion,
         onPauseWork = viewModel::pauseWork,
         onResumeWork = viewModel::resumeWork,
         onStopWork = viewModel::stopWork,
         onEndForgottenWork = viewModel::endForgottenWork,
-        onSimulateRfid = onSimulateTagScan,
         onUpdateSession = editViewModel::updateSession,
         onDeleteSession = editViewModel::deleteSession,
         onDeleteAbsence = editViewModel::deleteAbsence,
@@ -96,18 +89,16 @@ fun TimeTrackingTab(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TimeTrackingScreen(
     state: TimeTrackingUiState,
     liveDurationSeconds: Long,
-    onStartWork: (chosen: WorkLocation?, transportation: Transport?) -> Unit,
-    onAnswerTransport: (session: WorkSession, transportation: Transport?) -> Unit,
+    onStartWork: (chosen: WorkLocation?) -> Unit,
     onPauseWork: () -> Unit,
     onResumeWork: () -> Unit,
     onStopWork: () -> Unit,
     onEndForgottenWork: () -> Unit,
-    onSimulateRfid: (String) -> Unit,
     onUpdateSession: (before: WorkSession, after: WorkSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
     onDeleteAbsence: (Long) -> Unit,
@@ -133,9 +124,6 @@ fun TimeTrackingScreen(
     // Calculated here because liveDurationSeconds recomposes this every second, so that a running
     // session keeps counting. The card itself would be skipped as long as the list is the same.
     val workedToday = todaySessions.workedTime(period.roundingMode)
-    var showRfidDialog by rememberSaveable { mutableStateOf(false) }
-    // A chosen place is fixed when clocking in was tapped
-    var transportPromptLocationId by rememberSaveable { mutableStateOf<Long?>(null) }
     val entryEdit = rememberEntryEditState()
 
     LaunchedEffect(activeSession?.id) {
@@ -168,8 +156,7 @@ fun TimeTrackingScreen(
                 today = today,
                 workedTime = workedToday,
                 creditedMinutes = state.creditedMinutes,
-                period = period,
-                onOpenRfidDialog = { showRfidDialog = true }
+                period = period
             )
         }
 
@@ -372,22 +359,18 @@ fun TimeTrackingScreen(
                         }
                     }
 
-                    // Main Action Buttons
-                    Row(
+                    // Main Action Buttons, below each other if a large font needs the width
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (activeSession == null) {
                             Button(
-                                onClick = {
-                                    // Away from home the transport is needed as well. Without a choice
-                                    // the position decides, so it is only asked for afterwards.
-                                    if (chosenLocation?.isHome == false) transportPromptLocationId = chosenLocation.id
-                                    else onStartWork(chosenLocation, null)
-                                },
+                                onClick = { onStartWork(chosenLocation) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(56.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("start_work_button"),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                 shape = RoundedCornerShape(16.dp)
@@ -402,7 +385,7 @@ fun TimeTrackingScreen(
                                     onClick = onResumeWork,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(52.dp)
+                                        .heightIn(min = 52.dp)
                                         .testTag("resume_work_button"),
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
@@ -415,7 +398,7 @@ fun TimeTrackingScreen(
                                     onClick = onPauseWork,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(52.dp)
+                                        .heightIn(min = 52.dp)
                                         .testTag("pause_work_button"),
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
@@ -429,7 +412,7 @@ fun TimeTrackingScreen(
                                 onClick = onStopWork,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(52.dp)
+                                    .heightIn(min = 52.dp)
                                     .testTag("stop_work_button"),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                                 shape = RoundedCornerShape(14.dp)
@@ -474,7 +457,7 @@ fun TimeTrackingScreen(
                         )
                         HintText(
                             if (tagUids.isNotEmpty()) {
-                                "Tippe auf 'Einstempeln' oder halte deinen RFID-Tag an das Smartphone."
+                                "Tippe auf 'Einstempeln' oder halte deinen NFC-Chip ans Handy."
                             } else "Tippe auf 'Einstempeln'."
                         )
                     }
@@ -498,38 +481,6 @@ fun TimeTrackingScreen(
         }
     }
 
-    // The position was found and work has already started
-    state.transportQuestion?.let { session ->
-        TransportSelectionDialog(
-            workplaceName = locations.firstOrNull { it.id == session.locationId }?.name.orEmpty(),
-            onDismiss = { onAnswerTransport(session, null) },
-            onSelectTransport = { onAnswerTransport(session, it) }
-        )
-    }
-
-    // Modal when user starts work from a location other than home
-    activeLocations.firstOrNull { it.id == transportPromptLocationId }?.let { location ->
-        TransportSelectionDialog(
-            workplaceName = location.name,
-            onDismiss = { transportPromptLocationId = null },
-            onSelectTransport = { transport ->
-                transportPromptLocationId = null
-                onStartWork(location, transport)
-            }
-        )
-    }
-
-    if (showRfidDialog) {
-        RfidTestDialog(
-            registeredUid = tagUids.firstOrNull().orEmpty(),
-            onDismiss = { showRfidDialog = false },
-            onSimulateScan = { uid ->
-                onSimulateRfid(uid)
-                showRfidDialog = false
-            }
-        )
-    }
-
     EntryEditDialogs(entryEdit, state.sessions, locations, onUpdateSession, onDeleteSession, onDeleteAbsence)
 }
 
@@ -539,32 +490,19 @@ private fun TodaySummaryCard(
     today: String,
     workedTime: WorkedTime,
     creditedMinutes: Int,
-    period: WorkPeriod,
-    onOpenRfidDialog: () -> Unit
+    period: WorkPeriod
 ) {
     val recorded = workedTime + WorkedTime(creditedMinutes, creditedMinutes)
     val isRounded = period.roundingMode != RoundingMode.EXACT
 
     AppCard(modifier = Modifier.testTag("today_summary_card"), spacing = 8.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = TimeUtils.formatDateWithWeekday(today),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                HintText(period.roundingMode.displayName)
-            }
-            IconButton(
-                onClick = onOpenRfidDialog,
-                modifier = Modifier.testTag("open_rfid_dialog_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Sensors,
-                    contentDescription = "RFID Test / Scan",
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
+        Column {
+            Text(
+                text = TimeUtils.formatDateWithWeekday(today),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            HintText(period.roundingMode.displayName)
         }
         Row(modifier = Modifier.fillMaxWidth()) {
             SummaryValue("Erfasst", TimeUtils.formatDuration(recorded.netMinutes), Modifier.weight(1f))

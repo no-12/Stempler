@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
@@ -83,8 +85,24 @@ internal fun Modifier.collapsingHeight(expanded: Dp, compact: Dp, collapse: () -
         layout(placeable.width, height) { placeable.place(0, 0) }
     }
 
-internal val DAY_HEIGHT = 40.dp
-internal val COMPACT_DAY_HEIGHT = 28.dp
+/** Height of a day in the calendar, more than usual if a large font needs it. */
+@Composable
+internal fun dayHeight(): Dp = maxOf(40.dp, textHeight(NUMBER_LINE) + textHeight(LETTER_LINE) + DAY_MARGIN)
+
+/** Like [dayHeight] for the compact calendar, which shows number and letter next to each other. */
+@Composable
+internal fun compactDayHeight(): Dp = maxOf(28.dp, textHeight(NUMBER_LINE) + DAY_MARGIN)
+
+@Composable
+private fun textHeight(line: TextUnit): Dp = with(LocalDensity.current) { line.toDp() }
+
+private val NUMBER_LINE = 16.sp
+private val LETTER_LINE = 12.sp
+private val DAY_PADDING = 2.dp
+private val DAY_MARGIN = 8.dp // padding and some space around the text
+
+/** With larger fonts, number and letter do not fit next to each other. The color of the day still shows. */
+private const val MAX_COMPACT_LETTER_SCALE = 1.3f
 private const val FREE_DAY_ALPHA = 0.4f
 
 /**
@@ -161,6 +179,8 @@ private fun MonthGrid(
     collapse: () -> Float
 ) {
     val isCompact by remember(collapse) { derivedStateOf { collapse() > 0.3f } }
+    val height = dayHeight()
+    val compactHeight = compactDayHeight()
     Row(Modifier.fillMaxWidth()) {
         val workDays = days.filter { it.isRegularWorkDay }.map { it.dayOfWeek }.toSet()
         listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEachIndexed { index, label ->
@@ -191,7 +211,7 @@ private fun MonthGrid(
                             onClick = { onSelect(day.date) },
                             modifier = Modifier
                                 .weight(1f)
-                                .collapsingHeight(DAY_HEIGHT, COMPACT_DAY_HEIGHT, collapse)
+                                .collapsingHeight(height, compactHeight, collapse)
                         )
                     }
                 }
@@ -227,7 +247,7 @@ private fun DayCell(
                 role = Role.Button
                 onClick { onClick(); true }
             }
-            .padding(2.dp)
+            .padding(DAY_PADDING)
             .clip(shape)
             .background(marks.firstOrNull()?.color() ?: Color.Transparent)
             .then(
@@ -243,7 +263,7 @@ private fun DayCell(
             Text(
                 day.date.takeLast(2).trimStart('0'),
                 fontSize = 14.sp,
-                lineHeight = 16.sp,
+                lineHeight = NUMBER_LINE,
                 fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                 color = LocalContentColor.current.copy(alpha = if (isSubdued) FREE_DAY_ALPHA else 1f)
             )
@@ -253,7 +273,7 @@ private fun DayCell(
                 Text(
                     marks.joinToString("+") { it.letter },
                     fontSize = 10.sp,
-                    lineHeight = 12.sp,
+                    lineHeight = LETTER_LINE,
                     letterSpacing = 0.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -265,7 +285,7 @@ private fun DayCell(
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 number()
-                letters()
+                if (LocalDensity.current.fontScale <= MAX_COMPACT_LETTER_SCALE) letters()
             }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

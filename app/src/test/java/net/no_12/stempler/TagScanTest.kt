@@ -55,7 +55,7 @@ class TagScanTest {
     @Test
     fun `scan during a pause resumes work`() = runBlocking {
         registerTag()
-        repository.startWork(locationId("Office"))
+        repository.startWork(locationId("Büro"))
         repository.pauseWork()
         assertEquals(TagScanResult.Resumed, scan("04:5B"))
         val session = sessions().single()
@@ -69,7 +69,7 @@ class TagScanTest {
         assertNull(repository.pauseWork())
         assertNull(repository.stopWork())
 
-        repository.startWork(locationId("Office"))
+        repository.startWork(locationId("Büro"))
         assertNull(repository.resumeWork())
         val paused = repository.pauseWork()
         assertNull(repository.pauseWork())
@@ -78,7 +78,7 @@ class TagScanTest {
         // The forgotten session was ended by a scan, which started a new one
         repository.stopWork()
         repository.insertManualSession(
-            WorkSession(date = "2026-01-05", startTimeMillis = System.currentTimeMillis() - 20 * 3_600_000L, locationId = locationId("Office"))
+            WorkSession(date = "2026-01-05", startTimeMillis = System.currentTimeMillis() - 20 * 3_600_000L, locationId = locationId("Büro"))
         )
         scan("04:5B")
         assertNull(repository.endForgottenWork())
@@ -89,7 +89,7 @@ class TagScanTest {
     fun `a pause and a scan at the same moment do not overwrite each other`() = runBlocking {
         registerTag()
         repeat(20) {
-            repository.startWork(locationId("Office"))
+            repository.startWork(locationId("Büro"))
             val pause = async(Dispatchers.IO) { repository.pauseWork() }
             val scan = async(Dispatchers.IO) { scan("04:5B") }
             val wasPaused = pause.await() != null
@@ -107,7 +107,7 @@ class TagScanTest {
         suspend fun add(from: Long, to: Long, pause: Int = 0) = repository.insertManualSession(
             WorkSession(
                 date = "2026-01-05", startTimeMillis = now + from * 60_000L, endTimeMillis = now + to * 60_000L,
-                pauseDurationMinutes = pause, locationId = locationId("Office")
+                pauseDurationMinutes = pause, locationId = locationId("Büro")
             )
         )
         val before = add(-60, -30)
@@ -125,7 +125,7 @@ class TagScanTest {
         assertTrue(started.shortenedMessages().startsWith("\nEintrag ab "))
 
         repository.stopWork()
-        val next = repository.startWork(locationId("Office"))!!
+        val next = repository.startWork(locationId("Büro"))!!
         assertTrue(next.shortened.isEmpty())
         assertEquals("", next.shortenedMessages())
     }
@@ -149,7 +149,7 @@ class TagScanTest {
         assertTrue(sessions().isEmpty())
 
         // Also a session that was started by hand keeps running
-        repository.startWork(locationId("Office"))
+        repository.startWork(locationId("Büro"))
         assertEquals(TagScanResult.UnknownTag, scan("04:5B"))
         assertNull(sessions().single().endTimeMillis)
     }
@@ -161,25 +161,25 @@ class TagScanTest {
 
     @Test
     fun `tag of a location decides the workplace instead of the position`() = runBlocking {
-        assignTag("Home", "AA:BB")
+        assignTag("Zuhause", "AA:BB")
         val started = scan("aabb") as TagScanResult.Started
-        assertEquals("Home", started.location?.name)
-        assertEquals(locationId("Home"), started.work.session.locationId)
+        assertEquals("Zuhause", started.location?.name)
+        assertEquals(locationId("Zuhause"), started.work.session.locationId)
         assertNull(started.work.session.transportation)
 
         // Without a tag in the profile other tags are unknown
         assertEquals(TagScanResult.UnknownTag, scan("04:5B"))
 
         // The tag of another location clocks out as well and keeps the workplace
-        assignTag("Office", "CC:DD")
+        assignTag("Büro", "CC:DD")
         assertEquals(TagScanResult.Stopped, scan("CC:DD"))
-        assertEquals(locationId("Home"), sessions().single().locationId)
+        assertEquals(locationId("Zuhause"), sessions().single().locationId)
     }
 
     @Test
     fun `tag without a fixed place keeps working next to location tags`() = runBlocking {
         registerTag()
-        assignTag("Home", "AA:BB")
+        assignTag("Zuhause", "AA:BB")
         val started = scan("04:5B") as TagScanResult.Started
         assertNull(started.location)
         assertNull(started.work.session.locationId)
@@ -187,19 +187,19 @@ class TagScanTest {
 
     @Test
     fun `a tag belongs to one location only`() = runBlocking {
-        assignTag("Home", "AA:BB")
-        assignTag("Office", "aabb")
-        assertEquals(mapOf("Home" to "", "Office" to "aabb"), tags())
+        assignTag("Zuhause", "AA:BB")
+        assignTag("Büro", "aabb")
+        assertEquals(mapOf("Zuhause" to "", "Büro" to "aabb"), tags())
         assertTrue(repository.hasRegisteredTag.first())
-        assignTag("Office", "")
+        assignTag("Büro", "")
         assertFalse(repository.hasRegisteredTag.first())
         assertEquals(TagScanResult.UnknownTag, scan("AA:BB"))
     }
 
     @Test
     fun `work cannot be started twice`() = runBlocking {
-        assertNotNull(repository.startWork(locationId("Office")))
-        assertNull(repository.startWork(locationId("Home")))
+        assertNotNull(repository.startWork(locationId("Büro")))
+        assertNull(repository.startWork(locationId("Zuhause")))
         assertEquals(1, sessions().size)
     }
 
@@ -209,11 +209,11 @@ class TagScanTest {
         repeat(2) { scan("04:5B") }
         val ended = sessions().single()
         assertEquals(null to null, ended.locationId to ended.homeId)
-        val expected = ended.copy(locationId = locationId("Office"), homeId = locationId("Home"), transportation = Transport.CAR)
-        assertEquals(expected, repository.assignLocation(ended.id, location("Office"), Transport.CAR))
+        val expected = ended.copy(locationId = locationId("Büro"), homeId = locationId("Zuhause"), transportation = Transport.CAR)
+        assertEquals(expected, repository.assignLocation(ended.id, location("Büro"), Transport.CAR))
         assertEquals(expected, sessions().single())
         // Now it has one
-        assertNull(repository.assignLocation(ended.id, location("Home"), null))
+        assertNull(repository.assignLocation(ended.id, location("Zuhause"), null))
         assertEquals(expected, sessions().single())
     }
 
@@ -222,13 +222,13 @@ class TagScanTest {
         registerTag()
         scan("04:5B")
         val session = sessions().single()
-        val office = location("Office")
+        val office = location("Büro")
         repository.deleteLocation(office)
         assertNull(repository.assignLocation(session.id, office, Transport.CAR))
-        assertNull(repository.assignLocation(99, location("Home"), null))
+        assertNull(repository.assignLocation(99, location("Zuhause"), null))
         assertEquals(session, sessions().single())
-        repository.assignLocation(session.id, location("Home"), Transport.CAR)
-        assertEquals(session.copy(locationId = locationId("Home")), sessions().single())
+        repository.assignLocation(session.id, location("Zuhause"), Transport.CAR)
+        assertEquals(session.copy(locationId = locationId("Zuhause")), sessions().single())
     }
 
     @Test
@@ -236,14 +236,14 @@ class TagScanTest {
         registerTag()
         scan("04:5B")
         val shown = sessions().single()
-        repository.assignLocation(shown.id, location("Office"), Transport.CAR)
-        repository.updateSession(shown, shown.copy(notes = "Kunde", homeId = locationId("Home")))
+        repository.assignLocation(shown.id, location("Büro"), Transport.CAR)
+        repository.updateSession(shown, shown.copy(notes = "Kunde", homeId = locationId("Zuhause")))
         val both = sessions().single()
-        assertEquals(listOf(locationId("Office"), Transport.CAR, "Kunde"), listOf(both.locationId, both.transportation, both.notes))
+        assertEquals(listOf(locationId("Büro"), Transport.CAR, "Kunde"), listOf(both.locationId, both.transportation, both.notes))
 
         // The choice of the user wins, no matter which one is first
-        repository.updateSession(shown, shown.copy(locationId = locationId("Home")))
-        assertEquals(locationId("Home"), sessions().single().locationId)
+        repository.updateSession(shown, shown.copy(locationId = locationId("Zuhause")))
+        assertEquals(locationId("Zuhause"), sessions().single().locationId)
     }
 
     @Test
@@ -266,7 +266,7 @@ class TagScanTest {
 
     @Test
     fun `saving an entry that was deleted meanwhile does nothing`() = runBlocking {
-        val session = repository.startWork(locationId("Office"))!!.session
+        val session = repository.startWork(locationId("Büro"))!!.session
         repository.deleteSession(session.id)
         repository.updateSession(session, session.copy(notes = "Kunde"))
         assertTrue(sessions().isEmpty())
@@ -278,7 +278,7 @@ class TagScanTest {
     private suspend fun workSince(hours: Long, change: (WorkSession) -> WorkSession = { it }): WorkSession {
         val now = System.currentTimeMillis()
         val session = change(
-            WorkSession(date = "2026-06-01", startTimeMillis = now - hours * hour, pauseDurationMinutes = 30, locationId = locationId("Office"))
+            WorkSession(date = "2026-06-01", startTimeMillis = now - hours * hour, pauseDurationMinutes = 30, locationId = locationId("Büro"))
         )
         repository.insertManualSession(session)
         return sessions().single()

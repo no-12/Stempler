@@ -83,27 +83,36 @@ class ClockInTest {
     private fun location(isHome: Boolean) = runBlocking { repository.getActiveLocations() }.single { it.isHome == isHome }
 
     private fun start(message: String) {
-        viewModel.startWork(null, null)
+        viewModel.startWork(null)
         waitUntil { messages.isNotEmpty() }
         assertEquals(message, messages.single())
     }
 
+    private fun setDefaultTransport(transport: Transport) =
+        runBlocking { repository.updateProfile { it.copy(defaultTransportation = transport) } }
+
     @Test
-    fun `at a workplace only the transport is asked for`() {
+    fun `at a workplace the default transport counts`() {
+        setDefaultTransport(Transport.BICYCLE)
         DevicePosition.moveTo(DevicePosition.OFFICE)
-        start("Eingestempelt: Office")
-        waitUntil { state?.transportQuestion != null }
-        viewModel.answerTransportQuestion(state!!.transportQuestion!!, Transport.BICYCLE)
-        waitUntil { session().transportation == Transport.BICYCLE && state?.transportQuestion == null }
+        start("Eingestempelt: Büro (🚲 Fahrrad)")
+        assertEquals(Transport.BICYCLE, session().transportation)
         assertEquals(location(isHome = false).id to location(isHome = true).id, session().let { it.locationId to it.homeId })
     }
 
     @Test
-    fun `at home there is nothing to ask`() {
+    fun `at home there is no transport`() {
         DevicePosition.moveTo(DevicePosition.HOME)
-        start("Eingestempelt: Home")
-        waitUntil { state?.activeSession?.locationId == location(isHome = true).id }
-        assertNull(state?.transportQuestion)
+        start("Eingestempelt: Zuhause")
+        assertEquals(location(isHome = true).id to null, session().let { it.locationId to it.transportation })
+    }
+
+    @Test
+    fun `a chosen home has no transport either`() {
+        viewModel.startWork(location(isHome = true))
+        waitUntil { messages.isNotEmpty() }
+        assertEquals("Eingestempelt: Zuhause", messages.single())
+        assertNull(session().transportation)
     }
 
     @Test
@@ -112,14 +121,13 @@ class ClockInTest {
         start("Eingestempelt, Arbeitsort unbekannt: Kein Arbeitsort in der Nähe")
         waitUntil { state?.unknownPlaceSessions?.size == 1 }
         assertNull(session().locationId)
-        assertNull(state?.transportQuestion)
     }
 
     @Test
     fun `work starts at once and the position is waited for no longer than ten seconds`() {
         DevicePosition.switchOn()
         val before = System.currentTimeMillis()
-        viewModel.startWork(null, null)
+        viewModel.startWork(null)
         waitUntil { state?.locatingIds?.isNotEmpty() == true && state?.activeSession != null }
         assertTrue(session().startTimeMillis - before < 5_000)
         assertTrue(messages.isEmpty())
@@ -136,7 +144,7 @@ class ClockInTest {
     @Test
     fun `a position that arrives after clocking out still counts`() {
         DevicePosition.switchOn()
-        viewModel.startWork(null, null)
+        viewModel.startWork(null)
         waitUntil { state?.locatingIds?.isNotEmpty() == true }
         viewModel.stopWork()
         waitUntil { messages.isNotEmpty() }
@@ -149,9 +157,9 @@ class ClockInTest {
     @Test
     fun `a chosen location is not compared with the position`() {
         DevicePosition.moveTo(DevicePosition.ELSEWHERE)
-        viewModel.startWork(location(isHome = false), Transport.CAR)
+        viewModel.startWork(location(isHome = false))
         waitUntil { messages.isNotEmpty() }
-        assertEquals("Eingestempelt: Office (🚗 Auto)", messages.single())
+        assertEquals("Eingestempelt: Büro (🚗 Auto)", messages.single())
         assertEquals(location(isHome = false).id, session().locationId)
     }
 
@@ -175,12 +183,12 @@ class ClockInTest {
     fun `a new position counts more than one from the way to work`() {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(5))
         DevicePosition.wasAt(DevicePosition.ELSEWHERE, ageSeconds = 90)
-        viewModel.startWork(null, null)
+        viewModel.startWork(null)
         waitUntil { state?.locatingIds?.isNotEmpty() == true }
         assertTrue(messages.isEmpty())
         DevicePosition.moveTo(DevicePosition.OFFICE)
         waitUntil { messages.isNotEmpty() }
-        assertEquals("Eingestempelt: Office", messages.single())
+        assertEquals("Eingestempelt: Büro (🚗 Auto)", messages.single())
     }
 
     @Test
@@ -198,9 +206,9 @@ class ClockInTest {
         waitUntil { state?.suggestion is DevicePlace.Known }
         // Too old to be used by itself
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(3))
-        viewModel.startWork(null, null)
+        viewModel.startWork(null)
         waitForTimeout()
-        assertEquals("Eingestempelt: Office", messages.single())
+        assertEquals("Eingestempelt: Büro (🚗 Auto)", messages.single())
     }
 
     @Test

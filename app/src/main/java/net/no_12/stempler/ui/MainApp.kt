@@ -97,7 +97,7 @@ fun MainApp(
                 .padding(innerPadding)
         ) {
             when (currentScreen) {
-                AppScreen.TIMER -> TimeTrackingTab(onSimulateTagScan = viewModel::handleTagScan)
+                AppScreen.TIMER -> TimeTrackingTab()
                 AppScreen.HISTORY -> HistoryTab()
                 AppScreen.STATS -> StatisticsTab()
                 AppScreen.PROFILE -> ProfileTab()

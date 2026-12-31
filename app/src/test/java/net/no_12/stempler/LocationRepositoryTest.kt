@@ -42,24 +42,24 @@ class LocationRepositoryTest {
 
     @Test
     fun `used locations are archived and unused ones deleted`() = runBlocking {
-        val office = location("Office")
+        val office = location("Büro")
         repository.saveLocation(office.copy(tagUid = "AA:BB"))
         record(office.id)
         repository.saveLocation(WorkLocation(name = "Kunde"))
         assertFalse(repository.deleteLocation(location("Kunde")))
         assertTrue(repository.deleteLocation(office))
-        assertEquals(listOf("Home"), names())
+        assertEquals(listOf("Zuhause"), names())
         assertFalse(repository.isRegisteredTag("AA:BB"))
-        assertEquals(listOf("Home", "Office"), repository.allLocations.first().map { it.name })
+        assertEquals(listOf("Zuhause", "Büro"), repository.allLocations.first().map { it.name })
         assertEquals(office.id, sessions().single().locationId)
 
         // The name can be used for the new office, the old one then cannot return under it
-        assertTrue(repository.saveLocation(WorkLocation(name = "office")))
+        assertTrue(repository.saveLocation(WorkLocation(name = "büro")))
         assertFalse(repository.restoreLocation(office))
-        assertFalse(repository.saveLocation(location("Home").copy(name = "Office")))
-        assertTrue(repository.saveLocation(location("office").copy(name = "Neubau")))
+        assertFalse(repository.saveLocation(location("Zuhause").copy(name = "Büro")))
+        assertTrue(repository.saveLocation(location("büro").copy(name = "Neubau")))
         assertTrue(repository.restoreLocation(office))
-        assertEquals(setOf("Home", "Neubau", "Office"), names().toSet())
+        assertEquals(setOf("Zuhause", "Neubau", "Büro"), names().toSet())
     }
 
     private suspend fun distances() =
@@ -67,8 +67,8 @@ class LocationRepositoryTest {
 
     @Test
     fun `distance follows the locations of the session`() = runBlocking {
-        val home = location("Home").id
-        val office = location("Office").id
+        val home = location("Zuhause").id
+        val office = location("Büro").id
         record(office)
         record(home)
         move(office, 50.1)
@@ -86,21 +86,21 @@ class LocationRepositoryTest {
 
     @Test
     fun `road distance belongs to home and workplace`() = runBlocking {
-        val oldHome = location("Home").id
-        val office = location("Office")
+        val oldHome = location("Zuhause").id
+        val office = location("Büro")
         move(oldHome, 50.0)
         move(office.id, 50.1)
         record(office.id)
-        repository.saveLocation(location("Office"), mapOf(oldHome to 14.5))
+        repository.saveLocation(location("Büro"), mapOf(oldHome to 14.5))
         assertEquals(listOf(14.5), distances())
 
         // The straight line until the road distance from the new home is known
         repository.saveLocation(WorkLocation(name = "Neu", latitude = 50.05, longitude = 8.0, isHome = true))
         record(office.id)
         assertEquals(listOf(14.5, 5.6), distances())
-        repository.saveLocation(location("Office"), mapOf(oldHome to 15.0, location("Neu").id to 7.0))
+        repository.saveLocation(location("Büro"), mapOf(oldHome to 15.0, location("Neu").id to 7.0))
         assertEquals(listOf(15.0, 7.0), distances())
-        repository.saveLocation(location("Office"), mapOf(oldHome to null))
+        repository.saveLocation(location("Büro"), mapOf(oldHome to null))
         assertEquals(listOf(11.1, 7.0), distances())
 
         // New locations get theirs at once, unused ones are deleted with it
@@ -112,33 +112,33 @@ class LocationRepositoryTest {
 
     @Test
     fun `archived locations can be renamed without affecting active ones`() = runBlocking {
-        val home = location("Home")
+        val home = location("Zuhause")
         repository.saveLocation(home.copy(tagUid = "AA:BB"))
         record(home.id)
         repository.saveLocation(WorkLocation(name = "Neu", isHome = true))
         val archived = repository.allLocations.first().single { it.id == home.id }
         // The name of an active one is allowed as well, but then it cannot be restored
-        assertTrue(repository.saveLocation(archived.copy(name = "Office")))
-        assertFalse(repository.restoreLocation(archived.copy(name = "Office")))
+        assertTrue(repository.saveLocation(archived.copy(name = "Büro")))
+        assertFalse(repository.restoreLocation(archived.copy(name = "Büro")))
         assertTrue(repository.saveLocation(archived.copy(name = "Altbau")))
-        assertEquals(setOf("Neu", "Office"), names().toSet())
+        assertEquals(setOf("Neu", "Büro"), names().toSet())
         assertEquals("Neu", repository.getActiveLocations().single { it.isHome }.name)
         assertEquals("Altbau", repository.allLocations.first().single { it.id == sessions().single().locationId }.name)
     }
 
     @Test
     fun `there is only one home`() = runBlocking {
-        val old = location("Home").id
+        val old = location("Zuhause").id
         move(old, 50.0)
-        move(location("Office").id, 50.1)
+        move(location("Büro").id, 50.1)
         record(old)
         // It may have the same name as the one it replaces, but not that of another location
-        assertFalse(repository.saveLocation(WorkLocation(name = "Office", isHome = true)))
-        assertTrue(repository.saveLocation(WorkLocation(name = "Home", latitude = 50.05, longitude = 8.0, isHome = true)))
+        assertFalse(repository.saveLocation(WorkLocation(name = "Büro", isHome = true)))
+        assertTrue(repository.saveLocation(WorkLocation(name = "Zuhause", latitude = 50.05, longitude = 8.0, isHome = true)))
         val home = repository.getActiveLocations().single { it.isHome }
         assertTrue(home.id != old)
         assertEquals(old, sessions().single().locationId)
-        record(location("Office").id)
+        record(location("Büro").id)
         assertEquals(5.6, distances()[1]!!, 0.0)
         assertEquals(home.id, sessions()[1].homeId)
 
@@ -148,7 +148,7 @@ class LocationRepositoryTest {
         sessions()[1].let { repository.updateSession(it, it.copy(homeId = home.id)) }
         assertEquals(5.6, distances()[1]!!, 0.0)
         repository.insertManualSession(
-            WorkSession(date = "2026-05-01", startTimeMillis = 0, endTimeMillis = 1, locationId = location("Office").id, homeId = old)
+            WorkSession(date = "2026-05-01", startTimeMillis = 0, endTimeMillis = 1, locationId = location("Büro").id, homeId = old)
         )
         assertEquals(11.1, distances()[2]!!, 0.0)
 

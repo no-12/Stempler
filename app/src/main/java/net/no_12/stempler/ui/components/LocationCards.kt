@@ -123,7 +123,7 @@ fun LocationsCard(
     deleting?.let { location ->
         DeleteSettingDialog(
             title = "Arbeitsort löschen?",
-            text = "'${location.name}' ist dann nicht mehr auswählbar, der NFC-Tag wird entfernt. Gibt es schon Einträge dazu, wird der Arbeitsort archiviert und lässt sich wiederherstellen.",
+            text = "'${location.name}' ist dann nicht mehr auswählbar, der NFC-Chip wird entfernt. Gibt es schon Einträge dazu, wird der Arbeitsort archiviert und lässt sich wiederherstellen.",
             onConfirm = {
                 onDelete(location)
                 deleting = null
@@ -145,17 +145,18 @@ private fun LocationRow(
     val distance = active.currentHome()?.takeIf { !location.isHome }?.let { location.commuteDistance(it, roadDistances) }
     SettingsRow(
         title = location.name,
-        badge = "Zuhause".takeIf { location.isHome && !location.isArchived },
+        // Not twice if the location has the same name
+        badge = "Zuhause".takeIf { location.isHome && !location.isArchived && location.name != it },
         summary = when {
             location.isHome && location.isArchived -> "Früheres Zuhause"
             distance != null -> "${distance.text} von Zuhause"
             location.positionText() == null -> "Kein Standort"
             location.isHome -> "Standort hinterlegt"
-            else -> "Standort hinterlegt, Home fehlt noch"
+            else -> "Standort hinterlegt, Zuhause fehlt noch"
         },
         details = listOfNotNull(
             location.positionText() ?: "Kein Standort".takeIf { location.isHome && location.isArchived },
-            (location.tagText()?.let { "Tag $it" } ?: "Kein Tag").takeIf { !location.isArchived }
+            (location.tagText()?.let { "NFC-Chip $it" } ?: "Kein NFC-Chip").takeIf { !location.isArchived }
         ).joinToString(" • ").ifEmpty { "Archiviert" },
         onEdit = onEdit,
         testTag = "location_${location.id}",
@@ -244,7 +245,7 @@ private fun LocationDialog(
             }
             if (draft.isHome && currentHome != null) {
                 HintText(
-                    "Ersetzt '${currentHome.name}'. Das bisherige Zuhause wird archiviert und verliert seinen NFC-Tag, vorhandene Einträge bleiben gleich. Straßenstrecken ab dem neuen Zuhause trägst du bei den Arbeitsstätten ein.",
+                    "Ersetzt '${currentHome.name}'. Das bisherige Zuhause wird archiviert und verliert seinen NFC-Chip, vorhandene Einträge bleiben gleich. Straßenstrecken ab dem neuen Zuhause trägst du bei den Arbeitsstätten ein.",
                     modifier = Modifier.testTag("location_replaces_home")
                 )
             }
@@ -282,9 +283,9 @@ private fun LocationDialog(
 
         // An archived location must not stamp
         if (!location.isArchived) {
-            Text("NFC-Tag", style = MaterialTheme.typography.labelMedium)
+            Text("NFC-Chip", style = MaterialTheme.typography.labelMedium)
             Text(
-                if (tagReader.isReading) "Tag ans Handy halten …" else draft.tagText() ?: "Kein Tag",
+                if (tagReader.isReading) "Chip ans Handy halten …" else draft.tagText() ?: "Kein Chip",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag("location_tag")
             )
@@ -298,7 +299,7 @@ private fun LocationDialog(
                         if (tagReader.isReading) tagReader.stop() else tagError = tagReader.start()
                     },
                     modifier = Modifier.testTag("location_read_tag")
-                ) { Text(if (tagReader.isReading) "Nicht einlesen" else "Tag einlesen") }
+                ) { Text(if (tagReader.isReading) "Nicht einlesen" else "Chip einlesen") }
                 if (draft.tagText() != null && !tagReader.isReading) {
                     OutlinedButton(
                         onClick = { draft = draft.copy(tagUid = "") },

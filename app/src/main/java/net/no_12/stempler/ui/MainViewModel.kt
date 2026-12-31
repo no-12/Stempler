@@ -60,7 +60,7 @@ class MainViewModel(
         }
     }
 
-    /** Handles a scanned RFID / NFC tag: reads it for the settings or stamps. */
+    /** Handles a scanned NFC tag: reads it for the settings or stamps. */
     fun handleTagScan(tagUid: String) {
         if (tagScanFilter.isRepeated(tagUid, SystemClock.elapsedRealtime())) return
 
@@ -72,7 +72,7 @@ class MainViewModel(
         notifier.vibrate()
         if (target == TagTarget.AnyPlace) viewModelScope.launch {
             repository.updateProfile { it.copy(registeredTagUid = tagUid) }
-            notifier.show("Tag gespeichert")
+            notifier.show("NFC-Chip gespeichert")
         }
     }
 
@@ -85,13 +85,13 @@ class MainViewModel(
             TagScanResult.Resumed -> "Pause beendet"
             else -> "Ausgestempelt und Feierabend!"
         }
-        notifier.show("RFID-Tag erkannt: $tagUid\n$message")
+        notifier.show("NFC-Chip erkannt: $tagUid\n$message")
     }
 
     /** Without a fixed location of the tag this may take several seconds. */
     private suspend fun clockedIn(result: TagScanResult.Started): String {
         val message = result.location?.let(result.work::messageAt)
-            ?: clockIn.locate(result.work, repository.getProfileDirect().defaultTransportation).message
+            ?: clockIn.locate(result.work, repository.getProfileDirect().defaultTransportation)
         return message + result.forgotten
             ?.let { "\nAusstempeln vergessen: Bitte das Ende vom ${TimeUtils.formatShortDate(it.date)} prüfen" }.orEmpty()
     }

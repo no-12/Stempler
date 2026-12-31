@@ -102,7 +102,7 @@ fun WorkSessionCard(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         modifier = Modifier.align(Alignment.CenterVertically)
                     ) {
-                        Text("RFID", fontSize = 10.sp)
+                        Text("NFC", fontSize = 10.sp)
                     }
                 }
             }

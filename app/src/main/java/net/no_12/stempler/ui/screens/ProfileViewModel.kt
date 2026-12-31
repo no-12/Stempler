@@ -85,7 +85,7 @@ class ProfileViewModel(
     fun removeTag() {
         viewModelScope.launch {
             repository.updateProfile { it.copy(registeredTagUid = "") }
-            notifier.show("Tag entfernt")
+            notifier.show("NFC-Chip entfernt")
         }
     }
 
