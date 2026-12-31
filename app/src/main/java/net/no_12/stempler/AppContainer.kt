@@ -28,7 +28,7 @@ import net.no_12.stempler.ui.screens.BackupViewModel
 import net.no_12.stempler.ui.screens.EntryEditViewModel
 import net.no_12.stempler.ui.screens.StatisticsViewModel
 import net.no_12.stempler.ui.screens.TimeTrackingViewModel
-import net.no_12.stempler.ui.theme.ThemeSetting
+import net.no_12.stempler.ui.theme.AppearanceSettings
 import net.no_12.stempler.nfc.NfcScanComponent
 
 /** Creates everything that is shared by several parts of the app, once per process. */
@@ -40,7 +40,7 @@ class AppContainer(context: Context) {
     private val placeSuggester = PlaceSuggester(LocationHelper(context), repository, scope)
     private val clockIn = ClockIn(repository, placeSuggester, scope)
     private val tagReader = TagReader(context)
-    private val themeSetting = ThemeSetting(context)
+    private val appearanceSettings = AppearanceSettings(context)
 
     private val backupFile = BackupFile(context)
     val autoBackup = AutoBackup(
@@ -51,7 +51,7 @@ class AppContainer(context: Context) {
     val viewModelFactory: ViewModelProvider.Factory = viewModelFactory {
         initializer {
             MainViewModel(
-                repository, placeSuggester, clockIn, tagReader, notifier, themeSetting.mode,
+                repository, placeSuggester, clockIn, tagReader, notifier, appearanceSettings.appearance,
                 backUp = autoBackup::runIfDue,
                 setTagScanEnabled = { NfcScanComponent.setEnabled(context, enabled = it) }
             )
@@ -61,6 +61,6 @@ class AppContainer(context: Context) {
         initializer { EntryEditViewModel(repository, notifier) }
         initializer { BackupViewModel(repository, backupFile, autoBackup, placeSuggester, notifier) }
         initializer { StatisticsViewModel(repository, createSavedStateHandle()) }
-        initializer { ProfileViewModel(repository, placeSuggester, tagReader, notifier, themeSetting) }
+        initializer { ProfileViewModel(repository, placeSuggester, tagReader, notifier, appearanceSettings) }
     }
 }

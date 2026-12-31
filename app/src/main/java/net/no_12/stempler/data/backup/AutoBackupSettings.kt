@@ -18,6 +18,7 @@ data class BackupCopy(val uri: String, val date: String)
  * @property folder tree uri, kept after switching off so that its copies are still known
  * @property protectedPassword see [SecretStore], null if the copies are not encrypted
  * @property copies the ones this installation wrote into [folder], newest first. Only these may be deleted.
+ * @property maxCopies how many to keep
  * @property contentHash of the newest copy
  * @property enabledAt when the current settings were made
  * @property lastSuccess when the folder was last known to contain the current data
@@ -28,6 +29,7 @@ data class AutoBackupState(
     val folder: String? = null,
     val protectedPassword: String? = null,
     val copies: List<BackupCopy> = emptyList(),
+    val maxCopies: Int = 7,
     val contentHash: String? = null,
     val enabledAt: Long = 0,
     val lastSuccess: Long? = null,
@@ -84,6 +86,7 @@ class AutoBackupSettings(context: Context) {
         .put("folder", state.folder)
         .put("protectedPassword", state.protectedPassword)
         .put("copies", JSONArray(state.copies.map { JSONObject().put("uri", it.uri).put("date", it.date) }))
+        .put("maxCopies", state.maxCopies)
         .put("contentHash", state.contentHash)
         .put("enabledAt", state.enabledAt)
         .put("lastSuccess", state.lastSuccess)
@@ -97,6 +100,7 @@ class AutoBackupSettings(context: Context) {
             folder = text("folder"),
             protectedPassword = text("protectedPassword"),
             copies = List(copies.length()) { copies.getJSONObject(it).run { BackupCopy(getString("uri"), getString("date")) } },
+            maxCopies = json.optInt("maxCopies", AutoBackupState().maxCopies), // missing in older files
             contentHash = text("contentHash"),
             enabledAt = json.getLong("enabledAt"),
             lastSuccess = if (json.isNull("lastSuccess")) null else json.getLong("lastSuccess"),

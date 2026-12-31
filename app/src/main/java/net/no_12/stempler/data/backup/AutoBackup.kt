@@ -13,7 +13,7 @@ import java.io.IOException
 import java.security.MessageDigest
 
 /**
- * Keeps the last [MAX_COPIES] different states of the data in a folder of the user, at most one for every day.
+ * Keeps the last [AutoBackupState.maxCopies] different states of the data in a folder of the user, at most one for every day.
  *
  * @param setScheduled makes Android call [run] once a day, or stops that
  */
@@ -57,6 +57,13 @@ class AutoBackup(
     suspend fun changePassword(password: String?) = changeSettings {
         val protectedPassword = password?.let(secrets::protect)
         settings.update { it.copy(protectedPassword = protectedPassword, contentHash = null) }
+    }
+
+    /** Surplus copies are deleted with the next successful [run]. */
+    @Throws(IOException::class)
+    suspend fun changeMaxCopies(count: Int) = changeSettings {
+        require(count in MAX_COPIES_RANGE)
+        settings.update { it.copy(maxCopies = count) }
     }
 
     private suspend fun changeSettings(change: () -> Unit) = mutex.withLock { withContext(Dispatchers.IO) { change() } }
@@ -106,8 +113,8 @@ class AutoBackup(
         val hash = hashOf(dump)
         // Files the user deleted must not count. A new one can even get the same address.
         val existing = state.copies.filter { folderAccess.exists(Uri.parse(it.uri)) }
-        if (hash == state.contentHash && existing.firstOrNull() == state.copies.firstOrNull()) {
-            settings.update { it.copy(copies = existing) }
+        if (hash == state.contentHash && existing.isNotEmpty() && existing.firstOrNull() == state.copies.firstOrNull()) {
+            deleteSurplus(existing)
             return
         }
 
@@ -134,8 +141,13 @@ class AutoBackup(
         }
 
         // Only now that the new copy is complete, others may be deleted
-        val (sameDay, otherDays) = copies.drop(1).partition { it.date == date }
-        val deleted = (sameDay + otherDays.drop(MAX_COPIES - 1)).filter { folderAccess.delete(Uri.parse(it.uri)) }
+        deleteSurplus(copies)
+    }
+
+    /** @param copies newest first */
+    private fun deleteSurplus(copies: List<BackupCopy>) {
+        val (sameDay, otherDays) = copies.drop(1).partition { it.date == copies.first().date }
+        val deleted = (sameDay + otherDays.drop(settings.state.value.maxCopies - 1)).filter { folderAccess.delete(Uri.parse(it.uri)) }
         try {
             settings.update { it.copy(copies = copies - deleted.toSet()) }
         } catch (e: IOException) {
@@ -161,7 +173,7 @@ class AutoBackup(
         .joinToString("") { "%02x".format(it) }
 
     companion object {
-        const val MAX_COPIES = 7
+        val MAX_COPIES_RANGE = 1..365
         private const val WRITE_FAILURE = "Die Datei konnte nicht geschrieben werden. Ist genug Speicher frei?"
     }
 }

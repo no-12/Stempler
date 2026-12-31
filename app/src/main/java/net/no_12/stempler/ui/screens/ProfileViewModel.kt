@@ -17,8 +17,8 @@ import net.no_12.stempler.ui.TagReader
 import net.no_12.stempler.ui.TagReading
 import net.no_12.stempler.ui.TagTarget
 import net.no_12.stempler.ui.asScreenState
-import net.no_12.stempler.ui.theme.ThemeMode
-import net.no_12.stempler.ui.theme.ThemeSetting
+import net.no_12.stempler.ui.theme.Appearance
+import net.no_12.stempler.ui.theme.AppearanceSettings
 import net.no_12.stempler.ui.today
 import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.WorkSchedule
@@ -33,7 +33,7 @@ data class ProfileUiState(
     val roadDistances: List<RoadDistance> = emptyList(),
     val deviceCoordinates: Pair<Double, Double>? = null,
     val tagReading: TagReading = TagReading(),
-    val themeMode: ThemeMode = ThemeMode.SYSTEM
+    val appearance: Appearance = Appearance()
 )
 
 class ProfileViewModel(
@@ -41,7 +41,7 @@ class ProfileViewModel(
     private val placeSuggester: PlaceSuggester,
     private val tagReader: TagReader,
     private val notifier: Notifier,
-    private val themeSetting: ThemeSetting
+    private val appearanceSettings: AppearanceSettings
 ) : ViewModel() {
 
     val uiState: StateFlow<ProfileUiState?> = combine(
@@ -53,17 +53,17 @@ class ProfileViewModel(
         repository.roadDistances,
         placeSuggester.deviceCoordinates,
         tagReader.reading,
-        themeSetting.mode
-    ) { state, roadDistances, deviceCoordinates, tagReading, themeMode ->
+        appearanceSettings.appearance
+    ) { state, roadDistances, deviceCoordinates, tagReading, appearance ->
         state.copy(
             roadDistances = roadDistances,
             deviceCoordinates = deviceCoordinates,
             tagReading = tagReading,
-            themeMode = themeMode
+            appearance = appearance
         )
     }.asScreenState(viewModelScope)
 
-    fun setThemeMode(mode: ThemeMode) = themeSetting.set(mode)
+    fun setAppearance(appearance: Appearance) = appearanceSettings.set(appearance)
 
     fun setDefaultTransportation(transportation: Transport) {
         viewModelScope.launch { repository.updateProfile { it.copy(defaultTransportation = transportation) } }

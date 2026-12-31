@@ -1,6 +1,7 @@
 package net.no_12.stempler.ui.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -13,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -165,4 +167,29 @@ fun HintText(text: String, modifier: Modifier = Modifier, textAlign: TextAlign? 
 @Composable
 fun ErrorText(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = modifier)
+}
+
+/** The whole line can be tapped. */
+@Composable
+fun SwitchRow(
+    title: String,
+    isChecked: Boolean,
+    onChange: (Boolean) -> Unit,
+    testTag: String,
+    hint: String? = null,
+    isEnabled: Boolean = true
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+            .toggleable(isChecked, isEnabled, Role.Switch, onChange)
+            .testTag(testTag)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title)
+            hint?.let { HintText(it) }
+        }
+        Switch(checked = isChecked, onCheckedChange = null, enabled = isEnabled)
+    }
 }

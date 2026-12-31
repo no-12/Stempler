@@ -23,6 +23,7 @@ import net.no_12.stempler.domain.HomeOffice
 import net.no_12.stempler.domain.HomeOfficeSummary
 import net.no_12.stempler.domain.formatDays
 import kotlin.math.roundToInt
+import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 
 /**
  * Where work was done how often, with the days and distances to copy into the tax return. Hints are only
@@ -68,7 +69,7 @@ fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary
                     UnknownPlace(Modifier.weight(1f), MaterialTheme.typography.bodyMedium)
                     Text(formatDays(unknownPlaceDays), style = MaterialTheme.typography.bodyMedium)
                 }
-                HintText("Trage den Ort im Kalender nach. Bis dahin können Arbeitswege und Homeoffice-Tage unvollständig sein.")
+                if (LocalShowPlaceWarnings.current) HintText("Trage den Ort im Kalender nach. Bis dahin können Arbeitswege und Homeoffice-Tage unvollständig sein.")
             }
         }
 

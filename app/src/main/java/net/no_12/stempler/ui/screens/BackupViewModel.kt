@@ -102,6 +102,11 @@ class BackupViewModel(
         runAutoBackup()
     }
 
+    fun changeMaxCopies(count: Int) = whileBusy(SETUP_FAILURE) {
+        autoBackup.changeMaxCopies(count)
+        runAutoBackup()
+    }
+
     fun backUpNow() = whileBusy(SETUP_FAILURE) { runAutoBackup() }
 
     private suspend fun runAutoBackup() =

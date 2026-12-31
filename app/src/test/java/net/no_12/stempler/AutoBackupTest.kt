@@ -99,6 +99,24 @@ class AutoBackupTest {
     }
 
     @Test
+    fun `the number of copies can be changed`() = runBlocking {
+        autoBackup.enable(folder.uri, null)
+        autoBackup.changeMaxCopies(8)
+        repeat(9) {
+            changeData()
+            autoBackup.run()
+            day = day.plusDays(1)
+        }
+        assertEquals((2..9).map { name("2026-06-0$it") }, folder.names)
+
+        // Also without a change of the data
+        autoBackup.changeMaxCopies(3)
+        assertTrue(autoBackup.run())
+        assertEquals((7..9).map { name("2026-06-0$it") }, folder.names)
+        assertEquals(3, state.copies.size)
+    }
+
+    @Test
     fun `there is one copy for a day with the latest data`() = runBlocking {
         autoBackup.enable(folder.uri, null)
         repeat(3) {
@@ -202,10 +220,14 @@ class AutoBackupTest {
     @Test
     fun `a damaged settings file does not keep the app from starting`() {
         val settings = AutoBackupSettings(context)
-        val state = AutoBackupState(true, "content://a", "x", listOf(BackupCopy("content://b", "2026-06-01")), "h", 1, 2, "f")
+        val state = AutoBackupState(true, "content://a", "x", listOf(BackupCopy("content://b", "2026-06-01")), 30, "h", 1, 2, "f")
         settings.update { state }
         assertEquals(state, AutoBackupSettings(context).state.value)
-        File(context.noBackupFilesDir, "auto_backup.json").writeText("{")
+        // Written before the number could be changed
+        val file = File(context.noBackupFilesDir, "auto_backup.json")
+        file.writeText(file.readText().replace("\"maxCopies\":30,", ""))
+        assertEquals(state.copy(maxCopies = 7), AutoBackupSettings(context).state.value)
+        file.writeText("{")
         assertEquals(AutoBackupState(), AutoBackupSettings(context).state.value)
     }
 

@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import net.no_12.stempler.data.backup.BackupCopy
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -44,7 +46,7 @@ class BackupCardTest {
                 state, onExport = { calls += "export $it" }, onImport = {}, onPassword = {}, onConfirmImport = {}, onCancelImport = {},
                 AutoBackupActions(
                     onEnable = { calls += "enable $it" }, onDisable = { calls += "disable" }, onRun = { calls += "run" },
-                    onChangeFolder = { calls += "folder" }, onChangePassword = { calls += "password $it" }
+                    onChangeFolder = { calls += "folder" }, onChangePassword = { calls += "password $it" }, onChangeMaxCopies = { calls += "keep $it" }
                 )
             )
         }
@@ -92,5 +94,23 @@ class BackupCardTest {
         click("confirm_password_choice")
         clickInCard("auto_backup_switch")
         assertEquals(listOf("enable null", "run", "folder", "password null", "disable"), calls)
+    }
+
+    @Test
+    fun `the number of copies is checked and deleting is announced`() {
+        val copies = List(7) { BackupCopy("$it", "2026-06-0${7 - it}") }
+        state = BackupUiState(autoBackup = AutoBackupState(isEnabled = true, copies = copies))
+        clickInCard("change_max_copies")
+        fun enter(text: String) = compose.onNodeWithTag("max_copies_input").performTextReplacement(text)
+        for (invalid in listOf("", "0", "366", "x")) {
+            enter(invalid)
+            compose.onNodeWithTag("confirm_max_copies").assertIsNotEnabled()
+        }
+        enter("30")
+        compose.onNodeWithTag("deleted_copies").assertDoesNotExist()
+        enter("5")
+        compose.onNodeWithTag("deleted_copies").assertTextContains("2", substring = true)
+        click("confirm_max_copies")
+        assertEquals(listOf("keep 5"), calls)
     }
 }

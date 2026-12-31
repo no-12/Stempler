@@ -20,6 +20,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import net.no_12.stempler.ui.theme.Appearance
+import net.no_12.stempler.ui.theme.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -57,6 +59,7 @@ class ProfileScreenTest {
     private var adjustments by mutableStateOf(emptyMap<Int, Double>())
     private var locations by mutableStateOf(emptyList<WorkLocation>())
     private var tagReading by mutableStateOf(TagReading())
+    private var appearance by mutableStateOf(Appearance())
     private var savedLocation: WorkLocation? = null
     private var roadDistances = emptyList<RoadDistance>()
     private var savedRoadKm: Map<Long, Double?>? = null
@@ -80,9 +83,10 @@ class ProfileScreenTest {
                 vacationAccounts = VacationAccounts(schedule, adjustments, absences, firstYear, "2026-12-29"),
                 locations = locations,
                 roadDistances = roadDistances,
-                tagReading = tagReading
+                tagReading = tagReading,
+                appearance = appearance
             ),
-            onThemeModeChange = {},
+            onAppearanceChange = { appearance = it },
             onSavePeriod = { savedPeriod = it },
             onDeletePeriod = { deletedPeriod = it },
             onSaveVacationAdjustment = { year, days -> adjustments = mapOf(year to days) },
@@ -338,5 +342,15 @@ class ProfileScreenTest {
         compose.onNodeWithTag("period_vacation").performScrollTo().performTextReplacement("28")
         compose.onNodeWithTag("save_period").performClick()
         assertEquals(exact.copy(yearlyVacationAllowance = 28), savedPeriod)
+    }
+
+    @Test
+    fun `warnings about unknown locations can be switched off`() {
+        appearance = Appearance(ThemeMode.DARK)
+        showProfile()
+        scrollTo("place_warnings_switch").performClick()
+        assertEquals(Appearance(ThemeMode.DARK, showPlaceWarnings = false), appearance)
+        scrollTo("theme_LIGHT").performClick()
+        assertEquals(Appearance(ThemeMode.LIGHT, showPlaceWarnings = false), appearance)
     }
 }

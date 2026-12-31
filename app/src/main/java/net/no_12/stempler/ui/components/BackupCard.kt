@@ -4,27 +4,24 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -71,7 +68,8 @@ fun BackupSection(viewModel: BackupViewModel = viewModel()) {
             onDisable = viewModel::disableAutoBackup,
             onRun = viewModel::backUpNow,
             onChangeFolder = { otherFolder.launch(null) },
-            onChangePassword = viewModel::changePassword
+            onChangePassword = viewModel::changePassword,
+            onChangeMaxCopies = viewModel::changeMaxCopies
         )
     )
 }
@@ -82,7 +80,8 @@ class AutoBackupActions(
     val onDisable: () -> Unit,
     val onRun: () -> Unit,
     val onChangeFolder: () -> Unit,
-    val onChangePassword: (String?) -> Unit
+    val onChangePassword: (String?) -> Unit,
+    val onChangeMaxCopies: (Int) -> Unit
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -124,18 +123,15 @@ fun BackupCard(
 private fun AutoBackupSettings(state: AutoBackupState, isBusy: Boolean, actions: AutoBackupActions) {
     var isEnabling by rememberSaveable { mutableStateOf(false) }
     var isChangingPassword by rememberSaveable { mutableStateOf(false) }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth()
-            .toggleable(state.isEnabled, enabled = !isBusy, role = Role.Switch) { if (it) isEnabling = true else actions.onDisable() }
-            .testTag("auto_backup_switch")
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text("Täglich sichern")
-            HintText("Behält die letzten ${AutoBackup.MAX_COPIES} Stände in einem Ordner deiner Wahl")
-        }
-        Switch(checked = state.isEnabled, onCheckedChange = null, enabled = !isBusy)
-    }
+    var isChangingCount by rememberSaveable { mutableStateOf(false) }
+    SwitchRow(
+        title = "Täglich sichern",
+        isChecked = state.isEnabled,
+        onChange = { if (it) isEnabling = true else actions.onDisable() },
+        testTag = "auto_backup_switch",
+        hint = "Behält die letzten Stände in einem Ordner deiner Wahl",
+        isEnabled = !isBusy
+    )
     if (state.isEnabled) {
         state.failure?.let { ErrorText("Sicherung fehlgeschlagen: $it", modifier = Modifier.testTag("auto_backup_failure")) }
         HintText(statusOf(state), modifier = Modifier.testTag("auto_backup_status"))
@@ -143,6 +139,7 @@ private fun AutoBackupSettings(state: AutoBackupState, isBusy: Boolean, actions:
             OutlinedButton(actions.onRun, Modifier.testTag("back_up_now"), enabled = !isBusy) { Text("Jetzt sichern") }
             OutlinedButton(actions.onChangeFolder, Modifier.testTag("change_backup_folder"), enabled = !isBusy) { Text("Ordner ändern") }
             OutlinedButton({ isChangingPassword = true }, Modifier.testTag("change_backup_password"), enabled = !isBusy) { Text("Passwort ändern") }
+            OutlinedButton({ isChangingCount = true }, Modifier.testTag("change_max_copies"), enabled = !isBusy) { Text("Anzahl ändern") }
         }
     }
     if (isEnabling) {
@@ -163,11 +160,48 @@ private fun AutoBackupSettings(state: AutoBackupState, isBusy: Boolean, actions:
             onDismiss = { isChangingPassword = false }
         )
     }
+    if (isChangingCount) {
+        MaxCopiesDialog(
+            state,
+            onConfirm = { isChangingCount = false; actions.onChangeMaxCopies(it) },
+            onDismiss = { isChangingCount = false }
+        )
+    }
+}
+
+/** Only copies on different days with changed data count, so the number of days can be larger. */
+@Composable
+private fun MaxCopiesDialog(state: AutoBackupState, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(state.maxCopies.toString()) }
+    val count = text.toIntOrNull()?.takeIf { it in AutoBackup.MAX_COPIES_RANGE }
+    val deleted = if (count == null) 0 else (state.copies.size - count).coerceAtLeast(0)
+    AppDialog(
+        title = "Anzahl der Stände",
+        onDismiss = onDismiss,
+        confirmText = "Speichern",
+        onConfirm = { count?.let(onConfirm) },
+        confirmEnabled = count != null,
+        isDestructive = deleted > 0,
+        confirmTestTag = "confirm_max_copies"
+    ) {
+        Text("Je Tag mit Änderungen entsteht ein Stand. Gibt es mehr als hier erlaubt, wird der älteste gelöscht.")
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it },
+            label = { Text("Stände behalten") },
+            singleLine = true,
+            isError = count == null,
+            supportingText = { Text("${AutoBackup.MAX_COPIES_RANGE.first} bis ${AutoBackup.MAX_COPIES_RANGE.last}") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth().testTag("max_copies_input")
+        )
+        if (deleted > 0) ErrorText("Älteste Stände, die gelöscht werden: $deleted", modifier = Modifier.testTag("deleted_copies"))
+    }
 }
 
 private fun statusOf(state: AutoBackupState): String = listOfNotNull(
     "Zuletzt gesichert: " + (state.lastSuccess?.let { "${TimeUtils.formatDate(it)}, ${TimeUtils.formatTime(it)} Uhr" } ?: "noch nie"),
-    "Vorhandene Stände: ${state.copies.size}",
+    "Vorhandene Stände: ${state.copies.size} von höchstens ${state.maxCopies}",
     state.folder?.let { "Ordner: ${BackupFolder.nameOf(Uri.parse(it))}" },
     if (state.protectedPassword == null) "Ohne Passwort, für jeden mit Zugriff lesbar" else "Mit Passwort verschlüsselt"
 ).joinToString("\n")
