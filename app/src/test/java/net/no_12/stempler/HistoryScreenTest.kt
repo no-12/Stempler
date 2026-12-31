@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -84,6 +85,19 @@ class HistoryScreenTest {
         compose.onNodeWithTag("calendar_legend").assertIsDisplayed()
         compose.onNodeWithTag("calendar_legend_toggle").performClick()
         compose.onNodeWithTag("calendar_legend").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an unknown location is marked in the calendar and in the list`() {
+        compose.setContent {
+            HistoryScreen(
+                HistoryUiState(sessions = listOf(WorkSession(1, "2026-12-29", 0, 3_600_000L)), today = "2026-12-29"),
+                { _, _ -> }, {}, {}, {}, {}, {}
+            )
+        }
+        compose.onNodeWithTag("calendar_day_2026-12-29")
+            .assertContentDescriptionEquals("29. Dezember 2026, heute: Arbeit: 1h 00m, Arbeitsort unbekannt")
+        compose.onNodeWithText("Arbeitsort unbekannt").assertIsDisplayed()
     }
 
     @Test

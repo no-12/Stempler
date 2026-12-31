@@ -1,0 +1,153 @@
+package net.no_12.stempler
+
+import android.content.Context
+import android.os.Looper
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import net.no_12.stempler.data.local.WorkDatabase
+import net.no_12.stempler.data.model.Transport
+import net.no_12.stempler.data.model.WorkSession
+import net.no_12.stempler.data.repository.WorkRepository
+import net.no_12.stempler.location.ClockIn
+import net.no_12.stempler.location.LocationHelper
+import net.no_12.stempler.location.PlaceSuggester
+import net.no_12.stempler.ui.Notifier
+import net.no_12.stempler.ui.screens.TimeTrackingUiState
+import net.no_12.stempler.ui.screens.TimeTrackingViewModel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class ClockInTest {
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val db = Room.inMemoryDatabaseBuilder(context, WorkDatabase::class.java).build()
+    private val repository = WorkRepository(db)
+    private val scope = CoroutineScope(Dispatchers.Main)
+    private val placeSuggester = PlaceSuggester(LocationHelper(context), repository, scope)
+    private val notifier = Notifier(context)
+    private val viewModel =
+        TimeTrackingViewModel(repository, placeSuggester, ClockIn(repository, placeSuggester, scope), notifier)
+    private val messages = mutableListOf<String>()
+    private var state: TimeTrackingUiState? = null
+
+    @Before
+    fun setUp() {
+        runBlocking {
+            repository.getActiveLocations().forEach {
+                repository.saveLocation(it.copy(latitude = if (it.isHome) DevicePosition.HOME else DevicePosition.OFFICE, longitude = 8.0))
+            }
+        }
+        DevicePosition.allow()
+        scope.launch { notifier.messages.collect { messages += it } }
+        scope.launch { viewModel.uiState.collect { state = it } }
+        waitUntil { state != null }
+    }
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        db.close()
+    }
+
+    private fun waitUntil(condition: () -> Boolean) {
+        val end = System.nanoTime() + 20_000_000_000
+        while (!condition() && System.nanoTime() < end) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertTrue("Messages: $messages, state: $state", condition())
+    }
+
+    private fun session(): WorkSession = runBlocking { repository.allSessions.first() }.single()
+    private fun location(isHome: Boolean) = runBlocking { repository.getActiveLocations() }.single { it.isHome == isHome }
+
+    private fun start(message: String) {
+        viewModel.startWork(null, null)
+        waitUntil { messages.isNotEmpty() }
+        assertEquals(message, messages.single())
+    }
+
+    @Test
+    fun `at a workplace only the transport is asked for`() {
+        DevicePosition.moveTo(DevicePosition.OFFICE)
+        start("Eingestempelt: Office")
+        waitUntil { state?.transportQuestion != null }
+        viewModel.answerTransportQuestion(state!!.transportQuestion!!, Transport.BICYCLE)
+        waitUntil { session().transportation == Transport.BICYCLE && state?.transportQuestion == null }
+        assertEquals(location(isHome = false).id to location(isHome = true).id, session().let { it.locationId to it.homeId })
+    }
+
+    @Test
+    fun `at home there is nothing to ask`() {
+        DevicePosition.moveTo(DevicePosition.HOME)
+        start("Eingestempelt: Home")
+        waitUntil { state?.activeSession?.locationId == location(isHome = true).id }
+        assertNull(state?.transportQuestion)
+    }
+
+    @Test
+    fun `too far away from every location it is unknown`() {
+        DevicePosition.moveTo(DevicePosition.ELSEWHERE)
+        start("Eingestempelt, Arbeitsort unbekannt: Kein Arbeitsort in der Nähe")
+        waitUntil { state?.unknownPlaceSessions?.size == 1 }
+        assertNull(session().locationId)
+        assertNull(state?.transportQuestion)
+    }
+
+    @Test
+    fun `work starts at once and the position is waited for no longer than ten seconds`() {
+        DevicePosition.switchOn()
+        val before = System.currentTimeMillis()
+        viewModel.startWork(null, null)
+        waitUntil { state?.locatingIds?.isNotEmpty() == true && state?.activeSession != null }
+        assertTrue(session().startTimeMillis - before < 5_000)
+        assertTrue(messages.isEmpty())
+        // Not a warning yet
+        assertTrue(state!!.unknownPlaceSessions.isEmpty())
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(9))
+        assertTrue(messages.isEmpty())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        waitUntil { messages.isNotEmpty() && state?.unknownPlaceSessions?.size == 1 }
+        assertEquals("Eingestempelt, Arbeitsort unbekannt: Standort nicht bestimmbar", messages.single())
+    }
+
+    @Test
+    fun `a position that arrives after clocking out still counts`() {
+        DevicePosition.switchOn()
+        viewModel.startWork(null, null)
+        waitUntil { state?.locatingIds?.isNotEmpty() == true }
+        viewModel.stopWork()
+        waitUntil { messages.isNotEmpty() }
+        DevicePosition.moveTo(DevicePosition.OFFICE)
+        waitUntil { session().locationId != null }
+        assertEquals(location(isHome = false).id, session().locationId)
+        assertTrue(session().endTimeMillis != null)
+    }
+
+    @Test
+    fun `a chosen location is not compared with the position`() {
+        DevicePosition.moveTo(DevicePosition.ELSEWHERE)
+        viewModel.startWork(location(isHome = false), Transport.CAR)
+        waitUntil { messages.isNotEmpty() }
+        assertEquals("Eingestempelt: Office (🚗 Auto)", messages.single())
+        assertEquals(location(isHome = false).id, session().locationId)
+    }
+}

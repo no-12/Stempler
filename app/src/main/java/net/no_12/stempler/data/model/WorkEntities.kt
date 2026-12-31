@@ -32,6 +32,9 @@ enum class CommuteTrips(val label: String) {
     NONE("Kein Weg ab Zuhause")
 }
 
+/** Shown wherever a session has no location. */
+const val UNKNOWN_PLACE = "Arbeitsort unbekannt"
+
 /**
  * Represents a single work shift/session.
  */
@@ -52,7 +55,7 @@ data class WorkSession(
     val endTimeMillis: Long? = null, // null if currently ongoing
     val pauseDurationMinutes: Int = 0, // accumulated completed pauses
     val currentPauseStartMillis: Long? = null, // non-null if currently on pause
-    val locationId: Long,
+    val locationId: Long? = null, // null = unknown, the position did not match any location when clocking in
     val transportation: Transport? = null, // only when not from home
     val notes: String = "",
     val triggeredByTagUid: String? = null, // RFID/NFC tag UID if stamped via RFID

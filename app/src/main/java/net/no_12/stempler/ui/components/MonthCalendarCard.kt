@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
+import net.no_12.stempler.data.model.UNKNOWN_PLACE
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.domain.CalendarDay
 import net.no_12.stempler.domain.PeriodUnit
@@ -69,6 +70,7 @@ private fun CalendarDay.details(): List<String> = buildList {
     holiday?.let { add("Feiertag: $it") }
     absences.forEach { add(it.label) }
     workedMinutes?.let { add("Arbeit: ${TimeUtils.formatDuration(it)}") }
+    if (isPlaceUnknown) add(UNKNOWN_PLACE)
     if (isEmpty()) add("Keine Einträge")
 }
 
@@ -274,6 +276,7 @@ private fun DayCell(
                 letters()
             }
         }
+        if (day.isPlaceUnknown) WarningIcon(12.dp, Modifier.align(Alignment.TopEnd).padding(1.dp))
     }
 }
 
@@ -300,6 +303,14 @@ private fun Legend() {
                     .background(mark.color())
                     .padding(horizontal = 5.dp, vertical = 2.dp)
             )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(vertical = 2.dp)
+        ) {
+            WarningIcon(12.dp)
+            Text("Ort unbekannt", fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.sp)
         }
     }
 }

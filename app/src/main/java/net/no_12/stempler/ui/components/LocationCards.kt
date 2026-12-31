@@ -147,6 +147,7 @@ private fun LocationRow(
         ).joinToString(" • ").ifEmpty { "Archiviert" },
         onEdit = onEdit,
         testTag = "location_${location.id}",
+        warning = "Wird beim Einstempeln nicht erkannt".takeIf { !location.isArchived && location.positionText() == null },
         action = action
     )
 }

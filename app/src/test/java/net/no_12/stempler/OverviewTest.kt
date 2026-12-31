@@ -73,7 +73,8 @@ class OverviewTest {
         val locations = listOf(WorkLocation(1, "Office"), WorkLocation(2, "Home", isHome = true))
         val sessions = listOf(
             session(1, "2026-12-28", 9.0).copy(homeId = 2, transportation = Transport.CAR),
-            session(2, "2026-12-29", 7.0).copy(locationId = 2)
+            session(2, "2026-12-29", 4.0).copy(locationId = 2),
+            session(3, "2026-12-29", 3.0).copy(locationId = null)
         )
         val week = report(PeriodUnit.WEEK, "2026-12-30", "2027-01-10", sessions, locations)
         assertEquals(
@@ -95,10 +96,13 @@ class OverviewTest {
 
             Homeoffice: 1 Tag
 
+            Arbeitsort unbekannt: 1 Tag
+
             """.trimIndent(),
             week.text
         )
         assertEquals(7, week.weekDays.size)
+        assertEquals(listOf("2026-12-29"), week.weekDays.filter { it.day.isPlaceUnknown }.map { it.day.date })
         val month = report(PeriodUnit.MONTH, "2026-12-30", "2027-01-10", sessions, locations)
         assertEquals("Zeitraum: Dezember 2026", month.text.lines()[1])
         assertEquals(0, month.weekDays.size)

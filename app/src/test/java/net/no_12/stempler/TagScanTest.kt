@@ -41,7 +41,7 @@ class TagScanTest {
     fun tearDown() = db.close()
 
     private suspend fun registerTag() = repository.saveProfile(UserProfile(registeredTagUid = "04:5B"))
-    private suspend fun scan(uid: String) = repository.handleTagScan(uid) { locations -> locations.single { it.name == "Office" } }
+    private suspend fun scan(uid: String) = repository.handleTagScan(uid)
     private suspend fun sessions(): List<WorkSession> = repository.allSessions.first()
 
     @Test
@@ -163,8 +163,7 @@ class TagScanTest {
     fun `tag of a location decides the workplace instead of the position`() = runBlocking {
         assignTag("Home", "AA:BB")
         val started = scan("aabb") as TagScanResult.Started
-        assertTrue(started.isPlaceFixedByTag)
-        assertEquals("Home", started.location.name)
+        assertEquals("Home", started.location?.name)
         assertEquals(locationId("Home"), started.work.session.locationId)
         assertNull(started.work.session.transportation)
 
@@ -182,8 +181,8 @@ class TagScanTest {
         registerTag()
         assignTag("Home", "AA:BB")
         val started = scan("04:5B") as TagScanResult.Started
-        assertFalse(started.isPlaceFixedByTag)
-        assertEquals("Office", started.location.name)
+        assertNull(started.location)
+        assertNull(started.work.session.locationId)
     }
 
     @Test
@@ -205,15 +204,46 @@ class TagScanTest {
     }
 
     @Test
-    fun `workplace is corrected once the position is known`() = runBlocking {
+    fun `the location is added once it is known, also after clocking out`() = runBlocking {
         registerTag()
-        val started = (scan("04:5B") as TagScanResult.Started).work.session
-        assertEquals(Transport.CAR, started.transportation)
-        assertTrue(repository.correctLocation(started, location("Home")))
+        repeat(2) { scan("04:5B") }
+        val ended = sessions().single()
+        assertEquals(null to null, ended.locationId to ended.homeId)
+        val expected = ended.copy(locationId = locationId("Office"), homeId = locationId("Home"), transportation = Transport.CAR)
+        assertEquals(expected, repository.assignLocation(ended.id, location("Office"), Transport.CAR))
+        assertEquals(expected, sessions().single())
+        // Now it has one
+        assertNull(repository.assignLocation(ended.id, location("Home"), null))
+        assertEquals(expected, sessions().single())
+    }
+
+    @Test
+    fun `home has no transport and a missing location or session is ignored`() = runBlocking {
+        registerTag()
+        scan("04:5B")
+        val session = sessions().single()
+        val office = location("Office")
+        repository.deleteLocation(office)
+        assertNull(repository.assignLocation(session.id, office, Transport.CAR))
+        assertNull(repository.assignLocation(99, location("Home"), null))
+        assertEquals(session, sessions().single())
+        repository.assignLocation(session.id, location("Home"), Transport.CAR)
+        assertEquals(session.copy(locationId = locationId("Home")), sessions().single())
+    }
+
+    @Test
+    fun `what is edited while the location is determined and the location do not overwrite each other`() = runBlocking {
+        registerTag()
+        scan("04:5B")
+        val shown = sessions().single()
+        repository.assignLocation(shown.id, location("Office"), Transport.CAR)
+        repository.updateSession(shown, shown.copy(notes = "Kunde", homeId = locationId("Home")))
+        val both = sessions().single()
+        assertEquals(listOf(locationId("Office"), Transport.CAR, "Kunde"), listOf(both.locationId, both.transportation, both.notes))
+
+        // The choice of the user wins, no matter which one is first
+        repository.updateSession(shown, shown.copy(locationId = locationId("Home")))
         assertEquals(locationId("Home"), sessions().single().locationId)
-        assertNull(sessions().single().transportation)
-        // The session no longer looks like it did when it was started
-        assertFalse(repository.correctLocation(started, location("Office")))
     }
 
     @Test

@@ -10,28 +10,27 @@ import kotlinx.coroutines.launch
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.repository.WorkRepository
 
-/** Why a location is suggested. */
-enum class SuggestionBasis {
-    /** The device is at this location. */
-    POSITION,
+/** Where the user is, according to the position of the device. The app never guesses. */
+sealed interface DevicePlace {
+    data class Known(val location: WorkLocation) : DevicePlace
 
-    /** The usual workplace, because the position is unknown or no saved location is nearby. */
-    DEFAULT,
-
-    /** The usual workplace, because the app must not determine the position. */
-    NO_PERMISSION
+    enum class Unknown(val reason: String) : DevicePlace {
+        NOT_NEARBY("Kein Arbeitsort in der Nähe"),
+        NO_POSITION("Standort nicht bestimmbar"),
+        NO_PERMISSION("Standort nicht freigegeben")
+    }
 }
 
-data class PlaceSuggestion(val locationId: Long, val basis: SuggestionBasis)
-
-/** Suggests the location the user is at, based on the position of the device. */
+/** Finds out at which location the user is. */
 class PlaceSuggester(
     private val locationHelper: LocationHelper,
     private val repository: WorkRepository,
     private val scope: CoroutineScope
 ) {
-    private val _suggestion = MutableStateFlow<PlaceSuggestion?>(null)
-    val suggestion: StateFlow<PlaceSuggestion?> = _suggestion.asStateFlow()
+    private val _suggestion = MutableStateFlow<DevicePlace?>(null)
+
+    /** Null until the position was determined for the first time. */
+    val suggestion: StateFlow<DevicePlace?> = _suggestion.asStateFlow()
 
     /** Last determined position (latitude, longitude). */
     private val _deviceCoordinates = MutableStateFlow<Pair<Double, Double>?>(null)
@@ -42,34 +41,25 @@ class PlaceSuggester(
     /** Does not wait for the position. A newer call replaces one that is still running. */
     fun refresh() {
         refreshJob?.cancel()
-        refreshJob = scope.launch {
-            val locations = repository.getActiveLocations()
-            // Determining the position can take a while, never suggest a deleted location meanwhile
-            if (locations.none { it.id == _suggestion.value?.locationId }) {
-                _suggestion.value = defaultSuggestion(locations)
-            }
-            val nearby = determinePosition()?.let { LocationHelper.nearbyLocation(locations, it) }
-            _suggestion.value = nearby?.let { PlaceSuggestion(it.id, SuggestionBasis.POSITION) }
-                ?: defaultSuggestion(locations)
-        }
+        refreshJob = scope.launch { findPlace() }
     }
 
-    private fun defaultSuggestion(locations: List<WorkLocation>) = PlaceSuggestion(
-        LocationHelper.suggestLocation(locations, position = null).id,
-        if (locationHelper.hasPermission) SuggestionBasis.DEFAULT else SuggestionBasis.NO_PERMISSION
-    )
+    /** Determines the position and compares it with the active locations. May take several seconds. */
+    suspend fun findPlace(): DevicePlace {
+        val position = determinePosition()
+        val place = when {
+            position != null -> LocationHelper.nearbyLocation(repository.getActiveLocations(), position)
+                ?.let(DevicePlace::Known) ?: DevicePlace.Unknown.NOT_NEARBY
+            locationHelper.hasPermission -> DevicePlace.Unknown.NO_POSITION
+            else -> DevicePlace.Unknown.NO_PERMISSION
+        }
+        _suggestion.value = place
+        return place
+    }
 
     /** Current position as latitude and longitude, or null if it cannot be determined. May take several seconds. */
     suspend fun locateDevice(): Pair<Double, Double>? = determinePosition()?.let { it.latitude to it.longitude }
 
-    /** The active location at the current position, or null if it cannot be determined. May take several seconds. */
-    suspend fun suggestAtDevice(): WorkLocation? =
-        determinePosition()?.let { LocationHelper.suggestLocation(repository.getActiveLocations(), it) }
-
     private suspend fun determinePosition(): Location? =
         locationHelper.currentLocation()?.also { _deviceCoordinates.value = it.latitude to it.longitude }
-
-    /** Uses only a position that is already known and returns immediately. */
-    fun suggestNow(locations: List<WorkLocation>): WorkLocation =
-        LocationHelper.suggestLocation(locations, locationHelper.recentLocation())
 }

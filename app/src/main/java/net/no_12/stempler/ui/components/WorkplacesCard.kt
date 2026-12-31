@@ -28,14 +28,15 @@ import kotlin.math.roundToInt
  * Where work was done how often, with the days and distances to copy into the tax return. Hints are only
  * shown if something is missing, everything else is explained on demand.
  *
+ * @param unknownPlaceDays days with work at an unknown location
  * @param hasPrimaryWorkplace false if none is set for the whole time, then the commutes cannot be separated
  */
 @Composable
-fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary, hasPrimaryWorkplace: Boolean) {
+fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary, hasPrimaryWorkplace: Boolean, unknownPlaceDays: Int) {
     var showInfo by rememberSaveable { mutableStateOf(false) }
     val (primary, others) = commutes.partition { it.isPrimary }
     // Shares are relative to the days of all places, one day can have several
-    val allDays = commutes.sumOf { it.totalDays } + homeOffice.totalDays
+    val allDays = commutes.sumOf { it.totalDays } + homeOffice.totalDays + unknownPlaceDays
     val showHomes = commutes.distinctBy { it.home?.id }.size > 1
 
     AppCard(
@@ -60,6 +61,16 @@ fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary
             }
         }
         CommuteGroup(if (hasPrimaryWorkplace) "Auswärtige Arbeitsorte" else "Arbeitswege", others, allDays, showHomes)
+
+        if (unknownPlaceDays > 0) {
+            Column(modifier = Modifier.testTag("unknown_place_row")) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    UnknownPlace(Modifier.weight(1f), MaterialTheme.typography.bodyMedium)
+                    Text(formatDays(unknownPlaceDays), style = MaterialTheme.typography.bodyMedium)
+                }
+                HintText("Trage den Ort im Kalender nach. Bis dahin können Arbeitswege und Homeoffice-Tage unvollständig sein.")
+            }
+        }
 
         if (!hasPrimaryWorkplace && commutes.isNotEmpty()) {
             HintText(

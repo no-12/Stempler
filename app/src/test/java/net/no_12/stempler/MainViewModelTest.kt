@@ -24,6 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.repository.WorkRepository
+import net.no_12.stempler.location.ClockIn
 import net.no_12.stempler.location.LocationHelper
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.ui.MainViewModel
@@ -46,8 +47,10 @@ class MainViewModelTest {
     private val messages = mutableListOf<String>()
     private var isTagScanEnabled = false
 
+    private val placeSuggester = PlaceSuggester(LocationHelper(context), repository, scope)
+
     private val viewModel = MainViewModel(
-        repository, PlaceSuggester(LocationHelper(context), repository, scope), tagReader, notifier,
+        repository, placeSuggester, ClockIn(repository, placeSuggester, scope), tagReader, notifier,
         MutableStateFlow(ThemeMode.SYSTEM), setTagScanEnabled = { isTagScanEnabled = it }
     )
 
@@ -88,7 +91,7 @@ class MainViewModelTest {
 
         scanAfter(5)
         waitUntil { messages.size == 2 }
-        assertEquals("RFID-Tag erkannt: 04:5B\nEingestempelt: Office (🚗 Auto)", messages.last())
+        assertEquals("RFID-Tag erkannt: 04:5B\nEingestempelt, Arbeitsort unbekannt: Standort nicht freigegeben", messages.last())
 
         // The phone lies on the tag, which is reported every two seconds
         repeat(3) { scanAfter(2) }

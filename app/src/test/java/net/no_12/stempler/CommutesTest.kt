@@ -79,7 +79,7 @@ class CommutesTest {
 
     @Test
     fun `primary workplace and other places are separated`() {
-        compose.setContent { WorkplacesCard(summarize(Dates.yearRange(2026)), HomeOfficeSummary(1, 0), hasPrimaryWorkplace = true) }
+        compose.setContent { WorkplacesCard(summarize(Dates.yearRange(2026)), HomeOfficeSummary(1, 0), hasPrimaryWorkplace = true, unknownPlaceDays = 0) }
         compose.onNodeWithText("Erste Tätigkeitsstätte").assertExists()
         compose.onNodeWithText("Auswärtige Arbeitsorte").assertExists()
         compose.onNodeWithText("23 km").assertExists()
@@ -95,7 +95,7 @@ class CommutesTest {
         val (from, to) = Dates.yearRange(2026)
         assertFalse(none.hasPrimaryWorkplace(from, to))
         assertTrue(schedule.hasPrimaryWorkplace(from, to))
-        compose.setContent { WorkplacesCard(summarize(from to to, none), HomeOfficeSummary(1, 0), hasPrimaryWorkplace = false) }
+        compose.setContent { WorkplacesCard(summarize(from to to, none), HomeOfficeSummary(1, 0), hasPrimaryWorkplace = false, unknownPlaceDays = 0) }
         compose.onNodeWithTag("primary_workplace_hint").assertExists()
         compose.onNodeWithText("Auswärtige Arbeitsorte").assertDoesNotExist()
         compose.onNodeWithText("Arbeitswege").assertExists()
@@ -131,7 +131,7 @@ class CommutesTest {
         assertEquals(listOf("Ohne Weg ab Zuhause: 1 Tag"), customer.details)
 
         // Explained on demand only
-        compose.setContent { WorkplacesCard(listOf(office, customer), HomeOfficeSummary(0, 0), hasPrimaryWorkplace = true) }
+        compose.setContent { WorkplacesCard(listOf(office, customer), HomeOfficeSummary(0, 0), hasPrimaryWorkplace = true, unknownPlaceDays = 0) }
         compose.onNodeWithText("Strecke fehlt").assertDoesNotExist()
         listOf("6 Tage", "86 %", "1 Tag", "14 %").forEach { compose.onNodeWithText(it).assertExists() }
         compose.onNodeWithText("ab Alt (archiviert)").assertDoesNotExist()

@@ -36,13 +36,19 @@ data class StartedWork(val session: WorkSession, val shortened: List<WorkSession
 fun StartedWork.shortenedMessages(): String =
     shortened.joinToString("") { "\n" + shortenedMessage(it, session.startTimeMillis) }
 
+/** Tells the user that they clocked in at [location]. */
+fun StartedWork.messageAt(location: WorkLocation, transportation: Transport? = session.transportation): String =
+    "Eingestempelt: ${location.nameWith(transportation)}" + shortenedMessages()
+
 /** Outcome of an RFID / NFC tag scan. */
 sealed interface TagScanResult {
-    /** @property forgotten the previous session, which was ended first because clocking out was forgotten */
+    /**
+     * @property location the one the tag stands for, null if the position has to decide
+     * @property forgotten the previous session, which was ended first because clocking out was forgotten
+     */
     data class Started(
         val work: StartedWork,
-        val location: WorkLocation,
-        val isPlaceFixedByTag: Boolean,
+        val location: WorkLocation?,
         val forgotten: WorkSession?
     ) : TagScanResult
     data object Resumed : TagScanResult
@@ -209,8 +215,9 @@ class WorkRepository(private val db: WorkDatabase) {
         true
     }
 
-    /** Fills in the current home if the session needs one and has none yet. */
+    /** Fills in the current home if the session needs one and has none yet. An unknown location has no commute. */
     private suspend fun WorkSession.withHome(): WorkSession {
+        if (locationId == null) return copy(homeId = null, transportation = null, commuteTrips = null)
         val locations = locationDao.getAllLocationsList()
         val isAtHome = locations.first { it.id == locationId }.isHome
         return copy(homeId = if (isAtHome) null else homeId ?: locations.currentHome()?.id)
@@ -226,9 +233,11 @@ class WorkRepository(private val db: WorkDatabase) {
     /**
      * Starts a session, or returns null if one is already running. Clocking in always works: an entry
      * that covers the current time ends now, otherwise the time would count twice.
+     *
+     * @param locationId null as long as it is unknown, see [assignLocation]
      */
     suspend fun startWork(
-        locationId: Long,
+        locationId: Long?,
         tagUid: String? = null,
         transportation: Transport? = null
     ): StartedWork? = db.withTransaction {
@@ -265,10 +274,7 @@ class WorkRepository(private val db: WorkDatabase) {
      * The tag of a location also decides the location, but only when clocking in.
      * Must not rely on cached UI state: a scan can cold-start the app before any state is loaded.
      */
-    suspend fun handleTagScan(
-        tagUid: String,
-        suggestLocation: (List<WorkLocation>) -> WorkLocation
-    ): TagScanResult = db.withTransaction {
+    suspend fun handleTagScan(tagUid: String): TagScanResult = db.withTransaction {
         val profile = getProfileDirect()
         val locations = getActiveLocations()
         if (!isRegistered(tagUid, profile, locations)) return@withTransaction TagScanResult.UnknownTag
@@ -278,12 +284,10 @@ class WorkRepository(private val db: WorkDatabase) {
         val active = sessionDao.getActiveSession()
         when {
             active == null -> {
-                val place = tagLocation ?: suggestLocation(locations)
-                val transport = if (place.isHome) null else profile.defaultTransportation
+                val transport = if (tagLocation?.isHome == true) null else profile.defaultTransportation
                 TagScanResult.Started(
-                    checkNotNull(startWork(place.id, tagUid, transport)),
-                    location = place,
-                    isPlaceFixedByTag = tagLocation != null,
+                    checkNotNull(startWork(tagLocation?.id, tagUid, transport)),
+                    location = tagLocation,
                     forgotten = forgotten
                 )
             }
@@ -299,18 +303,17 @@ class WorkRepository(private val db: WorkDatabase) {
     }
 
     /**
-     * Corrects the location of a session that was started before the position was known.
-     * Does nothing if the session ended or its location was changed in the meantime.
+     * Adds the location that was found after clocking in, also if the session has ended meanwhile.
+     * Returns null if there is nothing to add because the user chose a location or deleted the session or the location.
      */
-    suspend fun correctLocation(started: WorkSession, location: WorkLocation): Boolean = db.withTransaction {
-        val active = sessionDao.getActiveSession()
-        if (active?.id != started.id || active.locationId != started.locationId || active.locationId == location.id) {
-            return@withTransaction false
+    suspend fun assignLocation(sessionId: Long, location: WorkLocation, transportation: Transport?): WorkSession? =
+        db.withTransaction {
+            val session = sessionDao.getSession(sessionId)?.takeIf { it.locationId == null } ?: return@withTransaction null
+            if (getActiveLocations().none { it.id == location.id }) return@withTransaction null
+            session.copy(locationId = location.id, transportation = transportation.takeIf { !location.isHome })
+                .withHome()
+                .also { sessionDao.updateSession(it) }
         }
-        val transport = if (location.isHome) null else active.transportation ?: getProfileDirect().defaultTransportation
-        sessionDao.updateSession(active.copy(locationId = location.id, transportation = transport).withHome())
-        true
-    }
 
     /** Returns null if there is nothing to pause. */
     suspend fun pauseWork(): WorkSession? = changeActiveSession { session, now ->

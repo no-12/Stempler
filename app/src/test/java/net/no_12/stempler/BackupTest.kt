@@ -73,7 +73,7 @@ class BackupTest {
             )
         } + session(21, "2026-06-11") {
             it.copy(endTimeMillis = null, currentPauseStartMillis = it.startTimeMillis + 60_000)
-        },
+        } + session(22, "2026-06-12") { it.copy(locationId = null) },
         absences = AbsenceType.entries.mapIndexed { i, type -> Absence(i + 1L, "2026-07-0${i + 1}", type, i == 0, "n$i") },
         periods = FederalState.entries.mapIndexed { i, state ->
             WorkPeriod(

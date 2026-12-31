@@ -38,7 +38,7 @@ data class SessionInput(
         }
     }
 
-    fun toSession(locationId: Long): WorkSession = WorkSession(
+    fun toSession(locationId: Long?): WorkSession = WorkSession(
         date = date,
         startTimeMillis = startMillis(),
         endTimeMillis = endMillis(),

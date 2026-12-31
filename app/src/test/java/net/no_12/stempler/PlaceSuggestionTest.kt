@@ -1,10 +1,5 @@
 package net.no_12.stempler
 
-import android.Manifest
-import android.content.Context
-import android.location.Location
-import android.location.LocationManager
-import android.os.SystemClock
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -13,12 +8,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import net.no_12.stempler.DevicePosition.ELSEWHERE
+import net.no_12.stempler.DevicePosition.HOME
+import net.no_12.stempler.DevicePosition.OFFICE
+import net.no_12.stempler.DevicePosition.moveTo
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -32,7 +30,6 @@ class PlaceSuggestionTest {
     val compose = createEmptyComposeRule()
 
     private val app = ApplicationProvider.getApplicationContext<StemplerApp>()
-    private val locationManager = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
     @Before
     fun savePositions() = runBlocking {
@@ -43,38 +40,30 @@ class PlaceSuggestionTest {
         }
     }
 
-    private fun moveTo(latitude: Double) = shadowOf(locationManager).run {
-        setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
-        setLastKnownLocation(LocationManager.NETWORK_PROVIDER, Location(LocationManager.NETWORK_PROVIDER).apply {
-            this.latitude = latitude
-            longitude = 8.0
-            accuracy = 20f
-            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-        })
-    }
-
     private fun waitForText(text: String) = compose.waitUntil(20_000) {
         compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
 
     @Test
     fun `the place is suggested anew whenever the app is opened`() {
-        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        DevicePosition.allow()
         moveTo(HOME)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForText("Vorschlag per Standort: Home")
+            waitForText("Per Standort erkannt: Home")
             compose.onNodeWithTag("allow_location_button").assertDoesNotExist()
 
             scenario.moveToState(Lifecycle.State.CREATED)
             moveTo(OFFICE)
             scenario.moveToState(Lifecycle.State.RESUMED)
-            waitForText("Vorschlag per Standort: Office")
+            waitForText("Per Standort erkannt: Office")
 
-            // Somewhere else the usual workplace is offered, but not as if it was found by the position
+            // Somewhere else the app does not guess
             scenario.moveToState(Lifecycle.State.CREATED)
             moveTo(ELSEWHERE)
             scenario.moveToState(Lifecycle.State.RESUMED)
-            waitForText("Vorschlag: Office")
+            waitForText("Arbeitsort unbekannt")
+            waitForText("Kein Arbeitsort in der Nähe. Du kannst den Ort selbst wählen.")
+            compose.onNodeWithTag("undetectable_locations").assertDoesNotExist()
         }
     }
 
@@ -82,14 +71,8 @@ class PlaceSuggestionTest {
     fun `without the permission it is offered to grant it`() {
         moveTo(HOME)
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitForText("Vorschlag: Office")
+            waitForText("Standort nicht freigegeben. Du kannst den Ort selbst wählen.")
             compose.waitUntil(20_000) { compose.onAllNodesWithTag("allow_location_button").fetchSemanticsNodes().isNotEmpty() }
         }
-    }
-
-    private companion object {
-        const val HOME = 50.0
-        const val OFFICE = 50.1
-        const val ELSEWHERE = 51.0
     }
 }

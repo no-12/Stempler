@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -18,11 +19,12 @@ import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.data.repository.shortenedMessages
+import net.no_12.stempler.data.repository.messageAt
 import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
+import net.no_12.stempler.location.ClockIn
+import net.no_12.stempler.location.DevicePlace
 import net.no_12.stempler.location.PlaceSuggester
-import net.no_12.stempler.location.PlaceSuggestion
 import net.no_12.stempler.ui.Notifier
 import net.no_12.stempler.ui.asScreenState
 import net.no_12.stempler.ui.today
@@ -31,6 +33,9 @@ import kotlin.math.roundToInt
 /**
  * @property sessions all recorded ones
  * @property uncheckedSessions sessions of any day whose end is only estimated
+ * @property suggestion where the user is, null while this is determined for the first time
+ * @property locatingIds sessions whose location is still being determined
+ * @property transportQuestion session whose location was just found, so that only its transport is missing
  * @property creditedMinutes how much of the target the absences of today cover
  */
 data class TimeTrackingUiState(
@@ -44,10 +49,16 @@ data class TimeTrackingUiState(
     val todayAbsences: List<Absence> = emptyList(),
     val locations: List<WorkLocation> = emptyList(),
     val roadDistances: List<RoadDistance> = emptyList(),
-    val suggestion: PlaceSuggestion? = null
+    val suggestion: DevicePlace? = null,
+    val locatingIds: Set<Long> = emptySet(),
+    val transportQuestion: WorkSession? = null
 ) {
     /** Settings of today. */
     val period: WorkPeriod = schedule.settingsAt(today)
+
+    /** Sessions of any day whose location is unknown and not about to be found, oldest first. */
+    val unknownPlaceSessions: List<WorkSession> =
+        sessions.filter { it.locationId == null && it.id !in locatingIds }.sortedBy { it.startTimeMillis }
 
     val creditedMinutes: Int = (WorkBalance.creditedHours(today, todayAbsences, schedule) * 60).roundToInt()
 }
@@ -55,8 +66,11 @@ data class TimeTrackingUiState(
 class TimeTrackingViewModel(
     private val repository: WorkRepository,
     private val placeSuggester: PlaceSuggester,
+    private val clockIn: ClockIn,
     private val notifier: Notifier
 ) : ViewModel() {
+
+    private val transportQuestionId = MutableStateFlow<Long?>(null)
 
     val uiState: StateFlow<TimeTrackingUiState?> = combine(
         combine(
@@ -75,13 +89,15 @@ class TimeTrackingViewModel(
         repository.allAbsences,
         repository.allLocations,
         repository.roadDistances,
-        placeSuggester.suggestion
-    ) { state, absences, locations, roadDistances, suggestion ->
+        combine(placeSuggester.suggestion, clockIn.locating, transportQuestionId, ::Triple)
+    ) { state, absences, locations, roadDistances, (suggestion, locatingIds, questionId) ->
         state.copy(
             todayAbsences = absences.filter { it.date == state.today },
             locations = locations,
             roadDistances = roadDistances,
-            suggestion = suggestion
+            suggestion = suggestion,
+            locatingIds = locatingIds,
+            transportQuestion = state.sessions.firstOrNull { it.id == questionId && it.transportation == null }
         )
     }.asScreenState(viewModelScope)
 
@@ -110,12 +126,26 @@ class TimeTrackingViewModel(
         }
     }
 
-    fun startWork(location: WorkLocation, transportation: Transport?) {
+    /** @param location chosen by the user, null to find it by the position */
+    fun startWork(location: WorkLocation?, transportation: Transport?) {
         viewModelScope.launch {
-            val work = repository.startWork(location.id, transportation = transportation) ?: return@launch
+            val work = repository.startWork(location?.id, transportation = transportation) ?: return@launch
             notifier.vibrate()
-            notifier.show("Arbeitszeit gestartet an: ${location.nameWith(transportation)}" + work.shortenedMessages())
+            if (location != null) {
+                notifier.show(work.messageAt(location))
+                return@launch
+            }
+            val result = clockIn.locate(work)
+            if (result.needsTransport) transportQuestionId.value = work.session.id
+            notifier.show(result.message)
         }
+    }
+
+    /** @param transportation null if the user does not want to answer */
+    fun answerTransportQuestion(session: WorkSession, transportation: Transport?) {
+        transportQuestionId.value = null
+        if (transportation == null) return
+        viewModelScope.launch { repository.updateSession(session, session.copy(transportation = transportation)) }
     }
 
     fun pauseWork() = changeActiveSession("Pause gestartet") { repository.pauseWork() }

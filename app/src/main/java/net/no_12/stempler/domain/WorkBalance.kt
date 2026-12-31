@@ -19,7 +19,8 @@ data class CalendarDay(
     val isRegularWorkDay: Boolean, // work day in the profile, even if it is a public holiday
     val holiday: String?,
     val absences: List<Absence>,
-    val workedMinutes: Int?
+    val workedMinutes: Int?,
+    val isPlaceUnknown: Boolean // of at least one session
 )
 
 /**
@@ -201,7 +202,8 @@ object WorkBalance {
                 holiday = schedule.holidayAt(day),
                 // As in the statistics, absences only count on work days
                 absences = if (schedule.isWorkDay(day)) absencesByDate[day].orEmpty() else emptyList(),
-                workedMinutes = sessionsByDate[day]?.sumOf { it.netMinutes() }
+                workedMinutes = sessionsByDate[day]?.sumOf { it.netMinutes() },
+                isPlaceUnknown = sessionsByDate[day].orEmpty().any { it.locationId == null }
             )
         }
     }

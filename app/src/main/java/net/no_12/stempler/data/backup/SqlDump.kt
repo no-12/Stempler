@@ -4,6 +4,7 @@ import android.database.Cursor
 import androidx.room.withTransaction
 import net.no_12.stempler.data.local.DATABASE_VERSION
 import net.no_12.stempler.data.local.WorkDatabase
+import net.no_12.stempler.data.model.UNKNOWN_PLACE
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.TimeUtils
@@ -77,7 +78,7 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
             -- road_distances        Straßenstrecke zwischen Zuhause und Arbeitsort in km
             -- work_periods          Vereinbarte Arbeitszeit, Urlaub und Bundesland ab einem Datum (validFrom)
             -- work_sessions         Arbeitszeiten. Zeiten (...Millis) in Millisekunden seit 1.1.1970 UTC,
-            --                       hinter jedem Eintrag steht die Ortszeit
+            --                       hinter jedem Eintrag steht die Ortszeit. Ohne locationId ist der Ort unbekannt.
             -- absences              Urlaub, Krankheit und Sonderurlaub
             -- vacation_adjustments  Zusätzliche Urlaubstage je Jahr
             -- user_profile          Einstellungen für neue Einträge
@@ -94,7 +95,7 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
                 TimeUtils.formatDate(end) == TimeUtils.formatDate(session.startTimeMillis) -> "bis ${TimeUtils.formatTime(end)}"
                 else -> "bis ${time(end)}"
             }
-            val place = locations.firstOrNull { it.id == session.locationId }?.label.orEmpty()
+            val place = locations.firstOrNull { it.id == session.locationId }?.label ?: UNKNOWN_PLACE
             // A line break would end the comment
             return "${time(session.startTimeMillis)} $endText, $place".replace(Regex("[\\r\\n]+"), " ")
         }

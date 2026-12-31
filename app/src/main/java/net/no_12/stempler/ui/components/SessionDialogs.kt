@@ -178,7 +178,8 @@ private fun SessionFormDialog(
     var notes by rememberSaveable { mutableStateOf(initial.notes) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val isHome = locations.firstOrNull { it.id == locationId }?.isHome == true
+    // An unknown location has no commute
+    val hasCommute = locations.firstOrNull { it.id == locationId }?.isHome == false
     // Previous homes stay selectable for entries from the time before moving
     val homes = locations.filter { it.isHome }
     val locationOptions = locations.filter { !it.isArchived || it.isHome || it.id == initial.locationId }
@@ -187,9 +188,9 @@ private fun SessionFormDialog(
         input,
         initial.copy(
             locationId = locationId,
-            homeId = homeId.takeIf { !isHome },
-            transportation = transportation.takeIf { !isHome },
-            commuteTrips = commuteTrips.takeIf { tripsDiffer && !isHome },
+            homeId = homeId.takeIf { hasCommute },
+            transportation = transportation.takeIf { hasCommute },
+            commuteTrips = commuteTrips.takeIf { tripsDiffer && hasCommute },
             notes = notes
         )
     )
@@ -262,7 +263,8 @@ private fun SessionFormDialog(
             modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_pause_input")
         )
 
-        Text("Arbeitsort", style = MaterialTheme.typography.labelMedium)
+        if (locationId == null) UnknownPlace(Modifier.testTag("${tagPrefix}_unknown_place"))
+        else Text("Arbeitsort", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             locationOptions.forEach { option ->
                 FilterChip(
@@ -274,7 +276,7 @@ private fun SessionFormDialog(
             }
         }
 
-        if (!isHome && homes.size > 1) {
+        if (hasCommute && homes.size > 1) {
             Text("Zuhause (für die Entfernung)", style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 homes.forEach { home ->
@@ -289,7 +291,7 @@ private fun SessionFormDialog(
         }
 
         // Transportmittel (nur wenn nicht von Zuhause / Home)
-        if (!isHome) {
+        if (hasCommute) {
             Text("Transportmittel", style = MaterialTheme.typography.labelMedium)
             TransportChips(transportation, { transportation = it }, tagPrefix)
 

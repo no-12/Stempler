@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,6 +35,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.no_12.stempler.data.model.Transport
@@ -48,7 +50,11 @@ import net.no_12.stempler.data.model.registeredTags
 import net.no_12.stempler.ui.components.EntryEditDialogs
 import net.no_12.stempler.ui.components.rememberEntryEditState
 import net.no_12.stempler.ui.components.rememberWithLocationPermission
-import net.no_12.stempler.location.SuggestionBasis
+import net.no_12.stempler.location.DevicePlace
+import net.no_12.stempler.data.model.UNKNOWN_PLACE
+import net.no_12.stempler.ui.components.LOCATING_TEXT
+import net.no_12.stempler.ui.components.UnknownPlace
+import net.no_12.stempler.ui.components.UnknownPlaceCard
 import net.no_12.stempler.ui.components.EstimatedEndCard
 import net.no_12.stempler.ui.components.ForgottenWorkCard
 import net.no_12.stempler.ui.components.RfidTestDialog
@@ -75,6 +81,7 @@ fun TimeTrackingTab(
         state = state ?: return,
         liveDurationSeconds = liveDurationSeconds,
         onStartWork = viewModel::startWork,
+        onAnswerTransport = viewModel::answerTransportQuestion,
         onPauseWork = viewModel::pauseWork,
         onResumeWork = viewModel::resumeWork,
         onStopWork = viewModel::stopWork,
@@ -92,7 +99,8 @@ fun TimeTrackingTab(
 fun TimeTrackingScreen(
     state: TimeTrackingUiState,
     liveDurationSeconds: Long,
-    onStartWork: (location: WorkLocation, transportation: Transport?) -> Unit,
+    onStartWork: (chosen: WorkLocation?, transportation: Transport?) -> Unit,
+    onAnswerTransport: (session: WorkSession, transportation: Transport?) -> Unit,
     onPauseWork: () -> Unit,
     onResumeWork: () -> Unit,
     onStopWork: () -> Unit,
@@ -111,19 +119,19 @@ fun TimeTrackingScreen(
     val locations = state.locations
     val roadDistances = state.roadDistances
     val suggestion = state.suggestion
-    // A manual choice wins over suggestions that arrive later
+    // A manual choice wins over the position
     var chosenLocationId by rememberSaveable { mutableStateOf<Long?>(null) }
     val activeLocations = locations.filter { !it.isArchived }
-    val suggestedLocation = activeLocations.firstOrNull { it.id == suggestion?.locationId }
-        ?: activeLocations.firstOrNull { !it.isHome }
-        ?: activeLocations.firstOrNull()
-    val selectedLocation = activeLocations.firstOrNull { it.id == chosenLocationId } ?: suggestedLocation
+    val chosenLocation = activeLocations.firstOrNull { it.id == chosenLocationId }
+    val foundLocation = activeLocations.firstOrNull { it.id == (suggestion as? DevicePlace.Known)?.location?.id }
+    val isLocating = activeSession != null && activeSession.id in state.locatingIds
+    val isPlaceUnknown = activeSession != null && activeSession.locationId == null && !isLocating
     val tagUids = registeredTags(profile, locations)
     // Calculated here because liveDurationSeconds recomposes this every second, so that a running
     // session keeps counting. The card itself would be skipped as long as the list is the same.
     val workedToday = todaySessions.workedTime(period.roundingMode)
     var showRfidDialog by rememberSaveable { mutableStateOf(false) }
-    // The place is fixed when clocking in was tapped, a suggestion that arrives later must not change it
+    // A chosen place is fixed when clocking in was tapped
     var transportPromptLocationId by rememberSaveable { mutableStateOf<Long?>(null) }
     val entryEdit = rememberEntryEditState()
 
@@ -170,6 +178,10 @@ fun TimeTrackingScreen(
             )
         }
 
+        if (state.unknownPlaceSessions.isNotEmpty()) {
+            item { UnknownPlaceCard(state.unknownPlaceSessions, onChoose = { entryEdit.toEdit = it }) }
+        }
+
         // Up to date because liveDurationSeconds recomposes this every second
         if (activeSession != null && activeSession.isForgotten(System.currentTimeMillis())) {
             item { ForgottenWorkCard(activeSession, onEnd = onEndForgottenWork) }
@@ -206,6 +218,7 @@ fun TimeTrackingScreen(
                     Surface(
                         shape = CircleShape,
                         color = when {
+                            isRunning && isPlaceUnknown -> MaterialTheme.colorScheme.error
                             isRunning -> MaterialTheme.colorScheme.primary
                             isPaused -> MaterialTheme.colorScheme.tertiary
                             else -> MaterialTheme.colorScheme.surfaceVariant
@@ -218,6 +231,7 @@ fun TimeTrackingScreen(
                         ) {
                             Icon(
                                 imageVector = when {
+                                    isRunning && isPlaceUnknown -> Icons.Default.Warning
                                     isRunning -> Icons.Default.PlayArrow
                                     isPaused -> Icons.Default.Pause
                                     else -> Icons.Outlined.Timer
@@ -227,7 +241,8 @@ fun TimeTrackingScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             val statusPlace = locations.firstOrNull { it.id == activeSession?.locationId }
-                                ?.nameWith(activeSession?.transportation).orEmpty()
+                                ?.nameWith(activeSession?.transportation)
+                                ?: if (isLocating) LOCATING_TEXT else UNKNOWN_PLACE
                             Text(
                                 text = when {
                                     isRunning -> "Arbeit läuft: $statusPlace"
@@ -267,19 +282,24 @@ fun TimeTrackingScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.LocationOn,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = (if (suggestion?.basis == SuggestionBasis.POSITION) "Vorschlag per Standort: " else "Vorschlag: ") +
-                                        suggestedLocation?.name.orEmpty(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Medium
-                                )
+                                if (chosenLocation == null && suggestion is DevicePlace.Unknown) {
+                                    UnknownPlace(style = MaterialTheme.typography.bodySmall)
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.LocationOn,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = chosenLocation?.let { "Gewählt: ${it.name}" }
+                                            ?: foundLocation?.let { "Per Standort erkannt: ${it.name}" }
+                                            ?: LOCATING_TEXT,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
                                 IconButton(
                                     onClick = {
                                             chosenLocationId = null
@@ -295,11 +315,20 @@ fun TimeTrackingScreen(
                                 }
                             }
 
-                            if (suggestion?.basis == SuggestionBasis.NO_PERMISSION) {
+                            if (chosenLocation == null && suggestion is DevicePlace.Unknown) {
+                                HintText("${suggestion.reason}. Du kannst den Ort selbst wählen.", textAlign = TextAlign.Center)
+                                val undetectable = activeLocations.filter { it.latitude == null || it.longitude == null }
+                                if (undetectable.isNotEmpty()) HintText(
+                                    "Ohne Koordinaten in den Einstellungen nicht erkennbar: ${undetectable.joinToString { it.name }}",
+                                    Modifier.testTag("undetectable_locations"),
+                                    TextAlign.Center
+                                )
+                            }
+                            if (suggestion == DevicePlace.Unknown.NO_PERMISSION) {
                                 TextButton(
                                     onClick = onRefreshLocation,
                                     modifier = Modifier.testTag("allow_location_button")
-                                ) { Text("Standort für Vorschläge freigeben") }
+                                ) { Text("Standort freigeben") }
                             }
 
                             Row(
@@ -311,7 +340,7 @@ fun TimeTrackingScreen(
                             ) {
                                 activeLocations.forEach { place ->
                                     FilterChip(
-                                        selected = selectedLocation?.id == place.id,
+                                        selected = (chosenLocation ?: foundLocation)?.id == place.id,
                                         onClick = { chosenLocationId = place.id },
                                         label = { Text(place.name, fontSize = 12.sp) },
                                         modifier = Modifier.testTag("select_workplace_${place.name}")
@@ -346,13 +375,10 @@ fun TimeTrackingScreen(
                         if (activeSession == null) {
                             Button(
                                 onClick = {
-                                    if (selectedLocation == null) return@Button
-                                    // If NOT working from home, prompt for transportation!
-                                    if (!selectedLocation.isHome) {
-                                        transportPromptLocationId = selectedLocation.id
-                                    } else {
-                                        onStartWork(selectedLocation, null)
-                                    }
+                                    // Away from home the transport is needed as well. Without a choice
+                                    // the position decides, so it is only asked for afterwards.
+                                    if (chosenLocation?.isHome == false) transportPromptLocationId = chosenLocation.id
+                                    else onStartWork(chosenLocation, null)
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -460,10 +486,20 @@ fun TimeTrackingScreen(
                     roadDistances = roadDistances,
                     roundingMode = period.roundingMode,
                     onEdit = { entryEdit.toEdit = it },
-                    onDelete = { entryEdit.toDelete = it }
+                    onDelete = { entryEdit.toDelete = it },
+                    isLocating = session.id in state.locatingIds
                 )
             }
         }
+    }
+
+    // The position was found and work has already started
+    state.transportQuestion?.let { session ->
+        TransportSelectionDialog(
+            workplaceName = locations.firstOrNull { it.id == session.locationId }?.name.orEmpty(),
+            onDismiss = { onAnswerTransport(session, null) },
+            onSelectTransport = { onAnswerTransport(session, it) }
+        )
     }
 
     // Modal when user starts work from a location other than home
