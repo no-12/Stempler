@@ -1,8 +1,6 @@
 package net.no_12.stempler.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -107,50 +105,5 @@ fun AddAbsenceDialog(
         if (errorMessage != null) {
             ErrorText(errorMessage!!)
         }
-    }
-}
-
-@Composable
-fun RfidTestDialog(
-    registeredUid: String,
-    onDismiss: () -> Unit,
-    onSimulateScan: (String) -> Unit
-) {
-    val hasTag = registeredUid.isNotBlank()
-    var customUid by rememberSaveable { mutableStateOf(registeredUid) }
-
-    AppDialog(
-        title = "RFID / NFC Scan",
-        onDismiss = onDismiss,
-        confirmText = "Tag-Scan auslösen",
-        onConfirm = { onSimulateScan(customUid) },
-        confirmEnabled = hasTag,
-        confirmTestTag = "confirm_rfid_simulation_button",
-        dismissText = "Schließen",
-        dismissTestTag = "close_rfid_modal_button"
-    ) {
-        Text(
-            text = if (hasTag) {
-                "Die App reagiert im Hintergrund und Vordergrund auf deine hinterlegten NFC/RFID-Tags."
-            } else "Es ist kein Tag hinterlegt, deshalb reagiert die App nicht auf NFC. In den Einstellungen kannst du Tags einlesen.",
-            style = MaterialTheme.typography.bodyMedium
-        )
-        if (!hasTag) return@AppDialog
-        HintText(
-            "Halte deinen RFID-Chip an die Geräterückseite – die App erfasst Start, Pause oder Ende sofort ohne manuelle Klicks."
-        )
-        HorizontalDivider()
-        Text(
-            text = "Emulator- / Schnelltest:",
-            style = MaterialTheme.typography.titleSmall
-        )
-        OutlinedTextField(
-            value = customUid,
-            onValueChange = { customUid = it },
-            label = { Text("Simulierte Chip-UID") },
-            leadingIcon = { Icon(Icons.Default.Nfc, contentDescription = null) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("simulate_rfid_uid_input")
-        )
     }
 }

@@ -86,18 +86,18 @@ class MainViewModelTest {
         waitUntil { isTagScanEnabled }
         scope.launch { notifier.messages.collect { messages += it } }
         waitUntil { messages.size == 1 }
-        assertEquals("Tag gespeichert", messages.single())
+        assertEquals("NFC-Chip gespeichert", messages.single())
         assertEquals("04:5B", runBlocking { repository.profile.first() }.registeredTagUid)
 
         scanAfter(5)
         waitUntil { messages.size == 2 }
-        assertEquals("RFID-Tag erkannt: 04:5B\nEingestempelt, Arbeitsort unbekannt: Standort nicht freigegeben", messages.last())
+        assertEquals("NFC-Chip erkannt: 04:5B\nEingestempelt, Arbeitsort unbekannt: Standort nicht freigegeben", messages.last())
 
         // The phone lies on the tag, which is reported every two seconds
         repeat(3) { scanAfter(2) }
         scanAfter(4)
         waitUntil { messages.size == 3 }
-        assertEquals("RFID-Tag erkannt: 04:5B\nAusgestempelt und Feierabend!", messages.last())
+        assertEquals("NFC-Chip erkannt: 04:5B\nAusgestempelt und Feierabend!", messages.last())
         assertEquals(1, runBlocking { repository.allSessions.first() }.size)
     }
 }

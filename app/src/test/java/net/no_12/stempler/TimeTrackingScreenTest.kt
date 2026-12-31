@@ -3,8 +3,13 @@ package net.no_12.stempler
 import androidx.compose.ui.test.onNodeWithText
 import net.no_12.stempler.location.DevicePlace
 import net.no_12.stempler.data.model.WorkLocation
-import net.no_12.stempler.data.model.Transport
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
@@ -25,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.data.model.RoundingMode
@@ -54,7 +60,7 @@ class TimeTrackingScreenTest {
             sessions = sessions, todaySessions = sessions, schedule = WorkSchedule(listOf(period)), todayAbsences = absences
         ),
         liveDurationSeconds = liveSeconds,
-        onStartWork = { _, _ -> }, onAnswerTransport = { _, _ -> }, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onEndForgottenWork = { endedForgotten++ }, onSimulateRfid = {},
+        onStartWork = {}, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onEndForgottenWork = { endedForgotten++ },
         onUpdateSession = { _, _ -> }, onDeleteSession = {}, onDeleteAbsence = { deletedAbsence = it }, onRefreshLocation = {}
     )
 
@@ -115,30 +121,51 @@ class TimeTrackingScreenTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // measures text with real fonts
+    fun `the buttons are not cut off with a large font`() {
+        var scale by mutableStateOf(1f)
+        val running = listOf(WorkSession(1, "2026-09-22", System.currentTimeMillis(), locationId = 1))
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) { Screen(WorkPeriod(), running) }
+        }
+        for (current in listOf(1f, 1.5f, 2f)) {
+            scale = current
+            for (text in listOf("Pause", "Feierabend")) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                compose.onNode(hasText(text), useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                // A word that does not fit is broken into two lines
+                assertEquals("$text at $current", 1, layouts.single().lineCount)
+                assertFalse("$text at $current", layouts.single().didOverflowHeight)
+            }
+        }
+    }
+
+    @Test
     fun `without a choice work starts at once and the position decides`() {
         val places = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"))
         var suggestion by mutableStateOf<DevicePlace?>(DevicePlace.Known(places[1]))
-        val started = mutableListOf<Pair<Long?, Transport?>>()
+        val started = mutableListOf<Long?>()
         compose.setContent {
             TimeTrackingScreen(
                 TimeTrackingUiState("2026-09-22", locations = places, suggestion = suggestion), 0,
-                onStartWork = { location, transport -> started += location?.id to transport }, onAnswerTransport = { _, _ -> },
-                {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}
+                onStartWork = { started += it?.id },
+                {}, {}, {}, {}, { _, _ -> }, {}, {}, {}
             )
         }
         compose.onNodeWithText("Per Standort erkannt: Office").assertExists()
         compose.onNodeWithTag("start_work_button").performClick()
-        assertEquals(listOf<Pair<Long?, Transport?>>(null to null), started)
+        assertEquals(listOf<Long?>(null), started)
 
         // A place that was chosen stays, no matter what the position says
         compose.onNodeWithTag("select_workplace_Office").performClick()
-        compose.onNodeWithTag("start_work_button").performClick()
         suggestion = DevicePlace.Known(places[0])
-        compose.onNodeWithText("Auto", substring = true).performClick()
-        assertEquals(2L to Transport.CAR, started.last())
+        compose.onNodeWithTag("start_work_button").performClick()
+        assertEquals(2L, started.last())
         compose.onNodeWithTag("select_workplace_Home").performClick()
         compose.onNodeWithTag("start_work_button").performClick()
-        assertEquals(1L to null, started.last())
+        assertEquals(1L, started.last())
     }
 
     @Test
@@ -151,13 +178,12 @@ class TimeTrackingScreenTest {
         )
         var showWarnings by mutableStateOf(false)
         var shown by mutableStateOf(state)
-        val answers = mutableListOf<Transport?>()
         var saved: WorkSession? = null
         compose.setContent {
             CompositionLocalProvider(LocalShowPlaceWarnings provides showWarnings) {
                 TimeTrackingScreen(
-                    shown, 0, onStartWork = { _, _ -> }, onAnswerTransport = { _, transport -> answers += transport },
-                    {}, {}, {}, {}, {}, { _, after -> saved = after }, {}, {}, {}
+                    shown, 0, onStartWork = {},
+                    {}, {}, {}, {}, { _, after -> saved = after }, {}, {}, {}
                 )
             }
         }
@@ -175,11 +201,6 @@ class TimeTrackingScreenTest {
         compose.onNodeWithTag("edit_unknown_place").assertDoesNotExist()
         compose.onNodeWithTag("save_edit_session_button").performClick()
         assertEquals(1L, saved?.locationId)
-
-        shown = state.copy(transportQuestion = session.copy(locationId = 1))
-        compose.onNodeWithTag("transport_option_CAR").performClick()
-        compose.onNodeWithTag("cancel_transport_btn").performClick()
-        assertEquals(listOf(Transport.CAR, null), answers)
     }
 
     @Test
@@ -203,8 +224,8 @@ class TimeTrackingScreenTest {
                 TimeTrackingUiState(
                     "2026-09-23", sessions = listOf(session), uncheckedSessions = listOf(session), locations = listOf(WorkLocation(1, "Office"))
                 ),
-                0, onStartWork = { _, _ -> }, onAnswerTransport = { _, _ -> },
-                {}, {}, {}, {}, {}, { _, after -> saved += after }, {}, {}, {}
+                0, onStartWork = {},
+                {}, {}, {}, {}, { _, after -> saved += after }, {}, {}, {}
             )
         }
         fun saveFrom(button: String) {

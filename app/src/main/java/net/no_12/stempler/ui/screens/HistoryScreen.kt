@@ -39,8 +39,8 @@ import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.ui.components.AbsenceCard
 import net.no_12.stempler.ui.components.AddAbsenceDialog
-import net.no_12.stempler.ui.components.COMPACT_DAY_HEIGHT
-import net.no_12.stempler.ui.components.DAY_HEIGHT
+import net.no_12.stempler.ui.components.compactDayHeight
+import net.no_12.stempler.ui.components.dayHeight
 import net.no_12.stempler.ui.components.CardSelection
 import net.no_12.stempler.ui.components.DeleteSelectionDialog
 import net.no_12.stempler.ui.components.EntrySelection
@@ -278,9 +278,10 @@ internal fun HistoryContent(
         }
     }
 
-    val collapse = remember(density) {
+    val collapsedPerWeek = dayHeight() - compactDayHeight()
+    val collapse = remember(density, collapsedPerWeek) {
         // Five weeks are typical, the exact number does not matter for the scroll feeling
-        CalendarCollapse(with(density) { ((DAY_HEIGHT - COMPACT_DAY_HEIGHT) * 5 + FILTER_HEIGHT).toPx() })
+        CalendarCollapse(with(density) { (collapsedPerWeek * 5 + FILTER_HEIGHT).toPx() })
     }
 
     val calendar = @Composable { modifier: Modifier, fraction: () -> Float ->

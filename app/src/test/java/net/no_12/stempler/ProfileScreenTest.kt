@@ -212,7 +212,7 @@ class ProfileScreenTest {
         showProfile()
         scrollTo("learn_tag_button").performClick()
         assertEquals(TagTarget.AnyPlace, tagReading.target)
-        compose.onNodeWithTag("profile_tag").assertTextEquals("Tag ans Handy halten …")
+        compose.onNodeWithTag("profile_tag").assertTextEquals("Chip ans Handy halten …")
         compose.onNodeWithTag("learn_tag_button").performClick()
         assertEquals(null, tagReading.target)
         compose.onNodeWithTag("remove_tag_button").assertDoesNotExist()
@@ -220,7 +220,7 @@ class ProfileScreenTest {
         profile = UserProfile(registeredTagUid = "04:5B:3A")
         compose.onNodeWithTag("profile_tag").assertTextEquals("04:5B:3A")
         scrollTo("remove_tag_button").performClick()
-        compose.onNodeWithTag("profile_tag").assertTextEquals("Kein Tag")
+        compose.onNodeWithTag("profile_tag").assertTextEquals("Kein Chip")
     }
 
     @Test
@@ -237,7 +237,7 @@ class ProfileScreenTest {
         compose.onNodeWithTag("location_tag").assertTextEquals("AA:BB")
         compose.onNodeWithTag("location_read_tag").performScrollTo().performClick()
         assertEquals(TagTarget.EditedLocation, tagReading.target)
-        compose.onNodeWithTag("location_tag").assertTextEquals("Tag ans Handy halten …")
+        compose.onNodeWithTag("location_tag").assertTextEquals("Chip ans Handy halten …")
         tagReading = TagReading(uidForLocation = "CC")
         compose.onNodeWithTag("location_tag").assertTextEquals("CC")
         compose.onNodeWithText("Gehört bisher zu 'Home'", substring = true).assertExists()

@@ -40,7 +40,7 @@ fun StartedWork.shortenedMessages(): String =
 fun StartedWork.messageAt(location: WorkLocation, transportation: Transport? = session.transportation): String =
     "Eingestempelt: ${location.nameWith(transportation)}" + shortenedMessages()
 
-/** Outcome of an RFID / NFC tag scan. */
+/** Outcome of an NFC tag scan. */
 sealed interface TagScanResult {
     /**
      * @property location the one the tag stands for, null if the position has to decide
@@ -103,10 +103,10 @@ class WorkRepository(private val db: WorkDatabase) {
 
         if (periodDao.getPeriods().isEmpty()) periodDao.savePeriod(WorkPeriod())
 
-        // Ensure default locations (Home and Office) as requested
+        // Ensure default locations (home and office) as requested
         if (locationDao.getAllLocationsList().none { !it.isArchived }) {
-            locationDao.saveLocation(WorkLocation(name = "Home", isHome = true))
-            locationDao.saveLocation(WorkLocation(name = "Office"))
+            locationDao.saveLocation(WorkLocation(name = "Zuhause", isHome = true))
+            locationDao.saveLocation(WorkLocation(name = "Büro"))
         }
 
         prof

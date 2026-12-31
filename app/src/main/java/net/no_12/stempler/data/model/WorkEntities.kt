@@ -14,13 +14,13 @@ import java.util.Locale
  *
  * @property displayName is also stored in the database, so it must not change without a migration
  */
-enum class Transport(val displayName: String, val emoji: String, val description: String) {
-    CAR("Auto", "🚗", "Eigenes Auto / Dienstwagen"),
-    BICYCLE("Fahrrad", "🚲", "Fahrrad / E-Bike"),
-    PASSENGER("Mitfahrt", "👥", "Bei anderen mitgefahren"),
-    MOTORCYCLE("Motorrad", "🏍️", "Motorrad / Roller"),
-    PUBLIC("Öffentliche Verkehrsmittel", "🚆", "Bahn, Bus, Tram"),
-    WALK("Zu Fuß", "🚶", "Den ganzen Weg gelaufen");
+enum class Transport(val displayName: String, val emoji: String) {
+    CAR("Auto", "🚗"),
+    BICYCLE("Fahrrad", "🚲"),
+    PASSENGER("Mitfahrt", "👥"),
+    MOTORCYCLE("Motorrad", "🏍️"),
+    PUBLIC("Öffentliche Verkehrsmittel", "🚆"),
+    WALK("Zu Fuß", "🚶");
 
     val label: String get() = "$emoji $displayName"
 }
@@ -58,7 +58,7 @@ data class WorkSession(
     val locationId: Long? = null, // null = unknown, the position did not match any location when clocking in
     val transportation: Transport? = null, // only when not from home
     val notes: String = "",
-    val triggeredByTagUid: String? = null, // RFID/NFC tag UID if stamped via RFID
+    val triggeredByTagUid: String? = null, // UID of the NFC tag if stamped with one
     val homeId: Long? = null, // the home that applied, null at home or if there was none
     val commuteTrips: CommuteTrips? = null, // null = from home and back
     val isEndEstimated: Boolean = false // clocking out was forgotten and the user has not checked the end yet

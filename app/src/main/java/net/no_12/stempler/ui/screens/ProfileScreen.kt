@@ -136,28 +136,28 @@ fun ProfileScreen(
         }
 
         item {
-            AppCard(title = "Tag ohne festen Ort", icon = Icons.Default.Nfc) {
-                HintText("Optional, z. B. für deinen Einlass-Chip: Den Arbeitsort bestimmt dann der Standort. Tags für feste Orte liest du oben beim Arbeitsort ein. Ist nirgends ein Tag hinterlegt, reagiert die App nicht auf NFC.")
+            AppCard(title = "NFC-Chip ohne festen Ort", icon = Icons.Default.Nfc) {
+                HintText("Optional, z. B. für deinen Türöffner: Den Arbeitsort bestimmt dann der Standort. Chips für feste Orte liest du oben beim Arbeitsort ein. Ist nirgends ein Chip hinterlegt, reagiert die App nicht auf NFC.")
 
                 val isReading = tagReading.target == TagTarget.AnyPlace
                 val hasTag = normalizeTagUid(profile.registeredTagUid).isNotEmpty()
                 Text(
                     when {
-                        isReading -> "Tag ans Handy halten …"
+                        isReading -> "Chip ans Handy halten …"
                         hasTag -> profile.registeredTagUid
-                        else -> "Kein Tag"
+                        else -> "Kein Chip"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.testTag("profile_tag")
                 )
                 locations.findByTag(profile.registeredTagUid)?.let {
-                    HintText("Dieser Tag gehört zu '${it.name}' und stempelt dort.")
+                    HintText("Dieser Chip gehört zu '${it.name}' und stempelt dort.")
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { if (isReading) onStopReadingTag() else onStartReadingTag(TagTarget.AnyPlace) },
                         modifier = Modifier.testTag("learn_tag_button")
-                    ) { Text(if (isReading) "Nicht einlesen" else "Tag einlesen") }
+                    ) { Text(if (isReading) "Nicht einlesen" else "Chip einlesen") }
                     if (hasTag && !isReading) {
                         OutlinedButton(onClick = onRemoveTag, modifier = Modifier.testTag("remove_tag_button")) {
                             Text("Entfernen")

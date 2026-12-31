@@ -119,7 +119,7 @@ fun PeriodSwitcher(
                         onClick = onToday,
                         enabled = isTodayEnabled,
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        modifier = Modifier.height(28.dp).testTag("${testTag}_today")
+                        modifier = Modifier.heightIn(min = 28.dp).testTag("${testTag}_today")
                     ) { Text("Heute") }
                 }
             }

@@ -49,13 +49,13 @@ class PlaceSuggestionTest {
         DevicePosition.allow()
         moveTo(HOME)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitForText("Per Standort erkannt: Home")
+            waitForText("Per Standort erkannt: Zuhause")
             compose.onNodeWithTag("allow_location_button").assertDoesNotExist()
 
             scenario.moveToState(Lifecycle.State.CREATED)
             moveTo(OFFICE)
             scenario.moveToState(Lifecycle.State.RESUMED)
-            waitForText("Per Standort erkannt: Office")
+            waitForText("Per Standort erkannt: Büro")
 
             // Somewhere else the app does not guess
             scenario.moveToState(Lifecycle.State.CREATED)
