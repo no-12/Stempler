@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.repository.WorkRepository
+import net.no_12.stempler.location.ClockIn
 import net.no_12.stempler.location.LocationHelper
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.ui.MainViewModel
@@ -32,17 +33,18 @@ class AppContainer(context: Context) {
     val repository = WorkRepository(WorkDatabase.getDatabase(context))
     private val notifier = Notifier(context)
     private val placeSuggester = PlaceSuggester(LocationHelper(context), repository, scope)
+    private val clockIn = ClockIn(repository, placeSuggester, scope)
     private val tagReader = TagReader(context)
     private val themeSetting = ThemeSetting(context)
 
     val viewModelFactory: ViewModelProvider.Factory = viewModelFactory {
         initializer {
             MainViewModel(
-                repository, placeSuggester, tagReader, notifier, themeSetting.mode,
+                repository, placeSuggester, clockIn, tagReader, notifier, themeSetting.mode,
                 setTagScanEnabled = { NfcScanComponent.setEnabled(context, enabled = it) }
             )
         }
-        initializer { TimeTrackingViewModel(repository, placeSuggester, notifier) }
+        initializer { TimeTrackingViewModel(repository, placeSuggester, clockIn, notifier) }
         initializer { HistoryViewModel(repository, notifier) }
         initializer { EntryEditViewModel(repository, notifier) }
         initializer { BackupViewModel(repository, BackupFile(context), placeSuggester, notifier) }

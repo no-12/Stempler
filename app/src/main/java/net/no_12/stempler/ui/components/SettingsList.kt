@@ -52,6 +52,7 @@ fun SettingsRow(
     details: String,
     onEdit: () -> Unit,
     testTag: String,
+    warning: String? = null,
     action: (@Composable () -> Unit)? = null
 ) {
     Surface(
@@ -81,6 +82,7 @@ fun SettingsRow(
                 }
                 Text(summary, style = MaterialTheme.typography.bodyMedium)
                 HintText(details)
+                warning?.let { ErrorText(it) }
             }
             action?.invoke()
         }

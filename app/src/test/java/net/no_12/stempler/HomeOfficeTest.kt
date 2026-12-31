@@ -10,6 +10,8 @@ import androidx.compose.ui.test.performClick
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Rule
+import org.junit.Assert.assertTrue
+import net.no_12.stempler.domain.Commutes
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -72,6 +74,19 @@ class HomeOfficeTest {
     }
 
     @Test
+    fun `work at an unknown location is neither home nor primary workplace`() {
+        val unknown = session(4, 1).copy(locationId = null)
+        val noPrimary = WorkSchedule(listOf(WorkPeriod()))
+        fun summary(schedule: WorkSchedule, vararg sessions: WorkSession) =
+            HomeOffice.summarize(sessions.toList(), locations, schedule, "2026-01-01", "2026-12-31")
+        listOf(schedule, noPrimary).forEach {
+            assertEquals(counts, summary(it, session(2, 7), unknown))
+            assertEquals(HomeOfficeSummary(0, 0), summary(it, unknown))
+            assertTrue(Commutes.summarize(listOf(unknown), locations, emptyList(), it, "2026-01-01", "2026-12-31").isEmpty())
+        }
+    }
+
+    @Test
     fun `only days of the selected time are counted`() {
         val sessions = listOf("2025-12-31", "2026-01-01", "2026-01-31", "2026-02-01", "2026-12-31", "2027-01-01")
             .map { session(2, 8, it) }.toTypedArray()
@@ -82,7 +97,8 @@ class HomeOfficeTest {
     @Test
     fun `card explains what does not count`() {
         var summary by mutableStateOf(HomeOfficeSummary(1, 0))
-        compose.setContent { WorkplacesCard(emptyList(), summary, hasPrimaryWorkplace = false) }
+        var unknownDays by mutableStateOf(0)
+        compose.setContent { WorkplacesCard(emptyList(), summary, hasPrimaryWorkplace = false, unknownPlaceDays = unknownDays) }
         compose.onNodeWithText("1 Tag").assertExists()
         compose.onNodeWithText("Für die Homeoffice-Pauschale: ", substring = true).assertDoesNotExist()
         // Nothing to set without any workplace but home
@@ -99,5 +115,11 @@ class HomeOfficeTest {
         summary = HomeOfficeSummary(0, 0)
         compose.onNodeWithTag("home_office_row").assertDoesNotExist()
         compose.onNodeWithText("Keine Arbeitstage in diesem Zeitraum.").assertExists()
+        compose.onNodeWithTag("unknown_place_row").assertDoesNotExist()
+
+        unknownDays = 3
+        compose.onNodeWithText("Arbeitsort unbekannt").assertExists()
+        compose.onNodeWithText("3 Tage").assertExists()
+        compose.onNodeWithText("Keine Arbeitstage in diesem Zeitraum.").assertDoesNotExist()
     }
 }

@@ -20,7 +20,7 @@ object HomeOffice {
 
     /**
      * A day counts if more than half of its working time was at home and the primary workplace was not visited.
-     * Other places, e.g. a customer, may be visited.
+     * Other places, e.g. a customer, may be visited. An unknown location counts as one of them.
      */
     fun summarize(
         sessions: List<WorkSession>,
@@ -37,7 +37,7 @@ object HomeOffice {
             val atHome = day.filter { it.locationId in homeIds }.sumOf { it.netMinutes() }
             val total = day.sumOf { it.netMinutes() }
             val primaryId = schedule.settingsAt(date).primaryWorkplaceId
-            atHome * 2 > total && day.none { it.locationId == primaryId }
+            atHome * 2 > total && (primaryId == null || day.none { it.locationId == primaryId })
         }
         return HomeOfficeSummary(days = counting, otherDays = daysAtHome.size - counting)
     }

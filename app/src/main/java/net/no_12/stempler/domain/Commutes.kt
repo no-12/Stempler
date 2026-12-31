@@ -70,6 +70,10 @@ data class CommuteSummary(
 
 fun formatDays(days: Int): String = if (days == 1) "1 Tag" else "$days Tage"
 
+/** On how many days the location of some work is unknown. */
+fun unknownPlaceDays(sessions: List<WorkSession>, from: String, to: String): Int =
+    sessions.filter { it.date in from..to && it.locationId == null }.distinctBy { it.date }.size
+
 object Commutes {
     /** All sessions of one day at the same place, they are one commute. */
     private class Day(sessions: List<WorkSession>) {
@@ -96,7 +100,7 @@ object Commutes {
         to: String
     ): List<CommuteSummary> {
         val locationsById = locations.associateBy { it.id }
-        return sessions.filter { it.date in from..to }
+        return sessions.filter { it.date in from..to && it.locationId != null }
             .groupBy { Triple(it.locationId, it.homeId, schedule.settingsAt(it.date).primaryWorkplaceId == it.locationId) }
             .mapNotNull { (key, group) ->
                 val (locationId, homeId, isPrimary) = key

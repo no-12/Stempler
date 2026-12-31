@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import net.no_12.stempler.data.repository.TagScanResult
 import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.data.repository.shortenedMessages
+import net.no_12.stempler.data.repository.messageAt
+import net.no_12.stempler.location.ClockIn
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.ui.theme.ThemeMode
 import net.no_12.stempler.nfc.TagScanFilter
@@ -22,6 +23,7 @@ import net.no_12.stempler.util.TimeUtils
 class MainViewModel(
     private val repository: WorkRepository,
     private val placeSuggester: PlaceSuggester,
+    private val clockIn: ClockIn,
     private val tagReader: TagReader,
     private val notifier: Notifier,
     val themeMode: StateFlow<ThemeMode>,
@@ -73,25 +75,22 @@ class MainViewModel(
     }
 
     private suspend fun stamp(tagUid: String) {
-        val result = repository.handleTagScan(tagUid, placeSuggester::suggestNow)
-        val message = when (result) {
-            is TagScanResult.Started ->
-                "RFID-Tag erkannt: $tagUid\nEingestempelt: ${result.location.nameWith(result.work.session.transportation)}" +
-                    result.work.shortenedMessages() +
-                    result.forgotten?.let { "\nAusstempeln vergessen: Bitte das Ende vom ${TimeUtils.formatShortDate(it.date)} prüfen" }.orEmpty()
-            TagScanResult.Resumed -> "RFID-Tag erkannt: $tagUid\nPause beendet"
-            TagScanResult.Stopped -> "RFID-Tag erkannt: $tagUid\nAusgestempelt und Feierabend!"
-            TagScanResult.UnknownTag -> return
-        }
+        val result = repository.handleTagScan(tagUid)
+        if (result == TagScanResult.UnknownTag) return
         notifier.vibrate()
-        notifier.show(message)
-
-        // The stamp must not wait for the position, so an unknown one is looked up afterwards
-        if (result is TagScanResult.Started && !result.isPlaceFixedByTag) {
-            val place = placeSuggester.suggestAtDevice() ?: return
-            if (repository.correctLocation(result.work.session, place)) {
-                notifier.show("Arbeitsort per Standort angepasst: ${place.name}")
-            }
+        val message = when (result) {
+            is TagScanResult.Started -> clockedIn(result)
+            TagScanResult.Resumed -> "Pause beendet"
+            else -> "Ausgestempelt und Feierabend!"
         }
+        notifier.show("RFID-Tag erkannt: $tagUid\n$message")
+    }
+
+    /** Without a fixed location of the tag this may take several seconds. */
+    private suspend fun clockedIn(result: TagScanResult.Started): String {
+        val message = result.location?.let(result.work::messageAt)
+            ?: clockIn.locate(result.work, repository.getProfileDirect().defaultTransportation).message
+        return message + result.forgotten
+            ?.let { "\nAusstempeln vergessen: Bitte das Ende vom ${TimeUtils.formatShortDate(it.date)} prüfen" }.orEmpty()
     }
 }

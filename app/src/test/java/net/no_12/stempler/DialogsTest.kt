@@ -53,6 +53,19 @@ class DialogsTest {
     }
 
     @Test
+    fun `an entry with an unknown location can be changed otherwise`() {
+        val session = WorkSession(1, "1970-01-01", 0, 8 * 3_600_000L)
+        var saved: WorkSession? = null
+        val locations = listOf(WorkLocation(1, "Office"), WorkLocation(2, "Home", isHome = true))
+        compose.setContent { EditSessionDialog(session, listOf(session), locations, onDismiss = {}, onSave = { saved = it }) }
+        // Nothing to say about the way to an unknown location
+        compose.onNodeWithTag("edit_trips_differ").assertDoesNotExist()
+        compose.onNodeWithTag("edit_pause_input").performScrollTo().performTextReplacement("30")
+        compose.onNodeWithTag("save_edit_session_button").performClick()
+        assertEquals(session.copy(pauseDurationMinutes = 30), saved)
+    }
+
+    @Test
     fun `date and time are changed with pickers`() {
         val session = WorkSession(id = 1, date = "1970-01-01", startTimeMillis = 0, endTimeMillis = 8 * 3_600_000L, locationId = 1)
         var saved: WorkSession? = null

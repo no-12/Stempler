@@ -14,7 +14,8 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 ## Funktionen
 
 **Stempeluhr**
-- Ein- und Ausstempeln und Pausen per Knopf oder NFC. Der Arbeitsort wird bei jedem Öffnen anhand des Standorts vorgeschlagen, sofern dieser freigegeben ist.
+- Ein- und Ausstempeln und Pausen per Knopf oder NFC. Beim Einstempeln bestimmt die App den Standort und trägt den nächsten Arbeitsort im Umkreis von 500 m ein. Die Ungenauigkeit der Ortung kommt dazu. Ein selbst gewählter Ort oder der feste Ort eines NFC-Tags gilt immer.
+- Arbeitsort unbekannt: Ist kein Ort in der Nähe oder der Standort nach 10 Sekunden nicht bestimmbar, bleibt der Ort offen. Das steht überall als Warnung, bis man ihn nachträgt. Orte ohne Koordinaten werden nicht erkannt.
 - Jeder Arbeitsort kann einen eigenen NFC-Tag haben, dazu gibt es einen Tag ohne festen Ort. Unbekannte Tags werden ignoriert.
 - Ausstempeln vergessen: Läuft ein Eintrag länger als 16 Stunden, beginnt der nächste Scan einen neuen Eintrag. Der alte endet mit Beginn der offenen Pause oder nach der Sollzeit und bleibt markiert, bis man das geschätzte Ende bestätigt oder korrigiert.
 
@@ -51,6 +52,8 @@ Danach zeigt die Übersicht je Monat und Jahr:
 | Erste Tätigkeitsstätte | Tage mit Hin- und Rückweg, aufgeteilt nach Transportmittel. Einfache Strecke in vollen Kilometern. Tage mit nur einer Richtung stehen getrennt. |
 | Homeoffice | Für die Pauschale zählen Tage, an denen mehr als die Hälfte der Arbeitszeit zu Hause lag und die erste Tätigkeitsstätte nicht besucht wurde. |
 | Auswärtige Arbeitsorte | Tage und einfache Strecke, aufgeteilt nach Transportmittel. |
+
+Tage mit unbekanntem Arbeitsort stehen in einer eigenen Zeile. Sie zählen weder als Arbeitsweg noch als Homeoffice, bis der Ort nachgetragen ist.
 
 Rechts neben jedem Ort stehen alle Arbeitstage dort. Weicht die Zahl für die Steuer davon ab, steht sie darunter.
 

@@ -1,11 +1,11 @@
 package net.no_12.stempler
 
 import androidx.compose.ui.test.onNodeWithText
-import net.no_12.stempler.location.SuggestionBasis
-import net.no_12.stempler.location.PlaceSuggestion
+import net.no_12.stempler.location.DevicePlace
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.Transport
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.Composable
@@ -52,7 +52,7 @@ class TimeTrackingScreenTest {
             sessions = sessions, todaySessions = sessions, schedule = WorkSchedule(listOf(period)), todayAbsences = absences
         ),
         liveDurationSeconds = liveSeconds,
-        onStartWork = { _, _ -> }, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onEndForgottenWork = { endedForgotten++ }, onSimulateRfid = {},
+        onStartWork = { _, _ -> }, onAnswerTransport = { _, _ -> }, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onEndForgottenWork = { endedForgotten++ }, onSimulateRfid = {},
         onUpdateSession = { _, _ -> }, onDeleteSession = {}, onDeleteAbsence = { deletedAbsence = it }, onRefreshLocation = {}
     )
 
@@ -113,21 +113,66 @@ class TimeTrackingScreenTest {
     }
 
     @Test
-    fun `a suggestion that arrives late does not change where the user clocks in`() {
+    fun `without a choice work starts at once and the position decides`() {
         val places = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"))
-        var suggestion by mutableStateOf<PlaceSuggestion?>(null)
-        var started: Pair<Long, Transport?>? = null
+        var suggestion by mutableStateOf<DevicePlace?>(DevicePlace.Known(places[1]))
+        val started = mutableListOf<Pair<Long?, Transport?>>()
         compose.setContent {
             TimeTrackingScreen(
                 TimeTrackingUiState("2026-09-22", locations = places, suggestion = suggestion), 0,
-                onStartWork = { location, transport -> started = location.id to transport },
+                onStartWork = { location, transport -> started += location?.id to transport }, onAnswerTransport = { _, _ -> },
                 {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}
             )
         }
+        compose.onNodeWithText("Per Standort erkannt: Office").assertExists()
         compose.onNodeWithTag("start_work_button").performClick()
-        suggestion = PlaceSuggestion(1, SuggestionBasis.POSITION)
+        assertEquals(listOf<Pair<Long?, Transport?>>(null to null), started)
+
+        // A place that was chosen stays, no matter what the position says
+        compose.onNodeWithTag("select_workplace_Office").performClick()
+        compose.onNodeWithTag("start_work_button").performClick()
+        suggestion = DevicePlace.Known(places[0])
         compose.onNodeWithText("Auto", substring = true).performClick()
-        assertEquals(2L to Transport.CAR, started)
+        assertEquals(2L to Transport.CAR, started.last())
+        compose.onNodeWithTag("select_workplace_Home").performClick()
+        compose.onNodeWithTag("start_work_button").performClick()
+        assertEquals(1L to null, started.last())
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp") // text fields of dialogs never settle on wider screens in Robolectric
+    fun `an unknown location is a warning and can be added`() {
+        val session = WorkSession(1, "2026-09-22", System.currentTimeMillis() - 3_600_000L)
+        val state = TimeTrackingUiState(
+            "2026-09-22", activeSession = session, sessions = listOf(session), todaySessions = listOf(session),
+            locations = listOf(WorkLocation(1, "Office")), locatingIds = setOf(1)
+        )
+        var shown by mutableStateOf(state)
+        val answers = mutableListOf<Transport?>()
+        var saved: WorkSession? = null
+        compose.setContent {
+            TimeTrackingScreen(
+                shown, 0, onStartWork = { _, _ -> }, onAnswerTransport = { _, transport -> answers += transport },
+                {}, {}, {}, {}, {}, { _, after -> saved = after }, {}, {}, {}
+            )
+        }
+        // No warning yet
+        compose.onNodeWithText("Arbeit läuft: Standort wird bestimmt …").assertExists()
+        compose.onNodeWithTag("unknown_place_card").assertDoesNotExist()
+
+        shown = state.copy(locatingIds = emptySet())
+        compose.onNodeWithText("Arbeit läuft: Arbeitsort unbekannt").assertExists()
+        compose.onNodeWithTag("choose_unknown_place").performClick()
+        compose.onNodeWithTag("edit_unknown_place").assertExists()
+        compose.onNodeWithTag("edit_chip_Office").performScrollTo().performClick()
+        compose.onNodeWithTag("edit_unknown_place").assertDoesNotExist()
+        compose.onNodeWithTag("save_edit_session_button").performClick()
+        assertEquals(1L, saved?.locationId)
+
+        shown = state.copy(transportQuestion = session.copy(locationId = 1))
+        compose.onNodeWithTag("transport_option_CAR").performClick()
+        compose.onNodeWithTag("cancel_transport_btn").performClick()
+        assertEquals(listOf(Transport.CAR, null), answers)
     }
 
     @Test

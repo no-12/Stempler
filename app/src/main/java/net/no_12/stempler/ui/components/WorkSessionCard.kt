@@ -22,9 +22,14 @@ import net.no_12.stempler.data.model.commuteDistance
 import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.domain.workedTime
 
+/** Instead of the location while the position is being determined. */
+const val LOCATING_TEXT = "Standort wird bestimmt …"
+
 /**
  * Shared card component for displaying and editing recorded work sessions.
  * Used identically in both the punch clock view (Stempeluhr) and the calendar view (Kalender).
+ *
+ * @param isLocating whether an unknown location is about to be found
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -36,7 +41,8 @@ fun WorkSessionCard(
     onEdit: (WorkSession) -> Unit,
     onDelete: (WorkSession) -> Unit,
     modifier: Modifier = Modifier,
-    selection: CardSelection? = null
+    selection: CardSelection? = null,
+    isLocating: Boolean = false
 ) {
     val workedTime = session.workedTime(roundingMode)
 
@@ -52,17 +58,22 @@ fun WorkSessionCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.weight(1f, fill = false)
             ) {
-                Icon(
-                    imageVector = Icons.Default.LocationOn,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp).align(Alignment.CenterVertically)
-                )
-                Text(
-                    text = locations.firstOrNull { it.id == session.locationId }?.name.orEmpty(),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                if (session.locationId == null && !isLocating) {
+                    UnknownPlace()
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp).align(Alignment.CenterVertically)
+                    )
+                    Text(
+                        text = if (session.locationId == null) LOCATING_TEXT
+                        else locations.firstOrNull { it.id == session.locationId }?.name.orEmpty(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 val distanceText = locations.commuteDistance(session, roadDistances)
                     ?.takeIf { session.commuteTrips != CommuteTrips.NONE }?.text
                 listOfNotNull(distanceText, session.commuteTrips?.label).forEach {

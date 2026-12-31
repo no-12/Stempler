@@ -52,7 +52,7 @@ class NfcStartTest {
 
     @Test
     fun `the message about clocking in is shown`() {
-        startByTag().use { waitForText("Eingestempelt: Office") }
+        startByTag().use { waitForText("Eingestempelt, Arbeitsort unbekannt: Standort nicht freigegeben") }
     }
 
     @Test
@@ -67,7 +67,7 @@ class NfcStartTest {
             waitForText("Geschätztes Ende")
             compose.onNodeWithTag("confirm_estimated_end_1").performScrollTo().performClick()
             compose.waitUntil(20_000) { compose.onAllNodesWithTag("estimated_end_card_1").fetchSemanticsNodes().isEmpty() }
-            waitForText("Arbeit läuft: Office")
+            waitForText("Arbeit läuft: Arbeitsort unbekannt")
         }
     }
 }

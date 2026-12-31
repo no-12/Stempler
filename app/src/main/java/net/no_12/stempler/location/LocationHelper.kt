@@ -9,6 +9,9 @@ import android.os.CancellationSignal
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import net.no_12.stempler.data.model.WorkLocation
@@ -37,7 +40,7 @@ class LocationHelper(private val context: Context) {
             .minByOrNull { it.accuracy }
     }
 
-    /** Recent position or, if there is none, a newly determined one. May take several seconds. */
+    /** Recent position or, if there is none, a newly determined one. Null after [REQUEST_TIMEOUT_MILLIS] at the latest. */
     suspend fun currentLocation(): Location? {
         recentLocation()?.let { return it }
         if (!context.hasLocationPermission()) return null
@@ -48,8 +51,11 @@ class LocationHelper(private val context: Context) {
             if (context.isGranted(android.Manifest.permission.ACCESS_FINE_LOCATION)) add(LocationManager.GPS_PROVIDER)
         }
         val enabled = locationManager?.getProviders(true).orEmpty()
-        return providers.filter { it in enabled }.firstNotNullOfOrNull { provider ->
-            withTimeoutOrNull(REQUEST_TIMEOUT_MILLIS) { requestLocation(provider) }
+        // All at once, so that one without reception does not use up the time of the others
+        return withTimeoutOrNull(REQUEST_TIMEOUT_MILLIS) {
+            channelFlow {
+                providers.filter { it in enabled }.forEach { launch { requestLocation(it)?.let { position -> send(position) } } }
+            }.firstOrNull()
         }
     }
 
@@ -71,17 +77,10 @@ class LocationHelper(private val context: Context) {
 
     companion object {
         private const val MAX_AGE_MILLIS = 2 * 60_000L
-        private const val REQUEST_TIMEOUT_MILLIS = 8_000L
+        private const val REQUEST_TIMEOUT_MILLIS = 10_000L
 
         /** Radius around a saved location in which the user counts as being there. */
         private const val MAX_DISTANCE_METERS = 500f
-
-        /**
-         * The closest saved location near [position]. Falls back to the first location that
-         * is not home if the position is unknown or no saved location is nearby.
-         */
-        fun suggestLocation(locations: List<WorkLocation>, position: Location?): WorkLocation =
-            position?.let { nearbyLocation(locations, it) } ?: locations.firstOrNull { !it.isHome } ?: locations.first()
 
         /** The closest saved location near [position], or null if there is none. */
         fun nearbyLocation(locations: List<WorkLocation>, position: Location): WorkLocation? =

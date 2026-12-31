@@ -139,7 +139,7 @@ fun StatisticsScreen(
 
         if (report.weekDays.isNotEmpty()) item { WeekDaysCard(report.weekDays) }
 
-        item { WorkplacesCard(report.commutes, report.homeOffice, report.hasPrimaryWorkplace) }
+        item { WorkplacesCard(report.commutes, report.homeOffice, report.hasPrimaryWorkplace, report.unknownPlaceDays) }
 
         // Export / Share Button
         item {

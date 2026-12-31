@@ -47,4 +47,25 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-internal val MIGRATIONS = arrayOf(MIGRATION_1_2)
+/** The location of a session may be unknown. */
+private val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE `work_sessions_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, " +
+                "`startTimeMillis` INTEGER NOT NULL, `endTimeMillis` INTEGER, `pauseDurationMinutes` INTEGER NOT NULL, " +
+                "`currentPauseStartMillis` INTEGER, `locationId` INTEGER, `transportation` TEXT, `notes` TEXT NOT NULL, " +
+                "`triggeredByTagUid` TEXT, `homeId` INTEGER, `commuteTrips` TEXT, `isEndEstimated` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`locationId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , " +
+                "FOREIGN KEY(`homeId`) REFERENCES `work_locations`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )"
+        )
+        val columns = "id, date, startTimeMillis, endTimeMillis, pauseDurationMinutes, currentPauseStartMillis, locationId, " +
+            "transportation, notes, triggeredByTagUid, homeId, commuteTrips, isEndEstimated"
+        db.execSQL("INSERT INTO work_sessions_new ($columns) SELECT $columns FROM work_sessions")
+        db.execSQL("DROP TABLE work_sessions")
+        db.execSQL("ALTER TABLE work_sessions_new RENAME TO work_sessions")
+        db.execSQL("CREATE INDEX `index_work_sessions_locationId` ON `work_sessions` (`locationId`)")
+        db.execSQL("CREATE INDEX `index_work_sessions_homeId` ON `work_sessions` (`homeId`)")
+    }
+}
+
+internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)

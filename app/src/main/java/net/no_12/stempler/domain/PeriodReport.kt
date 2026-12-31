@@ -3,6 +3,7 @@ package net.no_12.stempler.domain
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.RoundingMode
+import net.no_12.stempler.data.model.UNKNOWN_PLACE
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.Dates
@@ -26,6 +27,7 @@ data class PeriodReport(
     val weekDays: List<DayHours>,
     val commutes: List<CommuteSummary>,
     val homeOffice: HomeOfficeSummary,
+    val unknownPlaceDays: Int,
     val hasPrimaryWorkplace: Boolean
 ) {
     /** To share with others. */
@@ -46,6 +48,7 @@ data class PeriodReport(
                 appendLine("\nHomeoffice: ${formatDays(homeOffice.totalDays)}")
                 homeOffice.detail?.let { appendLine("  $it") }
             }
+            if (unknownPlaceDays > 0) appendLine("\n$UNKNOWN_PLACE: ${formatDays(unknownPlaceDays)}")
         }
 
     private fun StringBuilder.appendCommutes(title: String, commutes: List<CommuteSummary>) {
@@ -80,6 +83,7 @@ data class PeriodReport(
                 weekDays = if (isWeek) dayHours(sessions, absences, schedule, from, to) else emptyList(),
                 commutes = Commutes.summarize(sessions, locations, roadDistances, schedule, from, to),
                 homeOffice = HomeOffice.summarize(sessions, locations, schedule, from, to),
+                unknownPlaceDays = unknownPlaceDays(sessions, from, to),
                 hasPrimaryWorkplace = schedule.hasPrimaryWorkplace(from, to)
             )
         }
