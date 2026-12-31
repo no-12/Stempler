@@ -139,6 +139,7 @@ class TimeTrackingViewModel(
 
     /** @param location chosen by the user, null to find it by the position */
     fun startWork(location: WorkLocation?, transportation: Transport?) {
+        val shown = (placeSuggester.suggestion.value as? DevicePlace.Known)?.location
         viewModelScope.launch {
             val work = repository.startWork(location?.id, transportation = transportation) ?: return@launch
             notifier.vibrate()
@@ -146,7 +147,7 @@ class TimeTrackingViewModel(
                 notifier.show(work.messageAt(location))
                 return@launch
             }
-            val result = clockIn.locate(work)
+            val result = clockIn.locate(work, shown = shown)
             if (result.needsTransport) transportQuestionId.value = work.session.id
             notifier.show(result.message)
         }

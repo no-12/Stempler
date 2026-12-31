@@ -192,4 +192,30 @@ class TimeTrackingScreenTest {
         compose.onNodeWithTag("end_forgotten_work").performClick()
         assertEquals(1, endedForgotten)
     }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp") // text fields of dialogs never settle on wider screens in Robolectric
+    fun `adding the location does not confirm an estimated end`() {
+        val session = WorkSession(1, "2026-09-22", 0, 8 * 3_600_000L, isEndEstimated = true)
+        val saved = mutableListOf<WorkSession>()
+        compose.setContent {
+            TimeTrackingScreen(
+                TimeTrackingUiState(
+                    "2026-09-23", sessions = listOf(session), uncheckedSessions = listOf(session), locations = listOf(WorkLocation(1, "Office"))
+                ),
+                0, onStartWork = { _, _ -> }, onAnswerTransport = { _, _ -> },
+                {}, {}, {}, {}, {}, { _, after -> saved += after }, {}, {}, {}
+            )
+        }
+        fun saveFrom(button: String) {
+            compose.onNodeWithTag("time_tracking_screen").performScrollToNode(hasTestTag(button))
+            compose.onNodeWithTag(button).performClick()
+            compose.onNodeWithTag("edit_chip_Office").performScrollTo().performClick()
+            compose.onNodeWithTag("save_edit_session_button").performClick()
+        }
+        saveFrom("edit_estimated_end_1")
+        saveFrom("choose_unknown_place")
+        assertEquals(listOf(false, true), saved.map { it.isEndEstimated })
+        assertEquals(listOf<Long?>(1, 1), saved.map { it.locationId })
+    }
 }

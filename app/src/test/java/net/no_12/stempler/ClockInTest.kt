@@ -17,6 +17,7 @@ import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.location.ClockIn
+import net.no_12.stempler.location.DevicePlace
 import net.no_12.stempler.location.LocationHelper
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.ui.Notifier
@@ -162,5 +163,54 @@ class ClockInTest {
         waitUntil { state?.backupFailure == "Ordner weg" }
         autoBackup.value = autoBackup.value.copy(lastSuccess = now - 2 * day)
         waitUntil { state?.backupFailure == null }
+    }
+
+    private fun waitForTimeout() {
+        waitUntil { state?.locatingIds?.isNotEmpty() == true }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11))
+        waitUntil { messages.isNotEmpty() }
+    }
+
+    @Test
+    fun `a new position counts more than one from the way to work`() {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(5))
+        DevicePosition.wasAt(DevicePosition.ELSEWHERE, ageSeconds = 90)
+        viewModel.startWork(null, null)
+        waitUntil { state?.locatingIds?.isNotEmpty() == true }
+        assertTrue(messages.isEmpty())
+        DevicePosition.moveTo(DevicePosition.OFFICE)
+        waitUntil { messages.isNotEmpty() }
+        assertEquals("Eingestempelt: Office", messages.single())
+    }
+
+    @Test
+    fun `an imprecise position does not decide`() {
+        DevicePosition.moveTo(DevicePosition.OFFICE, accuracy = 6000f)
+        start("Eingestempelt, Arbeitsort unbekannt: Standort zu ungenau")
+        assertNull(session().locationId)
+    }
+
+    @Test
+    fun `the location shown as recognized counts if there is no reception anymore`() {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(5))
+        DevicePosition.moveTo(DevicePosition.OFFICE)
+        placeSuggester.refresh()
+        waitUntil { state?.suggestion is DevicePlace.Known }
+        // Too old to be used by itself
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(3))
+        viewModel.startWork(null, null)
+        waitForTimeout()
+        assertEquals("Eingestempelt: Office", messages.single())
+    }
+
+    @Test
+    fun `an old suggestion is not shown while the position is determined again`() {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(5))
+        DevicePosition.moveTo(DevicePosition.OFFICE)
+        placeSuggester.refresh()
+        waitUntil { state?.suggestion is DevicePlace.Known }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(3))
+        placeSuggester.refresh()
+        assertNull(placeSuggester.suggestion.value)
     }
 }

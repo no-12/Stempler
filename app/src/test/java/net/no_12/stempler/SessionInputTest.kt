@@ -131,4 +131,12 @@ class SessionInputTest {
             assertEquals(value, parseDecimal(shown)!!, 1e-11)
         }
     }
+
+    @Test
+    fun `an estimated end is only confirmed by changing it`() {
+        val session = SessionInput("2026-06-01", "08:00", null, "16:00", "0").toSession(null).copy(isEndEstimated = true)
+        val input = SessionInput.from(session)
+        assertEquals(true, input.copy(pauseMinutes = "30").applyTo(session.copy(locationId = 2)).isEndEstimated)
+        assertEquals(false, input.copy(endTime = "17:00").applyTo(session).isEndEstimated)
+    }
 }

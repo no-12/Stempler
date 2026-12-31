@@ -176,13 +176,13 @@ fun TimeTrackingScreen(
         items(state.uncheckedSessions, key = { "unchecked_${it.id}" }) { session ->
             EstimatedEndCard(
                 session = session,
-                onEdit = { entryEdit.toEdit = session },
+                onEdit = { entryEdit.edit(session, isCheckingEnd = true) },
                 onConfirm = { onUpdateSession(session, session.copy(isEndEstimated = false)) }
             )
         }
 
         if (showPlaceWarnings && state.unknownPlaceSessions.isNotEmpty()) {
-            item { UnknownPlaceCard(state.unknownPlaceSessions, onChoose = { entryEdit.toEdit = it }) }
+            item { UnknownPlaceCard(state.unknownPlaceSessions, onChoose = { entryEdit.edit(it) }) }
         }
 
         state.backupFailure?.let { item { BackupWarningCard(it) } }
@@ -490,7 +490,7 @@ fun TimeTrackingScreen(
                     locations = locations,
                     roadDistances = roadDistances,
                     roundingMode = period.roundingMode,
-                    onEdit = { entryEdit.toEdit = it },
+                    onEdit = { entryEdit.edit(it) },
                     onDelete = { entryEdit.toDelete = it },
                     isLocating = session.id in state.locatingIds
                 )

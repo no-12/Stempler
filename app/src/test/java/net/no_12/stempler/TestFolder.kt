@@ -24,6 +24,9 @@ class TestFolder(val directory: File) {
         directory.mkdirs()
         FolderProvider.root = directory.parentFile!!
         FolderProvider.isFull = false
+        FolderProvider.isBroken = false
+        FolderProvider.maxBytes = Int.MAX_VALUE
+        FolderProvider.isLoading = false
         Robolectric.buildContentProvider(FolderProvider::class.java).create(
             ProviderInfo().apply { authority = AUTHORITY }
         )
@@ -42,8 +45,12 @@ class FolderProvider : ContentProvider() {
     private fun file(id: String) = File(root, id.removePrefix("primary:"))
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, arguments: Array<out String>?, order: String?): Cursor {
-        if (!file(uri).exists()) throw FileNotFoundException("$uri")
-        return MatrixCursor(projection).apply { addRow(arrayOf(DocumentsContract.getDocumentId(uri))) }
+        val id = DocumentsContract.getDocumentId(uri)
+        val names = file(uri).list() ?: throw FileNotFoundException("$uri")
+        return MatrixCursor(projection).apply {
+            if (isLoading) extras = Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) }
+            else names.forEach { addRow(arrayOf("$id/$it")) }
+        }
     }
 
     override fun call(method: String, argument: String?, extras: Bundle?): Bundle? {
@@ -65,6 +72,9 @@ class FolderProvider : ContentProvider() {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         if (isFull && "w" in mode) throw FileNotFoundException("No space left on device")
+        if (isBroken) throw IllegalStateException("Not one of the documented exceptions")
+        // As if the storage was full before the end
+        if (mode == "r" && file(uri).length() > maxBytes) file(uri).writeText(file(uri).readText().take(maxBytes))
         return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.parseMode(mode))
     }
 
@@ -76,5 +86,10 @@ class FolderProvider : ContentProvider() {
     companion object {
         lateinit var root: File
         var isFull = false
+        var isBroken = false
+        var maxBytes = Int.MAX_VALUE
+
+        /** Whether files can be missing in the list. */
+        var isLoading = false
     }
 }

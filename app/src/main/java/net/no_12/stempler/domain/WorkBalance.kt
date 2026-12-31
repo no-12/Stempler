@@ -146,15 +146,18 @@ object WorkBalance {
             put(date(12, 26), "2. Weihnachtstag")
 
             if (state in setOf(BW, BY, ST)) put(date(1, 6), "Heilige Drei Könige")
-            if (state in setOf(BE, MV)) put(date(3, 8), "Internationaler Frauentag")
+            if ((state == BE && year >= 2019) || (state == MV && year >= 2023)) put(date(3, 8), "Internationaler Frauentag")
             if (state == BB) {
                 put(easterPlus(0), "Ostersonntag")
                 put(easterPlus(49), "Pfingstsonntag")
             }
             if (state in setOf(BW, BY, HE, NW, RP, SL)) put(easterPlus(60), "Fronleichnam")
             if (state == SL) put(date(8, 15), "Mariä Himmelfahrt")
-            if (state == TH) put(date(9, 20), "Weltkindertag")
-            if (state in setOf(BB, HB, HH, MV, NI, SN, ST, SH, TH)) put(date(10, 31), "Reformationstag")
+            if (state == TH && year >= 2019) put(date(9, 20), "Weltkindertag")
+            if (
+                state in setOf(BB, MV, SN, ST, TH) || (state in setOf(HB, HH, NI, SH) && year >= 2018) ||
+                year == 2017 // everywhere, for the 500th anniversary
+            ) put(date(10, 31), "Reformationstag")
             if (state in setOf(BW, BY, NW, RP, SL)) put(date(11, 1), "Allerheiligen")
             if (state == SN) put(repentanceDay(year), "Buß- und Bettag")
 

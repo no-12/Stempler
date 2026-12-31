@@ -299,8 +299,8 @@ class TagScanTest {
         assertEquals(TagScanResult.Stopped, scan("04:5B"))
         assertTrue(sessions().none { it.endTimeMillis == null })
 
-        // Editing or confirming the end removes the mark
-        repository.updateSession(ended, SessionInput.from(ended).applyTo(ended))
+        // Confirming the end removes the mark
+        repository.updateSession(ended, ended.copy(isEndEstimated = false))
         assertEquals(ended.copy(isEndEstimated = false), sessions().single { it.id == ended.id })
     }
 

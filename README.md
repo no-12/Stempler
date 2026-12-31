@@ -14,8 +14,8 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 ## Funktionen
 
 **Stempeluhr**
-- Ein- und Ausstempeln und Pausen per Knopf oder NFC. Beim Einstempeln bestimmt die App den Standort und trägt den nächsten Arbeitsort im Umkreis von 500 m ein. Die Ungenauigkeit der Ortung kommt dazu. Ein selbst gewählter Ort oder der feste Ort eines NFC-Tags gilt immer.
-- Arbeitsort unbekannt: Ist kein Ort in der Nähe oder der Standort nach 10 Sekunden nicht bestimmbar, bleibt der Ort offen. Das steht überall als Warnung, bis man ihn nachträgt. Unter „Darstellung“ lässt sie sich abschalten. Orte ohne Koordinaten werden nicht erkannt.
+- Ein- und Ausstempeln und Pausen per Knopf oder NFC. Beim Einstempeln bestimmt die App den Standort und trägt den nächsten Arbeitsort im Umkreis von 500 m ein. Die Ungenauigkeit der Ortung kommt dazu; ist sie größer als 500 m, etwa ohne Freigabe des genauen Standorts, bleibt der Ort unbekannt. Ein selbst gewählter Ort oder der feste Ort eines NFC-Tags gilt immer.
+- Arbeitsort unbekannt: Ist kein Ort in der Nähe oder der Standort nach 10 Sekunden nicht genau genug bestimmbar, bleibt der Ort offen. War beim Tippen auf „Einstempeln“ schon ein Ort erkannt, gilt dieser, falls die neue Ortung scheitert. Das steht überall als Warnung, bis man ihn nachträgt. Unter „Darstellung“ lässt sie sich abschalten. Orte ohne Koordinaten werden nicht erkannt.
 - Jeder Arbeitsort kann einen eigenen NFC-Tag haben, dazu gibt es einen Tag ohne festen Ort. Unbekannte Tags werden ignoriert.
 - Ausstempeln vergessen: Läuft ein Eintrag länger als 16 Stunden, beginnt der nächste Scan einen neuen Eintrag. Der alte endet mit Beginn der offenen Pause oder nach der Sollzeit und bleibt markiert, bis man das geschätzte Ende bestätigt oder korrigiert.
 

@@ -24,9 +24,9 @@ class LocationHelper(private val context: Context) {
 
     val hasPermission: Boolean get() = context.hasLocationPermission()
 
-    /** Most accurate known position that is not older than [MAX_AGE_MILLIS]; returns immediately. */
+    /** Newest known position that is not older than [MAX_AGE_MILLIS], a precise one if possible. */
     @SuppressLint("MissingPermission")
-    fun recentLocation(): Location? {
+    private fun recentLocation(): Location? {
         if (!context.hasLocationPermission()) return null
         return locationManager?.getProviders(true).orEmpty()
             .mapNotNull {
@@ -37,12 +37,14 @@ class LocationHelper(private val context: Context) {
                 }
             }
             .filter { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos <= MAX_AGE_MILLIS * 1_000_000 }
-            .minByOrNull { it.accuracy }
+            .maxWithOrNull(compareBy({ it.isPrecise }, { it.elapsedRealtimeNanos }))
     }
 
-    /** Recent position or, if there is none, a newly determined one. Null after [REQUEST_TIMEOUT_MILLIS] at the latest. */
+    /**
+     * Newly determined position. After [REQUEST_TIMEOUT_MILLIS] at the latest the best one there is,
+     * see [isPrecise], or null.
+     */
     suspend fun currentLocation(): Location? {
-        recentLocation()?.let { return it }
         if (!context.hasLocationPermission()) return null
 
         val providers = buildList {
@@ -52,11 +54,16 @@ class LocationHelper(private val context: Context) {
         }
         val enabled = locationManager?.getProviders(true).orEmpty()
         // All at once, so that one without reception does not use up the time of the others
-        return withTimeoutOrNull(REQUEST_TIMEOUT_MILLIS) {
+        var best: Location? = null
+        val precise = withTimeoutOrNull(REQUEST_TIMEOUT_MILLIS) {
             channelFlow {
                 providers.filter { it in enabled }.forEach { launch { requestLocation(it)?.let { position -> send(position) } } }
-            }.firstOrNull()
+            }.firstOrNull { position ->
+                best = listOfNotNull(best, position).minBy { it.accuracy }
+                position.isPrecise
+            }
         }
+        return precise ?: best ?: recentLocation()
     }
 
     @SuppressLint("MissingPermission")
@@ -81,6 +88,12 @@ class LocationHelper(private val context: Context) {
 
         /** Radius around a saved location in which the user counts as being there. */
         private const val MAX_DISTANCE_METERS = 500f
+
+        /** With a larger uncertainty, e.g. from a cell tower, the user could be somewhere else entirely. */
+        private const val MAX_ACCURACY_METERS = 500f
+
+        /** Whether the position is good enough to recognize a location. */
+        val Location.isPrecise: Boolean get() = accuracy <= MAX_ACCURACY_METERS
 
         /** The closest saved location near [position], or null if there is none. */
         fun nearbyLocation(locations: List<WorkLocation>, position: Location): WorkLocation? =

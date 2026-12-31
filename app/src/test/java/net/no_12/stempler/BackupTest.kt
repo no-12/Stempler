@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import net.no_12.stempler.data.backup.BackupFile
+import net.no_12.stempler.data.backup.BackupFolder
 import net.no_12.stempler.data.backup.InvalidBackupException
 import net.no_12.stempler.data.backup.SqlDump
 import net.no_12.stempler.data.backup.warnings
@@ -36,6 +37,7 @@ import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.domain.SessionInput
 import java.io.File
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -170,6 +172,7 @@ class BackupTest {
         check("absences, Nummer 1: ungültiges Datum", "'2026-07-01'", "'2026-07-32'")
         check("absences, Nummer 1: ungültiges Datum", "'2026-07-01'", "'9026-07-01'")
         check("work_sessions, Nummer 20: ungültiges Datum", "(20, '2026-06-10'", "(20, '0026-06-10'")
+        check("work_periods, Nummer 2: ungültiges Datum", "'2011-01-01'", "'0001-01-01'")
         check("work_periods, Nummer 2: ungültiger Verfall", "'02-29'", "'31.03.'")
         check("work_periods, Nummer 1: ungültige Wochentage", "'1,3'", "'Mo,Mi'")
         check("vacation_adjustments, Nummer 2025: ungültiger Wert in days", "(2025, -1.5)", "(2025, 'viel')")
@@ -219,5 +222,26 @@ class BackupTest {
         assertEquals(listOf("Pause länger als die Arbeitszeit: 1"), warnings(session(1, "2026-06-01") { it.copy(pauseDurationMinutes = 600) }))
         assertEquals(listOf("Datum passt nicht zum Beginn: 1"), warnings(session(1, "2026-06-01") { it.copy(date = "2026-06-03") }))
         assertEquals(emptyList<String>(), warnings(session(1, "2026-06-01") { it.copy(date = "2026-06-02") }))
+    }
+
+    @Test
+    fun `a file in another encoding is rejected instead of losing umlauts`() {
+        file.writeBytes(dump().toByteArray(Charsets.ISO_8859_1))
+        val error = assertThrows(InvalidBackupException::class.java) { runBlocking { backupFile.read(uri) } }
+        assertTrue("${error.message}", "UTF-8" in error.message!!)
+    }
+
+    @Test
+    fun `a failed export leaves nothing useless behind`() = runBlocking {
+        val folder = TestFolder(File(context.cacheDir, "Export"))
+        val target = BackupFolder(context).create(folder.uri, "stempler.sql")
+        backupFile.write(target, "old export")
+        FolderProvider.maxBytes = 20
+        assertThrows(IOException::class.java) { runBlocking { backupFile.write(target, "x".repeat(100)) } }
+        assertEquals("old export", File(folder.directory, "stempler.sql").readText())
+
+        val new = BackupFolder(context).create(folder.uri, "new.sql")
+        assertThrows(IOException::class.java) { runBlocking { backupFile.write(new, "x".repeat(100)) } }
+        assertEquals(listOf("stempler.sql"), folder.names)
     }
 }

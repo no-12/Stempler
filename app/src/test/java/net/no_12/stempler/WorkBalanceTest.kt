@@ -157,6 +157,20 @@ class WorkBalanceTest {
     }
 
     @Test
+    fun `holidays only count since they were introduced`() {
+        fun years(state: FederalState?, day: String) = (2015..2026).filter { "$it-$day" in WorkBalance.publicHolidays(it, state) }
+        assertEquals((2019..2026).toList(), years(FederalState.BE, "03-08"))
+        assertEquals((2023..2026).toList(), years(FederalState.MV, "03-08"))
+        assertEquals((2019..2026).toList(), years(FederalState.TH, "09-20"))
+        listOf(FederalState.HB, FederalState.HH, FederalState.NI, FederalState.SH).forEach {
+            assertEquals((2017..2026).toList(), years(it, "10-31"))
+        }
+        assertEquals((2015..2026).toList(), years(FederalState.SN, "10-31"))
+        assertEquals(listOf(2017), years(FederalState.BY, "10-31"))
+        assertEquals(listOf(2017), years(null, "10-31"))
+    }
+
+    @Test
     fun `regional holiday has no target hours`() {
         val sessions = listOf(work("2026-06-03", 8)) // Corpus Christi is June 4th
         val bavaria = WorkSchedule(listOf(WorkPeriod(federalState = FederalState.BY)))
