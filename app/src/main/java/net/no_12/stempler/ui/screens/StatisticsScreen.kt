@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -22,6 +23,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import net.no_12.stempler.ui.components.KpiCard
 import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.ui.components.PeriodSwitcher
+import net.no_12.stempler.ui.components.TodayButton
 import net.no_12.stempler.ui.components.AppCard
 import net.no_12.stempler.ui.components.WeekDaysCard
 import net.no_12.stempler.ui.components.WorkplacesCard
@@ -32,14 +34,20 @@ import java.util.Locale
 @Composable
 fun StatisticsTab(viewModel: StatisticsViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    StatisticsScreen(state = state ?: return, onUnitChange = viewModel::setUnit, onMove = viewModel::move)
+    StatisticsScreen(
+        state = state ?: return,
+        onUnitChange = viewModel::setUnit,
+        onMove = viewModel::move,
+        onToday = viewModel::showToday
+    )
 }
 
 @Composable
 fun StatisticsScreen(
     state: StatisticsUiState,
     onUnitChange: (PeriodUnit) -> Unit,
-    onMove: (step: Int) -> Unit
+    onMove: (step: Int) -> Unit,
+    onToday: () -> Unit
 ) {
     val unit = state.unit
     val report = state.report
@@ -73,13 +81,17 @@ fun StatisticsScreen(
         item {
             val rounding = "Rundung: " + (report.roundingModes.singleOrNull()?.displayName ?: "je nach Zeitraum")
             AppCard(isCompact = true) {
-                PeriodSwitcher(
-                    label = report.title,
-                    unit = unit,
-                    onMove = onMove,
-                    testTag = "period",
-                    subtitle = listOfNotNull(report.subtitle, rounding).joinToString("\n")
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PeriodSwitcher(
+                        label = report.title,
+                        unit = unit,
+                        onMove = onMove,
+                        testTag = "period",
+                        modifier = Modifier.weight(1f),
+                        subtitle = listOfNotNull(report.subtitle, rounding).joinToString("\n")
+                    )
+                    TodayButton(onToday, testTag = "period_today", enabled = !state.isCurrent)
+                }
             }
         }
 

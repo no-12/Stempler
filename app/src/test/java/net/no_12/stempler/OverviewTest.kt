@@ -201,9 +201,10 @@ class OverviewTest {
         var date by mutableStateOf(today)
         compose.setContent {
             StatisticsScreen(
-                StatisticsUiState(unit, report(unit, date, today)),
+                StatisticsUiState(unit, report(unit, date, today), isCurrent = true),
                 onUnitChange = { unit = it },
-                onMove = { date = unit.move(date, it, today) }
+                onMove = { date = unit.move(date, it, today) },
+                onToday = {}
             )
         }
         compose.onNodeWithTag("period_title").assertTextEquals("Dezember 2026")
@@ -233,9 +234,10 @@ class OverviewTest {
         var date by mutableStateOf(today)
         compose.setContent {
             StatisticsScreen(
-                StatisticsUiState(unit, report(unit, date, today)),
+                StatisticsUiState(unit, report(unit, date, today), isCurrent = true),
                 onUnitChange = { unit = it },
-                onMove = { date = unit.move(date, it, today) }
+                onMove = { date = unit.move(date, it, today) },
+                onToday = {}
             )
         }
         fun swipe(gesture: TouchInjectionScope.() -> Unit) {

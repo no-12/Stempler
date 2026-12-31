@@ -14,7 +14,8 @@ import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.util.Dates
 
-data class StatisticsUiState(val unit: PeriodUnit, val report: PeriodReport)
+/** @property isCurrent whether today lies in the period */
+data class StatisticsUiState(val unit: PeriodUnit, val report: PeriodReport, val isCurrent: Boolean)
 
 class StatisticsViewModel(repository: WorkRepository, private val savedState: SavedStateHandle) : ViewModel() {
 
@@ -37,7 +38,8 @@ class StatisticsViewModel(repository: WorkRepository, private val savedState: Sa
             unit,
             PeriodReport.create(
                 unit, date, today, schedule, vacationAccounts, sessions, absences, locations, roadDistances
-            )
+            ),
+            isCurrent = unit.rangeAt(date) == unit.rangeAt(today)
         )
     }.asScreenState(viewModelScope)
 
@@ -48,6 +50,10 @@ class StatisticsViewModel(repository: WorkRepository, private val savedState: Sa
     /** @param step 1 for the next period, -1 for the previous one */
     fun move(step: Int) {
         date.value = unit.value.move(date.value, step, Dates.today())
+    }
+
+    fun showToday() {
+        date.value = Dates.today()
     }
 
     private companion object {

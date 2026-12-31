@@ -1,5 +1,7 @@
 package net.no_12.stempler
 
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performTextReplacement
@@ -35,6 +37,8 @@ import net.no_12.stempler.ui.theme.AppearanceSettings
 import net.no_12.stempler.nfc.NfcScanComponent
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.repository.WorkRepository
+import net.no_12.stempler.domain.PeriodUnit
+import net.no_12.stempler.util.Dates
 
 /**
  * On wider screens Robolectric measures the window of a dialog alternately with 320 dp and the full
@@ -208,5 +212,27 @@ class MainAppTest {
         assertTrue(isWeekShown())
         open("timer")
         waitFor("start_work_button")
+    }
+
+    @Test
+    fun `the overview leads back to the current period`() {
+        open("stats")
+        val today = Dates.today()
+        PeriodUnit.values().forEach { unit ->
+            compose.onNodeWithTag("stats_${unit.name}").performClick()
+            fun waitForTitle(date: String) = compose.waitUntil(20_000) {
+                compose.onAllNodes(hasTestTag("period_title") and hasText(unit.titleAt(date))).fetchSemanticsNodes().isNotEmpty()
+            }
+            waitForTitle(today)
+            compose.onNodeWithTag("period_today").assertIsNotEnabled()
+            var date = today
+            repeat(2) {
+                compose.onNodeWithTag("period_previous").performClick()
+                date = unit.move(date, -1, today)
+                waitForTitle(date)
+            }
+            compose.onNodeWithTag("period_today").assertIsEnabled().performClick()
+            waitForTitle(today)
+        }
     }
 }
