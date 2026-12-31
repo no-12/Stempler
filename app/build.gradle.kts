@@ -9,11 +9,11 @@ plugins {
 }
 
 android {
-  namespace = "com.example"
+  namespace = "net.no_12.stempler"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.zeiterfassung.wktp"
+    applicationId = "net.no_12.stempler"
     minSdk = 24
     targetSdk = 36
     versionCode = 1

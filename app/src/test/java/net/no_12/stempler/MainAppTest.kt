@@ -1,0 +1,211 @@
+package net.no_12.stempler
+
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performScrollTo
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import net.no_12.stempler.ui.theme.ThemeMode
+import net.no_12.stempler.ui.theme.ThemeSetting
+import net.no_12.stempler.nfc.NfcScanComponent
+import net.no_12.stempler.data.local.WorkDatabase
+import net.no_12.stempler.data.repository.WorkRepository
+
+/**
+ * On wider screens Robolectric measures the window of a dialog alternately with 320 dp and the full
+ * width, and a text field in it then never comes to rest. Real devices keep to the requested width.
+ */
+private const val NARROW = "w320dp-h470dp"
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h640dp")
+class MainAppTest {
+
+    private companion object {
+        val SCREEN_TAGS = mapOf(
+            "timer" to "time_tracking_screen",
+            "history" to "history_screen",
+            "stats" to "statistics_screen",
+            "profile" to "profile_screen"
+        )
+    }
+
+    @get:Rule(order = 0)
+    val freshDatabase = FreshDatabaseRule()
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun waitFor(tag: String) = compose.waitUntil(20_000) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun isWeekShown() = compose.onAllNodesWithText("KW ", substring = true).fetchSemanticsNodes().isNotEmpty()
+
+    /** Opens a tab and waits until its data is loaded. */
+    private fun open(tab: String) {
+        compose.onNodeWithTag("nav_item_$tab").performClick()
+        waitFor(SCREEN_TAGS.getValue(tab))
+    }
+
+    @Test
+    fun `theme is changed in the profile and kept`() {
+        fun isDark() = !WindowCompat.getInsetsController(compose.activity.window, compose.activity.window.decorView)
+            .isAppearanceLightStatusBars
+        fun select(mode: ThemeMode) {
+            compose.onNodeWithTag("profile_screen").performScrollToNode(hasTestTag("appearance_card"))
+            compose.onNodeWithTag("theme_${mode.name}").performClick().assertIsSelected()
+        }
+        assertFalse(isDark())
+        // Without a selection the theme of the system counts
+        RuntimeEnvironment.setQualifiers("+night")
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        assertTrue(isDark())
+        RuntimeEnvironment.setQualifiers("+notnight")
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        assertFalse(isDark())
+
+        open("profile")
+
+        select(ThemeMode.DARK)
+        assertTrue(isDark())
+        assertEquals(ThemeMode.DARK, ThemeSetting(compose.activity).mode.value)
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        assertTrue(isDark())
+
+        open("profile")
+        select(ThemeMode.LIGHT)
+        assertFalse(isDark())
+    }
+
+    @Test
+    fun `tab names fit into one line even with a large font`() {
+        for (scale in listOf(1f, 1.5f, 2f)) {
+            RuntimeEnvironment.setFontScale(scale)
+            compose.activityRule.scenario.recreate()
+            compose.waitForIdle()
+            for (title in listOf("Stempeluhr", "Kalender", "Übersicht", "Einstellungen")) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                compose.onNode(hasText(title) and hasAnyAncestor(hasTestTag("main_bottom_nav")), useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                assertFalse("$title at $scale", layouts.single().hasVisualOverflow)
+                assertEquals(1, layouts.single().lineCount)
+            }
+        }
+    }
+
+    @Test
+    fun `android only offers tags to the app if one is registered`() {
+        val component = ComponentName(compose.activity, NfcScanComponent.ALIAS)
+        // Generous: includes the cold start of the app and its database
+        fun waitForState(expected: Int) = compose.waitUntil(20_000) {
+            compose.activity.packageManager.getComponentEnabledSetting(component) == expected
+        }
+        // The alias from the manifest exists
+        compose.activity.packageManager.getActivityInfo(component, PackageManager.MATCH_DISABLED_COMPONENTS)
+        waitForState(PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+
+        val repository = WorkRepository(WorkDatabase.getDatabase(compose.activity))
+        listOf("04:5B" to PackageManager.COMPONENT_ENABLED_STATE_ENABLED, "" to PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+            .forEach { (uid, state) ->
+                runBlocking { repository.updateProfile { it.copy(registeredTagUid = uid) } }
+                waitForState(state)
+            }
+    }
+
+    private fun rotate() {
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = NARROW)
+    fun `tab and a form that is being filled in survive a rotation`() {
+        open("history")
+        compose.onNodeWithTag("history_add").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("add_session_item").performClick()
+        compose.onNodeWithTag("manual_notes_input").performScrollTo().performTextReplacement("Kunde")
+        rotate()
+        compose.onNodeWithTag("manual_notes_input").performScrollTo().assertTextContains("Kunde")
+        compose.onNodeWithTag("cancel_manual_session_button").performClick()
+        compose.onNodeWithTag("nav_item_history").assertIsSelected()
+    }
+
+    @Test
+    @Config(qualifiers = NARROW)
+    fun `forms and map of the settings survive a rotation`() {
+        open("profile")
+        compose.onNodeWithTag("add_location_button").performClick()
+        compose.onNodeWithTag("location_name").performTextReplacement("Kunde X")
+        compose.onNodeWithTag("road_km_1").performScrollTo().performTextReplacement("23,4")
+        compose.onNodeWithTag("location_set_position").performScrollTo().performClick()
+        compose.onNodeWithTag("map_lat_input").performTextReplacement("50.5")
+        compose.onNodeWithTag("map_lng_input").performTextReplacement("8.5")
+        rotate()
+        compose.onNodeWithTag("map_lat_input").assertTextContains("50.5")
+        compose.onNodeWithTag("save_position").performClick()
+        compose.onNodeWithTag("location_name").performScrollTo().assertTextContains("Kunde X")
+        compose.onNodeWithTag("road_km_1").performScrollTo().assertTextContains("23,4")
+        compose.onNodeWithTag("dismiss_dialog").performClick()
+
+        compose.onNodeWithTag("profile_screen").performScrollToNode(hasTestTag("add_period_button"))
+        compose.onNodeWithTag("add_period_button").performClick()
+        compose.onNodeWithTag("period_hours").performScrollTo().performTextReplacement("7,25")
+        compose.onNodeWithTag("period_day_5").performScrollTo().performClick()
+        rotate()
+        compose.onNodeWithTag("period_hours").performScrollTo().assertTextContains("7,25")
+        compose.onNodeWithTag("period_day_5").performScrollTo().assertIsNotSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h891dp")
+    fun `all tabs show the same data and changes reach every one of them`() {
+        waitFor("time_tracking_screen")
+        compose.onNodeWithTag("start_work_button").performScrollTo().performClick()
+        compose.onNodeWithTag("transport_option_BICYCLE").performScrollTo().performClick()
+        compose.waitUntil(20_000) { compose.onAllNodesWithText("Arbeit läuft: Office (🚲 Fahrrad)").fetchSemanticsNodes().isNotEmpty() }
+
+        open("history")
+        waitFor("session_card_1")
+        compose.onNodeWithTag("delete_session_btn_1").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm_delete_button").performClick()
+        compose.waitUntil(20_000) { compose.onAllNodesWithTag("session_card_1").fetchSemanticsNodes().isEmpty() }
+
+        open("stats")
+        compose.onNodeWithTag("stats_WEEK").performClick()
+        compose.waitUntil(20_000) { isWeekShown() }
+        rotate()
+        assertTrue(isWeekShown())
+        open("timer")
+        waitFor("start_work_button")
+    }
+}

@@ -1,0 +1,52 @@
+package net.no_12.stempler
+
+import android.content.Context
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import net.no_12.stempler.data.local.WorkDatabase
+import net.no_12.stempler.data.repository.WorkRepository
+import net.no_12.stempler.location.LocationHelper
+import net.no_12.stempler.location.PlaceSuggester
+import net.no_12.stempler.ui.MainViewModel
+import net.no_12.stempler.ui.Notifier
+import net.no_12.stempler.ui.TagReader
+import net.no_12.stempler.ui.screens.HistoryViewModel
+import net.no_12.stempler.ui.screens.ProfileViewModel
+import net.no_12.stempler.data.backup.BackupFile
+import net.no_12.stempler.ui.screens.BackupViewModel
+import net.no_12.stempler.ui.screens.SessionEditViewModel
+import net.no_12.stempler.ui.screens.StatisticsViewModel
+import net.no_12.stempler.ui.screens.TimeTrackingViewModel
+import net.no_12.stempler.ui.theme.ThemeSetting
+import net.no_12.stempler.nfc.NfcScanComponent
+
+/** Creates everything that is shared by several parts of the app, once per process. */
+class AppContainer(context: Context) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    val repository = WorkRepository(WorkDatabase.getDatabase(context))
+    private val notifier = Notifier(context)
+    private val placeSuggester = PlaceSuggester(LocationHelper(context), repository, scope)
+    private val tagReader = TagReader(context)
+    private val themeSetting = ThemeSetting(context)
+
+    val viewModelFactory: ViewModelProvider.Factory = viewModelFactory {
+        initializer {
+            MainViewModel(
+                repository, placeSuggester, tagReader, notifier, themeSetting.mode,
+                setTagScanEnabled = { NfcScanComponent.setEnabled(context, enabled = it) }
+            )
+        }
+        initializer { TimeTrackingViewModel(repository, placeSuggester, notifier) }
+        initializer { HistoryViewModel(repository, notifier) }
+        initializer { SessionEditViewModel(repository, notifier) }
+        initializer { BackupViewModel(repository, BackupFile(context), placeSuggester, notifier) }
+        initializer { StatisticsViewModel(repository, createSavedStateHandle()) }
+        initializer { ProfileViewModel(repository, placeSuggester, tagReader, notifier, themeSetting) }
+    }
+}
