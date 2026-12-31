@@ -30,7 +30,7 @@ import net.no_12.stempler.domain.PeriodUnit
  *
  * @param actions shown at the end of the title line
  * @param isCompact for entries of a list and dense content
- * @param selection for entries that can be marked, not together with [onClick]
+ * @param selection for entries that can be marked. While entries are being marked, [onClick] is not called
  */
 @Composable
 fun AppCard(
@@ -75,8 +75,8 @@ fun AppCard(
             content()
         }
     }
-    val cardModifier = if (selection == null) modifier else modifier.clip(shape).selectableCard(selection)
-    if (onClick == null) Card(cardModifier.fillMaxWidth(), shape, colors, content = body)
+    val cardModifier = if (selection == null) modifier else modifier.clip(shape).selectableCard(selection, onClick)
+    if (onClick == null || selection != null) Card(cardModifier.fillMaxWidth(), shape, colors, content = body)
     else Card(onClick, modifier.fillMaxWidth(), shape = shape, colors = colors, content = body)
 }
 

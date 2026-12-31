@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import net.no_12.stempler.ui.components.HintText
 import net.no_12.stempler.ui.components.AbsenceCard
 import net.no_12.stempler.ui.components.AppCard
+import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
@@ -86,7 +87,8 @@ fun TimeTrackingTab(
         onDeleteSession = editViewModel::deleteSession,
         onDeleteAbsence = editViewModel::deleteAbsence,
         onRefreshLocation = refreshLocation,
-        onSavePeriod = settingsViewModel::savePeriod
+        onSavePeriod = settingsViewModel::savePeriod,
+        onUpdateAbsence = editViewModel::updateAbsence
     )
 }
 
@@ -104,7 +106,8 @@ fun TimeTrackingScreen(
     onDeleteSession: (Long) -> Unit,
     onDeleteAbsence: (Long) -> Unit,
     onRefreshLocation: () -> Unit,
-    onSavePeriod: (WorkPeriod) -> Unit
+    onSavePeriod: (WorkPeriod) -> Unit,
+    onUpdateAbsence: (Absence) -> Unit
 ) {
     val today = state.today
     val activeSession = state.activeSession
@@ -112,7 +115,6 @@ fun TimeTrackingScreen(
     val profile = state.profile
     val period = state.period
     val locations = state.locations
-    val roadDistances = state.roadDistances
     val suggestion = state.suggestion
     // A manual choice wins over the position
     var chosenLocationId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -298,12 +300,12 @@ fun TimeTrackingScreen(
                                             chosenLocationId = null
                                             onRefreshLocation()
                                         },
-                                    modifier = Modifier.size(24.dp).testTag("refresh_location_button")
+                                    modifier = Modifier.size(40.dp).testTag("refresh_location_button")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Refresh,
                                         contentDescription = "Standort aktualisieren",
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -474,23 +476,23 @@ fun TimeTrackingScreen(
             }
         } else {
             items(state.todayAbsences, key = { "absence_${it.id}" }) { absence ->
-                AbsenceCard(absence, state.todayAbsences, state.schedule, onDelete = { entryEdit.absenceToDelete = absence })
+                AbsenceCard(absence, state.todayAbsences, state.schedule, onEdit = { entryEdit.edit(absence) })
             }
             items(todaySessions, key = { it.id }) { session ->
                 WorkSessionCard(
                     session = session,
                     locations = locations,
-                    roadDistances = roadDistances,
                     roundingMode = period.roundingMode,
                     onEdit = { entryEdit.edit(it) },
-                    onDelete = { entryEdit.toDelete = it },
                     isLocating = session.id in state.locatingIds
                 )
             }
         }
     }
 
-    EntryEditDialogs(entryEdit, state.sessions, locations, onUpdateSession, onDeleteSession, onDeleteAbsence)
+    EntryEditDialogs(
+        entryEdit, state.sessions, state.todayAbsences, locations, onUpdateSession, onDeleteSession, onUpdateAbsence, onDeleteAbsence
+    )
 }
 
 /** Date, recorded time and what is left of the target of today. Absences count as recorded, too. */

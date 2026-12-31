@@ -3,6 +3,7 @@ package net.no_12.stempler.ui.screens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
+import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.ui.Notifier
@@ -18,6 +19,13 @@ class EntryEditViewModel(
         viewModelScope.launch {
             repository.updateSession(before, after)
             notifier.show("Eintrag aktualisiert")
+        }
+    }
+
+    fun updateAbsence(absence: Absence) {
+        viewModelScope.launch {
+            repository.updateAbsence(absence)
+            notifier.show("Abwesenheit aktualisiert")
         }
     }
 

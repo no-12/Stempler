@@ -26,41 +26,50 @@ import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.domain.findOverlap
 import net.no_12.stempler.domain.overlapMessage
 
-/** Which session is being corrected or deleted. */
+/** Which entry is being corrected or deleted. */
 @Stable
 class EntryEditState(
-    toEdit: MutableState<WorkSession?>,
+    session: MutableState<WorkSession?>,
     isCheckingEnd: MutableState<Boolean>,
-    toDelete: MutableState<WorkSession?>,
-    absenceToDelete: MutableState<Absence?>
+    absence: MutableState<Absence?>,
+    isDeleting: MutableState<Boolean>
 ) {
-    var toEdit by toEdit
+    var session by session
         private set
 
     /** Whether saving also confirms an estimated end that was not changed. */
     var isCheckingEnd by isCheckingEnd
         private set
-    var toDelete by toDelete
-    var absenceToDelete by absenceToDelete
+    var absence by absence
+        private set
+
+    /** Whether the user is asked if the entry should be deleted. The editor stays open in the background. */
+    var isDeleting by isDeleting
 
     fun edit(session: WorkSession, isCheckingEnd: Boolean = false) {
-        toEdit = session
+        this.session = session
         this.isCheckingEnd = isCheckingEnd
     }
 
-    fun closeEditor() {
-        toEdit = null
+    fun edit(absence: Absence) {
+        this.absence = absence
+    }
+
+    fun close() {
+        session = null
+        absence = null
+        isDeleting = false
     }
 }
 
 @Composable
 fun rememberEntryEditState(): EntryEditState {
-    val toEdit = rememberSaveable { mutableStateOf<WorkSession?>(null) }
+    val session = rememberSaveable { mutableStateOf<WorkSession?>(null) }
     val isCheckingEnd = rememberSaveable { mutableStateOf(false) }
-    val toDelete = rememberSaveable { mutableStateOf<WorkSession?>(null) }
-    val absenceToDelete = rememberSaveable { mutableStateOf<Absence?>(null) }
-    return remember(toEdit, isCheckingEnd, toDelete, absenceToDelete) {
-        EntryEditState(toEdit, isCheckingEnd, toDelete, absenceToDelete)
+    val absence = rememberSaveable { mutableStateOf<Absence?>(null) }
+    val isDeleting = rememberSaveable { mutableStateOf(false) }
+    return remember(session, isCheckingEnd, absence, isDeleting) {
+        EntryEditState(session, isCheckingEnd, absence, isDeleting)
     }
 }
 
@@ -68,45 +77,51 @@ fun rememberEntryEditState(): EntryEditState {
  * The dialogs for the entry chosen in [state], if there is one.
  *
  * @param sessions all recorded ones, which the corrected session must not overlap
+ * @param absences at least those of the day of the corrected one
  */
 @Composable
 fun EntryEditDialogs(
     state: EntryEditState,
     sessions: List<WorkSession>,
+    absences: List<Absence>,
     locations: List<WorkLocation>,
     onUpdate: (before: WorkSession, after: WorkSession) -> Unit,
     onDelete: (Long) -> Unit,
+    onUpdateAbsence: (Absence) -> Unit,
     onDeleteAbsence: (Long) -> Unit
 ) {
-    state.toEdit?.let { session ->
+    state.session?.let { session ->
         EditSessionDialog(
             session = session,
             sessions = sessions,
             locations = locations,
-            onDismiss = state::closeEditor,
+            onDismiss = state::close,
+            onDelete = { state.isDeleting = true },
             onSave = { updated ->
                 onUpdate(session, if (state.isCheckingEnd) updated.copy(isEndEstimated = false) else updated)
-                state.closeEditor()
+                state.close()
             }
         )
+        if (state.isDeleting) DeleteEntryDialog("Arbeitszeit", onDismiss = { state.isDeleting = false }) {
+            onDelete(session.id)
+            state.close()
+        }
     }
-    state.toDelete?.let { session ->
-        DeleteSessionDialog(
-            onConfirm = {
-                onDelete(session.id)
-                state.toDelete = null
-            },
-            onDismiss = { state.toDelete = null }
+    state.absence?.let { absence ->
+        EditAbsenceDialog(
+            absence = absence,
+            others = absences.filter { it.date == absence.date && it.id != absence.id },
+            onDismiss = state::close,
+            onDelete = { state.isDeleting = true },
+            onSave = {
+                onUpdateAbsence(it)
+                state.close()
+            }
         )
-    }
-    state.absenceToDelete?.let { absence ->
-        DeleteAbsenceDialog(
-            onConfirm = {
-                onDeleteAbsence(absence.id)
-                state.absenceToDelete = null
-            },
-            onDismiss = { state.absenceToDelete = null }
-        )
+        if (state.isDeleting) DeleteEntryDialog("Abwesenheit", onDismiss = { state.isDeleting = false }) {
+            onDeleteAbsence(absence.id)
+            state.close()
+        }
     }
 }
 
@@ -116,6 +131,7 @@ fun EditSessionDialog(
     sessions: List<WorkSession>,
     locations: List<WorkLocation>,
     onDismiss: () -> Unit,
+    onDelete: () -> Unit,
     onSave: (WorkSession) -> Unit
 ) {
     SessionFormDialog(
@@ -130,6 +146,7 @@ fun EditSessionDialog(
         locations = locations,
         toSession = { input, edited -> input.applyTo(edited) },
         onDismiss = onDismiss,
+        onDelete = onDelete,
         onSave = onSave
     )
 }
@@ -185,7 +202,8 @@ private fun SessionFormDialog(
     locations: List<WorkLocation>,
     toSession: (input: SessionInput, edited: WorkSession) -> WorkSession,
     onDismiss: () -> Unit,
-    onSave: (WorkSession) -> Unit
+    onSave: (WorkSession) -> Unit,
+    onDelete: (() -> Unit)? = null
 ) {
     var input by rememberSaveable { mutableStateOf(initialInput) }
     var locationId by rememberSaveable { mutableStateOf(initial.locationId) }
@@ -228,7 +246,8 @@ private fun SessionFormDialog(
             if (errorMessage == null) onSave(editedSession())
         },
         confirmTestTag = saveTag,
-        dismissTestTag = "cancel_${tagPrefix}_session_button"
+        dismissTestTag = "cancel_${tagPrefix}_session_button",
+        onDelete = onDelete
     ) {
         if (dateEditable) {
             DateField(
@@ -356,12 +375,9 @@ private fun SessionFormDialog(
 }
 
 @Composable
-private fun DeleteSessionDialog(
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
+private fun DeleteEntryDialog(kind: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AppDialog(
-        title = "Arbeitszeit löschen",
+        title = "$kind löschen",
         onDismiss = onDismiss,
         confirmText = "Löschen",
         onConfirm = onConfirm,
@@ -369,6 +385,6 @@ private fun DeleteSessionDialog(
         confirmTestTag = "confirm_delete_button",
         dismissTestTag = "cancel_delete_button"
     ) {
-        Text("Möchtest du diesen Zeiteintrag löschen?")
+        Text("Möchtest du diesen Eintrag löschen?")
     }
 }

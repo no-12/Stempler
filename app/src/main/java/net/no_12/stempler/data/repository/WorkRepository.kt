@@ -388,6 +388,9 @@ class WorkRepository(private val db: WorkDatabase) {
         absences.size
     }
 
+    suspend fun updateAbsence(absence: Absence) =
+        absenceDao.updateAbsence(absence)
+
     suspend fun deleteAbsence(id: Long) =
         absenceDao.deleteAbsenceById(id)
 

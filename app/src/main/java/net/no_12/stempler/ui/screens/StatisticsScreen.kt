@@ -187,7 +187,7 @@ private fun KeyFigures(report: PeriodReport) {
             KpiCard(
                 label = "Krankheit",
                 icon = Icons.Default.EventBusy,
-                value = daysText(overview.sickDays),
+                value = TimeUtils.formatDaysWithUnit(overview.sickDays),
                 hints = emptyList(),
                 iconTint = MaterialTheme.colorScheme.error,
                 modifier = modifier.testTag("kpi_sick_days")
@@ -195,7 +195,7 @@ private fun KeyFigures(report: PeriodReport) {
             KpiCard(
                 label = "Urlaub",
                 icon = Icons.Default.BeachAccess,
-                value = daysText(overview.vacationDays),
+                value = TimeUtils.formatDaysWithUnit(overview.vacationDays),
                 hints = listOfNotNull(
                     "Rest: ${TimeUtils.formatDays(account.remaining.coerceAtLeast(0.0))} von ${TimeUtils.formatDays(account.total)}",
                     account.leftoverUntil?.takeIf { account.openLeftover > 0 }?.let {
@@ -207,8 +207,6 @@ private fun KeyFigures(report: PeriodReport) {
         }
     }
 }
-
-private fun daysText(days: Double) = "${TimeUtils.formatDays(days)} ${if (days == 1.0) "Tag" else "Tage"}"
 
 private fun roundingText(modes: Set<RoundingMode>): String {
     val mode = modes.singleOrNull() ?: return "je nach Zeitraum"

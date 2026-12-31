@@ -58,6 +58,9 @@ interface AbsenceDao {
     @Insert
     suspend fun insertAbsences(absences: List<Absence>)
 
+    @Update
+    suspend fun updateAbsence(absence: Absence)
+
     @Query("DELETE FROM absences WHERE id = :id")
     suspend fun deleteAbsenceById(id: Long)
 }

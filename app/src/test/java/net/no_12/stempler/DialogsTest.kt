@@ -40,7 +40,7 @@ class DialogsTest {
         val session = WorkSession(id = 1, date = "1970-01-01", startTimeMillis = 0, endTimeMillis = 8 * 3_600_000L, locationId = 1)
         var saved: WorkSession? = null
         compose.setContent {
-            EditSessionDialog(session, listOf(session), listOf(WorkLocation(1, "Office")), onDismiss = {}, onSave = { saved = it })
+            EditSessionDialog(session, listOf(session), listOf(WorkLocation(1, "Office")), onDismiss = {}, onDelete = {}, onSave = { saved = it })
         }
         compose.onNodeWithTag("edit_pause_input").performScrollTo().performTextReplacement("-60")
         compose.onNodeWithTag("save_edit_session_button").performClick()
@@ -57,7 +57,7 @@ class DialogsTest {
         val session = WorkSession(1, "1970-01-01", 0, 8 * 3_600_000L)
         var saved: WorkSession? = null
         val locations = listOf(WorkLocation(1, "Office"), WorkLocation(2, "Home", isHome = true))
-        compose.setContent { EditSessionDialog(session, listOf(session), locations, onDismiss = {}, onSave = { saved = it }) }
+        compose.setContent { EditSessionDialog(session, listOf(session), locations, onDismiss = {}, onDelete = {}, onSave = { saved = it }) }
         // Nothing to say about the way to an unknown location
         compose.onNodeWithTag("edit_trips_differ").assertDoesNotExist()
         compose.onNodeWithTag("edit_pause_input").performScrollTo().performTextReplacement("30")
@@ -70,7 +70,7 @@ class DialogsTest {
         val session = WorkSession(id = 1, date = "1970-01-01", startTimeMillis = 0, endTimeMillis = 8 * 3_600_000L, locationId = 1)
         var saved: WorkSession? = null
         compose.setContent {
-            EditSessionDialog(session, listOf(session), listOf(WorkLocation(1, "Office")), onDismiss = {}, onSave = { saved = it })
+            EditSessionDialog(session, listOf(session), listOf(WorkLocation(1, "Office")), onDismiss = {}, onDelete = {}, onSave = { saved = it })
         }
         compose.onNodeWithText("Wie Startdatum").assertExists()
         listOf("edit_start_time_input" to "confirm_time_picker", "edit_end_date_input" to "confirm_date_picker")
@@ -106,7 +106,7 @@ class DialogsTest {
         val locations = listOf(
             WorkLocation(1, "Office", isArchived = true), WorkLocation(2, "Alt", isArchived = true), WorkLocation(3, "Neu")
         )
-        compose.setContent { EditSessionDialog(session, listOf(session), locations, onDismiss = {}, onSave = { saved = it }) }
+        compose.setContent { EditSessionDialog(session, listOf(session), locations, onDismiss = {}, onDelete = {}, onSave = { saved = it }) }
         compose.onNodeWithText("Office (archiviert)").assertExists()
         compose.onNodeWithTag("edit_chip_Alt").assertDoesNotExist()
         compose.onNodeWithTag("edit_chip_Neu").performScrollTo().performClick()
@@ -123,7 +123,7 @@ class DialogsTest {
             WorkLocation(2, "Home", isHome = true, isArchived = true),
             WorkLocation(3, "Home", isHome = true)
         )
-        compose.setContent { EditSessionDialog(session, listOf(session), locations, onDismiss = {}, onSave = { saved = it }) }
+        compose.setContent { EditSessionDialog(session, listOf(session), locations, onDismiss = {}, onDelete = {}, onSave = { saved = it }) }
         compose.onNodeWithTag("save_edit_session_button").performClick()
         assertEquals(session, saved)
         compose.onNodeWithTag("edit_home_Home (archiviert)").performScrollTo().performClick()
@@ -142,7 +142,7 @@ class DialogsTest {
         val locations = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"))
         val session = WorkSession(1, "2026-07-01", 0, 3_600_000L, locationId = 2, homeId = 1, transportation = Transport.CAR)
         var saved: WorkSession? = null
-        compose.setContent { EditSessionDialog(session, listOf(session), locations, onDismiss = {}, onSave = { saved = it }) }
+        compose.setContent { EditSessionDialog(session, listOf(session), locations, onDismiss = {}, onDelete = {}, onSave = { saved = it }) }
         fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
         fun save() = compose.onNodeWithTag("save_edit_session_button").performClick()
 
@@ -172,7 +172,7 @@ class DialogsTest {
         var saved: WorkSession? = null
         compose.setContent {
             EditSessionDialog(
-                afternoon, listOf(morning, afternoon), listOf(WorkLocation(1, "Office")), onDismiss = {}, onSave = { saved = it }
+                afternoon, listOf(morning, afternoon), listOf(WorkLocation(1, "Office")), onDismiss = {}, onDelete = {}, onSave = { saved = it }
             )
         }
         // Entries that already overlap can still get a note
