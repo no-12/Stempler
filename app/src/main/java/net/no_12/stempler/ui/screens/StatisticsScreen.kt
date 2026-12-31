@@ -1,6 +1,8 @@
 package net.no_12.stempler.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,7 +15,6 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -23,7 +24,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import net.no_12.stempler.ui.components.KpiCard
 import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.ui.components.PeriodSwitcher
-import net.no_12.stempler.ui.components.TodayButton
 import net.no_12.stempler.ui.components.AppCard
 import net.no_12.stempler.ui.components.WeekDaysCard
 import net.no_12.stempler.ui.components.WorkplacesCard
@@ -42,6 +42,7 @@ fun StatisticsTab(viewModel: StatisticsViewModel = viewModel()) {
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class) // stickyHeader
 @Composable
 fun StatisticsScreen(
     state: StatisticsUiState,
@@ -78,19 +79,19 @@ fun StatisticsScreen(
             }
         }
 
-        item {
-            val rounding = "Rundung: " + (report.roundingModes.singleOrNull()?.displayName ?: "je nach Zeitraum")
-            AppCard(isCompact = true) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+        // Stays visible, so that it is always clear what is shown and what swiping leads to
+        stickyHeader {
+            Box(Modifier.background(MaterialTheme.colorScheme.background).padding(vertical = 8.dp)) {
+                AppCard(isCompact = true) {
                     PeriodSwitcher(
                         label = report.title,
                         unit = unit,
                         onMove = onMove,
                         testTag = "period",
-                        modifier = Modifier.weight(1f),
-                        subtitle = listOfNotNull(report.subtitle, rounding).joinToString("\n")
+                        subtitle = report.subtitle,
+                        onToday = onToday,
+                        isTodayEnabled = !state.isCurrent
                     )
-                    TodayButton(onToday, testTag = "period_today", enabled = !state.isCurrent)
                 }
             }
         }
@@ -103,6 +104,7 @@ fun StatisticsScreen(
             val overtimeContainer =
                 if (isPositiveOvertime) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer
             val account = report.vacation
+            val rounding = "Rundung: " + (report.roundingModes.singleOrNull()?.displayName ?: "je nach Zeitraum")
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 KpiRow {
@@ -110,7 +112,7 @@ fun StatisticsScreen(
                         label = "Arbeitszeit",
                         icon = Icons.Default.Schedule,
                         value = TimeUtils.formatDecimalHours(overview.workedTime.roundedHours),
-                        hints = overview.calculation + "(Exakt: ${TimeUtils.formatDecimalHours(overview.workedTime.netHours)})",
+                        hints = overview.calculation + "(Exakt: ${TimeUtils.formatDecimalHours(overview.workedTime.netHours)})" + rounding,
                         valueColor = MaterialTheme.colorScheme.primary,
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                         modifier = Modifier.weight(1f).fillMaxHeight().testTag("kpi_worked_hours")

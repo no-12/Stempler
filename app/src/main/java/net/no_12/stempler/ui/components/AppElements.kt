@@ -84,6 +84,7 @@ fun AppCard(
  *
  * @param onMove receives -1 or 1
  * @param fill whether to use the whole width
+ * @param onToday leads back to the current period; without it there is no button for that
  */
 @Composable
 fun PeriodSwitcher(
@@ -93,37 +94,42 @@ fun PeriodSwitcher(
     testTag: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    fill: Boolean = true
+    fill: Boolean = true,
+    onToday: (() -> Unit)? = null,
+    isTodayEnabled: Boolean = true
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onMove(-1) }, modifier = Modifier.size(40.dp).testTag("${testTag}_previous")) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = unit.previous)
         }
-        Column(modifier = Modifier.weight(1f, fill), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                label,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.testTag("${testTag}_title")
-            )
-            subtitle?.let { HintText(it, textAlign = TextAlign.Center) }
+        Row(
+            modifier = Modifier.weight(1f, fill),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("${testTag}_title")
+                )
+                subtitle?.let { HintText(it, textAlign = TextAlign.Center) }
+            }
+            if (onToday != null) {
+                TextButton(
+                    onClick = onToday,
+                    enabled = isTodayEnabled,
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    modifier = Modifier.testTag("${testTag}_today")
+                ) { Text("Heute") }
+            }
         }
         IconButton(onClick = { onMove(1) }, modifier = Modifier.size(40.dp).testTag("${testTag}_next")) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = unit.next)
         }
     }
-}
-
-/** Next to a [PeriodSwitcher]: back to the current period. */
-@Composable
-fun TodayButton(onClick: () -> Unit, testTag: String, enabled: Boolean = true) {
-    TextButton(
-        onClick = onClick,
-        enabled = enabled,
-        contentPadding = PaddingValues(horizontal = 8.dp),
-        modifier = Modifier.testTag(testTag)
-    ) { Text("Heute") }
 }
 
 /** Key figure with an explanation below it. */

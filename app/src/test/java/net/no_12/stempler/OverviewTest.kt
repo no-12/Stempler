@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -270,5 +272,21 @@ class OverviewTest {
         assertTitle("KW 44") // the one of November 1st
         swipe { swipeLeft() }
         assertTitle("KW 45")
+    }
+
+    @Test
+    fun `the period stays visible while scrolling`() {
+        val today = "2026-12-30"
+        compose.setContent {
+            StatisticsScreen(
+                StatisticsUiState(PeriodUnit.WEEK, report(PeriodUnit.WEEK, today, today), isCurrent = true),
+                onUnitChange = {}, onMove = {}, onToday = {}
+            )
+        }
+        compose.onNode(hasText("Rundung", substring = true) and hasAnyAncestor(hasTestTag("kpi_worked_hours"))).assertExists()
+        compose.onNodeWithTag("statistics_screen").performScrollToNode(hasTestTag("share_summary_button"))
+        compose.onNodeWithTag("stats_view_mode_toggle").assertIsNotDisplayed()
+        compose.onNodeWithTag("period_title").assertIsDisplayed()
+        compose.onNodeWithTag("period_today").assertIsDisplayed()
     }
 }
