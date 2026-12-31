@@ -23,7 +23,6 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -44,7 +43,6 @@ import net.no_12.stempler.domain.Overview
 import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.domain.VacationAccounts
-import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.domain.WorkedTime
 import net.no_12.stempler.domain.workedTime
@@ -186,30 +184,16 @@ class OverviewTest {
     }
 
     @Test
-    fun `the total covers all time up to the last day that is due`() {
-        fun total(sessions: List<WorkSession>, today: String) = WorkBalance.total(sessions, emptyList(), schedule, today)
-        val old = session(1, "2025-12-31", 9.0) // a Wednesday
-        assertEquals(WorkBalance.Total(1.0, "2025-12-31", "2026-01-01"), total(listOf(old), "2026-01-02"))
-        assertEquals(-7.0, total(listOf(old), "2026-01-03")!!.overtimeHours, 0.0)
-        assertNull(total(emptyList(), "2026-01-02"))
-        // Nothing is due while the first day is still running, nor for entries in the future
-        assertNull(total(listOf(old.copy(endTimeMillis = null)), "2025-12-31"))
-        assertNull(total(listOf(old), "2025-12-30"))
-    }
-
-    @Test
     fun `the calculation of the overtime is shown on demand`() {
         val today = "2026-12-30"
         compose.setContent {
             StatisticsScreen(
                 StatisticsUiState(
-                    PeriodUnit.WEEK, report(PeriodUnit.WEEK, today, today), isCurrent = true,
-                    total = WorkBalance.Total(12.5, "2025-03-01", "2026-12-29")
+                    PeriodUnit.WEEK, report(PeriodUnit.WEEK, today, today), isCurrent = true
                 ),
                 onUnitChange = {}, onMove = {}, onToday = {}
             )
         }
-        compose.onNodeWithTag("total_overtime").assertTextEquals("Überstunden gesamt", "01.03.25 – 29.12.26", "+12,50 h")
         compose.onNodeWithTag("overtime_calculation").assertDoesNotExist()
         compose.onNodeWithTag("kpi_overtime").performClick()
         compose.onNodeWithTag("statistics_screen").performScrollToNode(hasTestTag("overtime_calculation"))

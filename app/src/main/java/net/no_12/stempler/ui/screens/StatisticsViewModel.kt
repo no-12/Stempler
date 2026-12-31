@@ -12,16 +12,10 @@ import net.no_12.stempler.ui.asScreenState
 import net.no_12.stempler.ui.today
 import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
-import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.util.Dates
 
-/**
- * @property isCurrent whether today lies in the period
- * @property total overtime of all time, null as long as no day is due
- */
-data class StatisticsUiState(
-    val unit: PeriodUnit, val report: PeriodReport, val isCurrent: Boolean, val total: WorkBalance.Total? = null
-)
+/** @property isCurrent whether today lies in the period */
+data class StatisticsUiState(val unit: PeriodUnit, val report: PeriodReport, val isCurrent: Boolean)
 
 class StatisticsViewModel(repository: WorkRepository, private val savedState: SavedStateHandle) : ViewModel() {
 
@@ -45,8 +39,7 @@ class StatisticsViewModel(repository: WorkRepository, private val savedState: Sa
             PeriodReport.create(
                 unit, date, today, schedule, vacationAccounts, sessions, absences, locations, roadDistances
             ),
-            isCurrent = unit.rangeAt(date) == unit.rangeAt(today),
-            total = WorkBalance.total(sessions, absences, schedule, today)
+            isCurrent = unit.rangeAt(date) == unit.rangeAt(today)
         )
     }.asScreenState(viewModelScope)
 

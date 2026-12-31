@@ -18,7 +18,6 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -33,7 +32,6 @@ import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.domain.Overview
 import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
-import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.ui.components.HintText
 import net.no_12.stempler.ui.components.PeriodSwitcher
 import net.no_12.stempler.ui.components.AppCard
@@ -74,8 +72,6 @@ fun StatisticsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        state.total?.let { item { TotalOvertimeCard(it) } }
-
         item {
             val units = listOf(PeriodUnit.WEEK to "Woche", PeriodUnit.MONTH to "Monat", PeriodUnit.YEAR to "Jahr")
             SingleChoiceSegmentedButtonRow(
@@ -134,25 +130,6 @@ fun StatisticsScreen(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Bericht exportieren / teilen")
             }
-        }
-    }
-}
-
-/** Does not depend on the period, so it stands above its selection. */
-@Composable
-private fun TotalOvertimeCard(total: WorkBalance.Total) {
-    AppCard(modifier = Modifier.testTag("total_overtime").semantics(mergeDescendants = true) {}, isCompact = true) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text("Überstunden gesamt", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                HintText("${TimeUtils.formatShortDate(total.since)} – ${TimeUtils.formatShortDate(total.until)}")
-            }
-            Text(
-                TimeUtils.formatSignedHours(total.overtimeHours),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = overtimeColor(total.overtimeHours)
-            )
         }
     }
 }

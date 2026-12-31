@@ -28,7 +28,6 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - „Weg weicht ab“ für Tage ohne normalen Hin- und Rückweg: nur Hinweg, nur Rückweg oder kein Weg ab Zuhause.
 
 **Übersicht** (Woche, Monat und Jahr, blättern per Pfeil oder Wischen, „Heute“ führt zurück)
-- Überstunden gesamt seit dem ersten Eintrag, unabhängig vom gewählten Zeitraum.
 - Arbeitszeit, Überstunden, Urlaub und Krankheit, in der Woche auch jeder einzelne Tag. Tippen auf „Überstunden“ zeigt die Rechnung.
 - Karte „Arbeitsorte & Steuererklärung“: Tage und Anteil je Arbeitsort mit den Angaben für die Steuer, siehe unten.
 - Bericht zum Teilen als Text.
