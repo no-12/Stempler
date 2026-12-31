@@ -33,18 +33,20 @@ class ClockIn(
      *
      * @param shown the location the user saw as recognized when clocking in. It counts if the position
      *   cannot be determined again, for example inside the building.
-     * @return tells the user where they clocked in
+     * @return tells the user where they clocked in. If they clocked out meanwhile, that message with the button
+     *   to undo it must not be replaced, so only what happened to other entries is told, or null if there is nothing.
      */
-    suspend fun locate(work: StartedWork, transportation: Transport?, shown: WorkLocation? = null): String {
+    suspend fun locate(work: StartedWork, transportation: Transport?, shown: WorkLocation? = null): String? {
         val id = work.session.id
         _locating.update { it + id }
-        return scope.async {
+        val message = scope.async {
             try {
                 addPlace(work, transportation, shown)
             } finally {
                 _locating.update { it - id }
             }
         }.await()
+        return if (repository.isRunning(id)) message else work.shortenedMessages().trimStart().ifEmpty { null }
     }
 
     private suspend fun addPlace(work: StartedWork, transportation: Transport?, shown: WorkLocation?): String {

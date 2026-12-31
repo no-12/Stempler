@@ -27,15 +27,16 @@ object HomeOffice {
         locations: List<WorkLocation>,
         schedule: WorkSchedule,
         from: String,
-        to: String
+        to: String,
+        now: Long
     ): HomeOfficeSummary {
         val homeIds = locations.filter { it.isHome }.map { it.id }.toSet()
         val daysAtHome = sessions.filter { it.date in from..to }
             .groupBy { it.date }
             .filterValues { day -> day.any { it.locationId in homeIds } }
         val counting = daysAtHome.count { (date, day) ->
-            val atHome = day.filter { it.locationId in homeIds }.sumOf { it.netMinutes() }
-            val total = day.sumOf { it.netMinutes() }
+            val atHome = day.filter { it.locationId in homeIds }.sumOf { it.netMinutes(now) }
+            val total = day.sumOf { it.netMinutes(now) }
             val primaryId = schedule.settingsAt(date).primaryWorkplaceId
             atHome * 2 > total && (primaryId == null || day.none { it.locationId == primaryId })
         }

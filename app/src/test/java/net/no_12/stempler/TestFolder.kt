@@ -25,6 +25,7 @@ class TestFolder(val directory: File) {
         FolderProvider.root = directory.parentFile!!
         FolderProvider.isFull = false
         FolderProvider.isBroken = false
+        FolderProvider.isUnreadable = false
         FolderProvider.maxBytes = Int.MAX_VALUE
         FolderProvider.isLoading = false
         Robolectric.buildContentProvider(FolderProvider::class.java).create(
@@ -72,6 +73,7 @@ class FolderProvider : ContentProvider() {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         if (isFull && "w" in mode) throw FileNotFoundException("No space left on device")
+        if (isUnreadable && "w" !in mode) throw FileNotFoundException("$uri")
         if (isBroken) throw IllegalStateException("Not one of the documented exceptions")
         // As if the storage was full before the end
         if (mode == "r" && file(uri).length() > maxBytes) file(uri).writeText(file(uri).readText().take(maxBytes))
@@ -87,6 +89,7 @@ class FolderProvider : ContentProvider() {
         lateinit var root: File
         var isFull = false
         var isBroken = false
+        var isUnreadable = false
         var maxBytes = Int.MAX_VALUE
 
         /** Whether files can be missing in the list. */

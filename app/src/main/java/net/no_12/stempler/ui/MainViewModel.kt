@@ -88,7 +88,7 @@ class MainViewModel(
         if (result != TagScanResult.UnknownTag) notifier.vibrate()
         val message = when (result) {
             TagScanResult.UnknownTag -> return
-            is TagScanResult.Started -> clockedIn(result)
+            is TagScanResult.Started -> clockedIn(result) ?: return
             TagScanResult.Resumed -> "Pause beendet"
             is TagScanResult.Stopped -> "Ausgestempelt und Feierabend!" + result.work.movedMessages()
         }
@@ -98,10 +98,11 @@ class MainViewModel(
         )
     }
 
-    /** Without a fixed location of the tag this may take several seconds. */
-    private suspend fun clockedIn(result: TagScanResult.Started): String {
+    /** Without a fixed location of the tag this may take several seconds. Null if there is nothing to tell anymore. */
+    private suspend fun clockedIn(result: TagScanResult.Started): String? {
         val message = result.location?.let(result.work::messageAt)
             ?: clockIn.locate(result.work, repository.getProfileDirect().defaultTransportation)
+            ?: return null
         return message + result.forgotten
             ?.let { "\nAusstempeln vergessen: Bitte das Ende vom ${TimeUtils.formatShortDate(it.date)} prüfen" }.orEmpty()
     }

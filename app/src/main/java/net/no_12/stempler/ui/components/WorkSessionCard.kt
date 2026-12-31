@@ -11,11 +11,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.TimeUtils
-import net.no_12.stempler.domain.workedTime
+import net.no_12.stempler.domain.WorkedTime
 
 /** Instead of the location while the position is being determined. */
 const val LOCATING_TEXT = "Standort wird bestimmt …"
@@ -24,20 +23,19 @@ const val LOCATING_TEXT = "Standort wird bestimmt …"
  * A recorded work session, looks the same in the punch clock and in the calendar. Tapping it opens the editor,
  * which shows everything else.
  *
+ * @param workedTime passed in because the time of a running session changes although [session] stays the same
  * @param isLocating whether an unknown location is about to be found
  */
 @Composable
 fun WorkSessionCard(
     session: WorkSession,
     locations: List<WorkLocation>,
-    roundingMode: RoundingMode,
+    workedTime: WorkedTime,
     onEdit: (WorkSession) -> Unit,
     modifier: Modifier = Modifier,
     selection: CardSelection? = null,
     isLocating: Boolean = false
 ) {
-    val workedTime = session.workedTime(roundingMode)
-
     AppCard(
         modifier = modifier.testTag("session_card_${session.id}"),
         isCompact = true,
@@ -85,7 +83,8 @@ fun WorkSessionCard(
                 Text(
                     text = TimeUtils.formatDuration(workedTime.netMinutes),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag("session_net_${session.id}")
                 )
                 if (workedTime.roundedMinutes != workedTime.netMinutes) {
                     HintText("Gerundet ${TimeUtils.formatDuration(workedTime.roundedMinutes)}")

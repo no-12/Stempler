@@ -78,6 +78,7 @@ fun rememberEntryEditState(): EntryEditState {
  *
  * @param sessions all recorded ones, which the corrected session must not overlap
  * @param absences at least those of the day of the corrected one
+ * @param defaultTransportation see [EditSessionDialog]
  */
 @Composable
 fun EntryEditDialogs(
@@ -85,6 +86,7 @@ fun EntryEditDialogs(
     sessions: List<WorkSession>,
     absences: List<Absence>,
     locations: List<WorkLocation>,
+    defaultTransportation: Transport,
     onUpdate: (before: WorkSession, after: WorkSession) -> Unit,
     onDelete: (Long) -> Unit,
     onUpdateAbsence: (Absence) -> Unit,
@@ -95,6 +97,7 @@ fun EntryEditDialogs(
             session = session,
             sessions = sessions,
             locations = locations,
+            defaultTransportation = defaultTransportation,
             onDismiss = state::close,
             onDelete = { state.isDeleting = true },
             onSave = { updated ->
@@ -125,22 +128,26 @@ fun EntryEditDialogs(
     }
 }
 
+/** @param defaultTransportation suggested if [session] had no commute and gets a location that has one */
 @Composable
 fun EditSessionDialog(
     session: WorkSession,
     sessions: List<WorkSession>,
     locations: List<WorkLocation>,
+    defaultTransportation: Transport,
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
     onSave: (WorkSession) -> Unit
 ) {
+    val hadCommute = locations.firstOrNull { it.id == session.locationId }?.isHome == false
     SessionFormDialog(
         title = "Arbeitszeit bearbeiten",
         tagPrefix = "edit",
         saveTag = "save_edit_session_button",
         saveLabel = "Speichern",
         initialInput = remember(session) { SessionInput.from(session) },
-        initial = session,
+        // Only stored if the chosen location has a commute
+        initial = if (hadCommute) session else session.copy(transportation = defaultTransportation),
         dateEditable = false,
         sessions = sessions,
         locations = locations,

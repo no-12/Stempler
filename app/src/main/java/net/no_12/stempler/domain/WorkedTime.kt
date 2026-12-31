@@ -23,7 +23,7 @@ fun WorkSession.netSeconds(end: Long): Long =
     ((end - startTimeMillis) / 1000L - pauseSeconds(end)).coerceAtLeast(0)
 
 /** Without pauses. A running session counts up to [now]. */
-fun WorkSession.netMinutes(now: Long = System.currentTimeMillis()): Int {
+fun WorkSession.netMinutes(now: Long): Int {
     val end = endTimeMillis ?: now
     // Measured up to the end of the session, a pause never outlasts it
     return netSeconds(end).toInt() / 60
@@ -33,16 +33,16 @@ fun WorkSession.netMinutes(now: Long = System.currentTimeMillis()): Int {
 fun RoundingMode.round(netMinutes: Int): Int =
     if (minutes <= 1) netMinutes else (netMinutes / minutes.toDouble()).roundToInt() * minutes
 
-/** A running session counts up to now. */
-fun WorkSession.workedTime(mode: RoundingMode): WorkedTime {
-    val netMinutes = netMinutes()
+/** A running session counts up to [now]. */
+fun WorkSession.workedTime(mode: RoundingMode, now: Long): WorkedTime {
+    val netMinutes = netMinutes(now)
     return WorkedTime(netMinutes, mode.round(netMinutes))
 }
 
 /** For sessions of the same day. */
-fun List<WorkSession>.workedTime(mode: RoundingMode): WorkedTime =
-    fold(WorkedTime.NONE) { sum, session -> sum + session.workedTime(mode) }
+fun List<WorkSession>.workedTime(mode: RoundingMode, now: Long): WorkedTime =
+    fold(WorkedTime.NONE) { sum, session -> sum + session.workedTime(mode, now) }
 
 /** For sessions of different days, each rounded as it applied on its day. */
-fun List<WorkSession>.workedTime(schedule: WorkSchedule): WorkedTime =
-    fold(WorkedTime.NONE) { sum, session -> sum + session.workedTime(schedule.roundingAt(session.date)) }
+fun List<WorkSession>.workedTime(schedule: WorkSchedule, now: Long): WorkedTime =
+    fold(WorkedTime.NONE) { sum, session -> sum + session.workedTime(schedule.roundingAt(session.date), now) }

@@ -244,4 +244,15 @@ class BackupTest {
         assertThrows(IOException::class.java) { runBlocking { backupFile.write(new, "x".repeat(100)) } }
         assertEquals(listOf("stempler.sql"), folder.names)
     }
+
+    @Test
+    fun `an old export that cannot be read is not touched`() = runBlocking {
+        val folder = TestFolder(File(context.cacheDir, "Export"))
+        val target = BackupFolder(context).create(folder.uri, "stempler.sql")
+        backupFile.write(target, "old export")
+        FolderProvider.isUnreadable = true
+        assertThrows(IOException::class.java) { runBlocking { backupFile.write(target, "new export") } }
+        FolderProvider.isUnreadable = false
+        assertEquals("old export", File(folder.directory, "stempler.sql").readText())
+    }
 }

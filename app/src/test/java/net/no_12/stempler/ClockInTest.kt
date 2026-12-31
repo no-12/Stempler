@@ -153,6 +153,26 @@ class ClockInTest {
         waitUntil { session().locationId != null }
         assertEquals(location(isHome = false).id, session().locationId)
         assertTrue(session().endTimeMillis != null)
+        // The message with the button to undo it is not replaced
+        waitUntil { state?.locatingIds?.isEmpty() == true }
+        repeat(20) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        assertEquals(listOf("Feierabend gespeichert"), messages)
+    }
+
+    @Test
+    fun `clocking out much too late asks to check the estimated end`() {
+        runBlocking {
+            repository.insertManualSession(
+                WorkSession(date = "2026-06-01", startTimeMillis = System.currentTimeMillis() - 23 * 3_600_000L, locationId = location(isHome = false).id)
+            )
+        }
+        viewModel.stopWork()
+        waitUntil { messages.isNotEmpty() }
+        assertEquals("Ende geschätzt, bitte prüfen", messages.single())
+        assertTrue(session().isEndEstimated)
     }
 
     @Test

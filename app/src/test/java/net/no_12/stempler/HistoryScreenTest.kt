@@ -246,6 +246,7 @@ class HistoryScreenTest {
                 sessions = dates.mapIndexed { index, date -> WorkSession(index + 1L, date, 0, 3_600_000L, locationId = 1) },
                 absences = emptyList(),
                 today = "2026-12-29",
+                now = 0,
                 locations = emptyList(),
                 schedule = WorkSchedule(),
                 onAddSession = { addedSessions += it },
@@ -417,5 +418,15 @@ class HistoryScreenTest {
             up()
         }
         compose.onNodeWithTag("calendar_day_2026-12-10").assertIsNotSelected()
+    }
+
+    @Test
+    fun `the time of a running session keeps counting`() {
+        val session = WorkSession(1, "2026-12-29", 0, locationId = 1)
+        var state by mutableStateOf(HistoryUiState("2026-12-29", listOf(session), now = 60 * 60_000L))
+        compose.setContent { HistoryScreen(state, { _, _ -> }, {}, {}, {}, {}, {}, {}) }
+        compose.onNodeWithTag("session_net_1", useUnmergedTree = true).assertTextEquals("1h 00m")
+        state = state.copy(now = 90 * 60_000L)
+        compose.onNodeWithTag("session_net_1", useUnmergedTree = true).assertTextEquals("1h 30m")
     }
 }

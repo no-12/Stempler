@@ -108,6 +108,7 @@ private const val FREE_DAY_ALPHA = 0.4f
 /**
  * Overview of the month of [selectedDate] with work days, absences and public holidays.
  *
+ * @param now up to which a running session counts
  * @param collapse 0 = normal, 1 = compact
  */
 @Composable
@@ -116,6 +117,7 @@ fun MonthCalendarCard(
     absences: List<Absence>,
     schedule: WorkSchedule,
     today: String,
+    now: Long,
     selectedDate: String,
     onSelect: (date: String) -> Unit,
     onMonthChange: (YearMonth) -> Unit,
@@ -124,8 +126,8 @@ fun MonthCalendarCard(
 ) {
     val month = Dates.monthOf(selectedDate)
     var showLegend by rememberSaveable { mutableStateOf(false) }
-    val days = remember(sessions, absences, schedule, month) {
-        WorkBalance.calendarMonth(sessions, absences, schedule, month)
+    val days = remember(sessions, absences, schedule, month, now) {
+        WorkBalance.calendarMonth(sessions, absences, schedule, month, now)
     }
 
     val onMove = { step: Int -> onMonthChange(month.plusMonths(step.toLong())) }

@@ -12,17 +12,20 @@ import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.ui.Notifier
 import net.no_12.stempler.ui.asScreenState
+import net.no_12.stempler.ui.currentMinute
 import net.no_12.stempler.ui.today
 import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.domain.WorkSchedule
 
+/** @property now up to which a running session counts */
 data class HistoryUiState(
     val today: String,
     val sessions: List<WorkSession> = emptyList(),
     val absences: List<Absence> = emptyList(),
     val profile: UserProfile = UserProfile(),
     val schedule: WorkSchedule = WorkSchedule(),
-    val locations: List<WorkLocation> = emptyList()
+    val locations: List<WorkLocation> = emptyList(),
+    val now: Long = System.currentTimeMillis()
 )
 
 class HistoryViewModel(
@@ -36,9 +39,10 @@ class HistoryViewModel(
         ) { today, sessions, absences, profile, schedule ->
             HistoryUiState(today, sessions, absences, profile, schedule)
         },
-        repository.allLocations
-    ) { state, locations ->
-        state.copy(locations = locations)
+        repository.allLocations,
+        currentMinute
+    ) { state, locations, now ->
+        state.copy(locations = locations, now = now)
     }.asScreenState(viewModelScope)
 
     fun addSession(session: WorkSession) {

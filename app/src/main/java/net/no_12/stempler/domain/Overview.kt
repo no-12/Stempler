@@ -3,7 +3,6 @@ package net.no_12.stempler.domain
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
 
 /** @property label begins with the sign, except for the first line */
@@ -38,11 +37,12 @@ data class Overview(
             schedule: WorkSchedule,
             from: String,
             to: String,
-            today: String = Dates.today()
+            today: String,
+            now: Long
         ): Overview {
             return Overview(
-                workedTime = sessions.filter { it.date in from..to }.workedTime(schedule),
-                balance = WorkBalance.calculate(sessions, absences, schedule, from, to, today),
+                workedTime = sessions.filter { it.date in from..to }.workedTime(schedule, now),
+                balance = WorkBalance.calculate(sessions, absences, schedule, from, to, today, now),
                 sickDays = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, schedule, from, to),
                 vacationDays = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, schedule, from, to)
             )

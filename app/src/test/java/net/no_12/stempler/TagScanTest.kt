@@ -411,7 +411,34 @@ class TagScanTest {
         // Also if the user clocks out instead
         repository.deleteSession(forgotten.id)
         add(-30 * hours, null)
-        assertTrue(repository.stopWork()!!.moved.isEmpty())
+        val stopped = repository.stopWork()!!
+        assertTrue(stopped.moved.isEmpty())
+        assertEquals(next.startTimeMillis, stopped.after.endTimeMillis)
         assertTrue(next in sessions())
+    }
+
+    @Test
+    fun `clocking out much too late only estimates the end and can be undone`() = runBlocking {
+        repository.savePeriod(WorkPeriod(id = 1, dailyTargetHours = 7.5))
+        registerTag()
+        val old = workSince(hours = 23)
+        val stopped = repository.stopWork()!!
+        assertEquals(old.copy(endTimeMillis = old.startTimeMillis + 8 * hour, isEndEstimated = true), sessions().single())
+        assertEquals(sessions().single(), stopped.after)
+        assertTrue(repository.undoStop(stopped))
+        assertEquals(old, sessions().single())
+    }
+
+    @Test
+    fun `clocking out can be undone if the location was found only afterwards`() = runBlocking {
+        registerTag()
+        val started = repository.startWork(null)!!.session
+        val stopped = repository.stopWork()!!
+        repository.assignLocation(started.id, location("Büro"), Transport.CAR)
+        val located = sessions().single()
+        assertEquals(locationId("Büro"), located.locationId)
+        assertTrue(repository.undoStop(stopped))
+        // Running again and the location is kept
+        assertEquals(located.copy(endTimeMillis = null), sessions().single())
     }
 }

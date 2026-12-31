@@ -32,7 +32,7 @@ class WorkBalanceTest {
         today: String,
         range: Pair<String, String> = june,
         schedule: WorkSchedule = fullTime
-    ) = WorkBalance.calculate(sessions, absences, schedule, range.first, range.second, today)
+    ) = WorkBalance.calculate(sessions, absences, schedule, range.first, range.second, today, now = System.currentTimeMillis())
 
     @Test
     fun `future days are not due`() {
@@ -184,7 +184,7 @@ class WorkBalanceTest {
         val days = WorkBalance.calendarMonth(
             listOf(work("2026-06-01", 3), work("2026-06-01", 4)),
             absences("2026-06-02", "2026-06-08") + absences("2026-05-20", "2026-06-01", AbsenceType.KRANKHEIT, half = true),
-            schedule, YearMonth.of(2026, 6)
+            schedule, YearMonth.of(2026, 6), now = 0
         ).associateBy { it.date }
 
         assertEquals(30, days.size)
@@ -230,7 +230,7 @@ class WorkBalanceTest {
         // Corpus Christi on June 4th was before the move to Bavaria
         assertNull(schedule.holidayAt("2026-06-04"))
         assertEquals("Allerheiligen", schedule.holidayAt("2026-11-01"))
-        val calendar = WorkBalance.calendarMonth(emptyList(), emptyList(), schedule, YearMonth.of(2026, 6)).associateBy { it.date }
+        val calendar = WorkBalance.calendarMonth(emptyList(), emptyList(), schedule, YearMonth.of(2026, 6), now = 0).associateBy { it.date }
         assertEquals(true, calendar.getValue("2026-06-05").isRegularWorkDay)
         assertEquals(false, calendar.getValue("2026-06-12").isRegularWorkDay)
 

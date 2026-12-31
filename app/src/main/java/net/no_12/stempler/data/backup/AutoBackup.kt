@@ -140,8 +140,8 @@ class AutoBackup(
             // If it was stopped in between, the file would stay forever because nobody knows it
             withContext(NonCancellable) {
                 val document = folderAccess.create(folder, BackupFile.nameOf(name, isEncrypted = password != null))
-                files.write(document, dump, password)
-                registered(document) {
+                deletedOnFailure(document) {
+                    files.write(document, dump, password)
                     val copies = listOf(BackupCopy(document.toString(), date)) + existing
                     settings.update { it.copy(copies = copies, contentHash = hash) }
                     copies
@@ -169,8 +169,8 @@ class AutoBackup(
     }
 
     /** A file that is not registered would never be deleted later. */
-    private fun <T> registered(document: Uri, register: () -> T): T = try {
-        register()
+    private inline fun <T> deletedOnFailure(document: Uri, action: () -> T): T = try {
+        action()
     } catch (e: IOException) {
         folderAccess.delete(document)
         throw e

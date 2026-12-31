@@ -342,16 +342,20 @@ class WorkRepository(private val db: WorkDatabase) {
 
     /**
      * Returns null if no session is running. As when clocking in, what was stamped counts: entries for later
-     * that were already recorded only start now, otherwise the time would count twice.
+     * that were already recorded only start now, otherwise the time would count twice. If clocking out was
+     * forgotten, it is too late for that and the end is estimated.
      */
     suspend fun stopWork(): StoppedWork? = db.withTransaction {
         val before = sessionDao.getActiveSession() ?: return@withTransaction null
         val now = System.currentTimeMillis()
+        if (before.isForgotten(now)) {
+            val estimated = withEstimatedEnd(before, now)
+            sessionDao.updateSession(estimated)
+            return@withTransaction StoppedWork(before, estimated, moved = emptyList())
+        }
         val after = before.withPauseEnded(now).copy(endTimeMillis = now)
         sessionDao.updateSession(after)
-        // The end of a forgotten session is wrong and still has to be corrected, so it must not change other days
-        val moved = if (before.isForgotten(now)) emptyList()
-        else sessionDao.getSessionsStartingIn(before.startTimeMillis, now)
+        val moved = sessionDao.getSessionsStartingIn(before.startTimeMillis, now)
             .filter { it.id != before.id && it.startsWithin(before.startTimeMillis, now) }
         moved.forEach { sessionDao.updateSession(it.startingAt(now)) }
         StoppedWork(before, after, moved)
@@ -359,28 +363,38 @@ class WorkRepository(private val db: WorkDatabase) {
 
     /**
      * Lets the session run on as if it had never been stopped, also its pause. Returns false if another
-     * one is running or an entry was changed meanwhile.
+     * one is running or an entry was changed meanwhile. Its place does not matter and is kept, because it
+     * can be found only after clocking out, see [assignLocation].
      */
     suspend fun undoStop(work: StoppedWork): Boolean = db.withTransaction {
-        val isUnchanged = (work.moved.map { it.startingAt(work.end) } + work.after).all { sessionDao.getSession(it.id) == it }
+        val current = sessionDao.getSession(work.after.id) ?: return@withTransaction false
+        val isUnchanged = current.withPlaceOf(work.after) == work.after &&
+            work.moved.map { it.startingAt(work.end) }.all { sessionDao.getSession(it.id) == it }
         if (!isUnchanged || sessionDao.getActiveSession() != null) return@withTransaction false
-        (work.moved + work.before).forEach { sessionDao.updateSession(it) }
+        (work.moved + work.before.withPlaceOf(current)).forEach { sessionDao.updateSession(it) }
         true
     }
+
+    private fun WorkSession.withPlaceOf(other: WorkSession): WorkSession =
+        copy(locationId = other.locationId, homeId = other.homeId, transportation = other.transportation)
+
+    suspend fun isRunning(sessionId: Long): Boolean = sessionDao.getActiveSession()?.id == sessionId
 
     /**
      * Ends a session that was forgotten, its real end is unknown. The estimate stays marked until the
      * user has checked it, and lies before the next entry. Returns null if the running session is not that old.
      */
     suspend fun endForgottenWork(): WorkSession? = changeActiveSession { session, now ->
-        if (session.isForgotten(now)) {
-            val target = WorkSchedule(periodDao.getPeriods()).settingsAt(session.date).dailyTargetHours
-            val ended = session.withEstimatedEnd(target, now)
-            val end = checkNotNull(ended.endTimeMillis)
-            sessionDao.getSessionsStartingIn(session.startTimeMillis, end)
-                .firstOrNull { it.id != session.id && it.startsWithin(session.startTimeMillis, end) }
-                ?.let { ended.shortenedTo(it.startTimeMillis) } ?: ended
-        } else null
+        if (session.isForgotten(now)) withEstimatedEnd(session, now) else null
+    }
+
+    private suspend fun withEstimatedEnd(session: WorkSession, now: Long): WorkSession {
+        val target = WorkSchedule(periodDao.getPeriods()).settingsAt(session.date).dailyTargetHours
+        val ended = session.withEstimatedEnd(target, now)
+        val end = checkNotNull(ended.endTimeMillis)
+        return sessionDao.getSessionsStartingIn(session.startTimeMillis, end)
+            .firstOrNull { it.id != session.id && it.startsWithin(session.startTimeMillis, end) }
+            ?.let { ended.shortenedTo(it.startTimeMillis) } ?: ended
     }
 
     /** Reads and saves in one step, so that a tag scan at the same moment is not overwritten. */
