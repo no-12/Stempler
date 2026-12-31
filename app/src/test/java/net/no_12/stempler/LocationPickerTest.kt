@@ -69,7 +69,6 @@ class LocationPickerTest {
         compose.mainClock.advanceTimeBy(1000)
     }
 
-    /** Longitude 100 px right of the center; the smaller, the larger the map. */
     private fun longitudeAt100(): Double {
         tapMap(Offset(100f, 0f))
         return save().second
@@ -154,7 +153,6 @@ class LocationPickerTest {
         compose.onNodeWithTag("address_result_0").assertDoesNotExist()
         assertEquals(52.5 to 13.3, save())
 
-        // A single result needs no choice
         compose.onNodeWithTag("address_input").performTextReplacement("Köln")
         compose.onNodeWithTag("search_address").performClick()
         assertEquals(50.9 to 6.9, save())

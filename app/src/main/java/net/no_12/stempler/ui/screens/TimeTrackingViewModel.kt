@@ -33,12 +33,10 @@ import net.no_12.stempler.ui.today
 import kotlin.math.roundToInt
 
 /**
- * @property sessions all recorded ones
- * @property uncheckedSessions sessions of any day whose end is only estimated
- * @property suggestion where the user is, null while this is determined for the first time
- * @property locatingIds sessions whose location is still being determined
- * @property backupFailure why there has been no automatic backup for days
- * @property creditedMinutes how much of the target the absences of today cover
+ * @property uncheckedSessions end is only estimated
+ * @property suggestion null while determined for the first time
+ * @property locatingIds location is still being determined
+ * @property creditedMinutes part of the target covered by absences
  */
 data class TimeTrackingUiState(
     val today: String,
@@ -54,21 +52,16 @@ data class TimeTrackingUiState(
     val locatingIds: Set<Long> = emptySet(),
     val backupFailure: String? = null
 ) {
-    /** Settings of today. */
     val period: WorkPeriod = schedule.settingsAt(today)
 
-    /** Sessions of any day whose location is unknown and not about to be found, oldest first. */
     val unknownPlaceSessions: List<WorkSession> =
         sessions.filter { it.locationId == null && it.id !in locatingIds }.sortedBy { it.startTimeMillis }
 
-    /** 0 on days off and public holidays. */
     val targetMinutes: Int = if (schedule.isWorkDay(today)) (period.dailyTargetHours * 60).roundToInt() else 0
 
     val creditedMinutes: Int = (WorkBalance.creditedHours(today, todayAbsences, schedule) * 60).roundToInt()
 
-    /** When the target of today is reached without another pause, null if nobody is at work. */
     val targetReachedAt: Long? = activeSession?.takeIf { it.date == today && it.currentPauseStartMillis == null }?.let { active ->
-        // The others have ended, so the time up to which they count does not matter
         val otherMinutes = todaySessions.filter { it.id != active.id }.sumOf { it.netMinutes(now = active.startTimeMillis) }
         active.startTimeMillis + active.pauseDurationSeconds * 1000L + (targetMinutes - creditedMinutes - otherMinutes) * 60_000L
     }
@@ -82,7 +75,6 @@ class TimeTrackingViewModel(
     private val notifier: Notifier
 ) : ViewModel() {
 
-    /** What does not come from the database. */
     private class Device(
         val suggestion: DevicePlace?, val locatingIds: Set<Long>, val autoBackup: AutoBackupState
     )
@@ -114,7 +106,7 @@ class TimeTrackingViewModel(
         )
     }.asScreenState(viewModelScope)
 
-    /** Net time of the running session. Separate from [uiState] because it changes every second. */
+    /** Separate from [uiState] because it changes every second. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val liveDurationSeconds: StateFlow<Long> = repository.activeSession.transformLatest { session ->
         if (session == null) emit(0L)
@@ -126,18 +118,13 @@ class TimeTrackingViewModel(
 
     fun refreshSuggestedLocation() = placeSuggester.refresh()
 
-    /** After refusing twice, Android does not ask anymore and only its settings help. */
+    /** After two refusals only the Android settings help. */
     fun onLocationPermissionDenied() {
         viewModelScope.launch {
             notifier.show("Standort nicht freigegeben. Du kannst das in den Android-Einstellungen der App ändern.")
         }
     }
 
-    /**
-     * Uses the default transport, which can be changed in the entry, so that nothing holds up clocking in.
-     *
-     * @param location chosen by the user, null to find it by the position
-     */
     fun startWork(location: WorkLocation?) {
         val shown = (placeSuggester.suggestion.value as? DevicePlace.Known)?.location
         viewModelScope.launch {

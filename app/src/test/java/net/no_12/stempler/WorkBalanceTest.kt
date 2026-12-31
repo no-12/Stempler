@@ -208,7 +208,6 @@ class WorkBalanceTest {
 
     @Test
     fun `every day uses the period it lies in`() {
-        // Order of the list must not matter
         val schedule = WorkSchedule(listOf(partTimeFromJune10th, fullTimeUntilJune9th))
         fun minutes(date: String, minutes: Int) =
             WorkSession(date = date, startTimeMillis = 0, endTimeMillis = minutes * 60_000L, locationId = 1)
@@ -255,10 +254,8 @@ class WorkBalanceTest {
 
         assertEquals(30.0, entitlement(null to 30), 0.0)
         assertEquals(27.0, entitlement(null to 30, "2026-07-01" to 24), 0.0)
-        // The period on the first of the month counts, so July still belongs to the old one
         assertEquals(27.5, entitlement(null to 30, "2026-07-02" to 24), 1e-9)
         assertEquals(24.0, entitlement(null to 30, "2026-07-01" to 24, year = 2027), 0.0)
-        // Start of the job during the year
         assertEquals(7.5, entitlement("2026-10-01" to 30), 0.0)
         assertEquals(0.0, entitlement("2026-10-01" to 30, year = 2025), 0.0)
         assertEquals("27,5", TimeUtils.formatDays(27.5))
@@ -277,16 +274,13 @@ class WorkBalanceTest {
         fun vacationDays(sick: List<Absence>, vacation: List<Absence> = absences("2026-06-08", "2026-06-12")): Double {
             val all = vacation + sick
             val total = WorkBalance.absenceDays(all, AbsenceType.URLAUB, fullTime, june.first, june.second)
-            // The card of the vacation shows the same as the statistics
             assertEquals(total, vacation.sumOf { WorkBalance.absenceDays(it, fullTime, all) }, 0.0)
             return total
         }
         val sick = absences("2026-06-10", "2026-06-10", AbsenceType.KRANKHEIT)
         assertEquals(4.0, vacationDays(sick), 0.0)
         assertEquals(4.5, vacationDays(sick.map { it.copy(isHalfDay = true) }), 0.0)
-        // Half a day off and half a day sick fit into one day
         assertEquals(0.5, vacationDays(sick.map { it.copy(isHalfDay = true) }, absences("2026-06-10", "2026-06-10", half = true)), 0.0)
-        // The same applies to special leave, e.g. for a municipal holiday. Both together are at most one day.
         val special = sick.map { it.copy(type = AbsenceType.SONDERURLAUB) }
         assertEquals(4.0, vacationDays(special), 0.0)
         assertEquals(4.0, vacationDays(sick + special), 0.0)

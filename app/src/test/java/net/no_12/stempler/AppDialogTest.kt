@@ -42,12 +42,10 @@ class AppDialogTest {
         assertButtons()
     }
 
-    /** Other dialogs could cut off or hide their buttons. */
     @Test
     fun `all dialogs use the shared ones`() =
         assertOnlyUsedIn("(Basic)?(AlertDialog|Dialog|DatePickerDialog|TimePickerDialog|ModalBottomSheet)", "AppDialog.kt")
 
-    /** Only the stamp card of the time tracking screen is meant to stand out. */
     @Test
     fun `all cards use the shared one`() = assertOnlyUsedIn("(Elevated|Outlined)?Card", "AppElements.kt", "StopwatchCard.kt")
 

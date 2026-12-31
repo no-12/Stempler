@@ -24,7 +24,6 @@ import net.no_12.stempler.ui.screens.BackupViewModel
 import net.no_12.stempler.domain.SessionInput
 import java.io.File
 
-/** Import in the settings, except for the file dialogs of Android. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "de-w411dp-h891dp")
 class BackupImportTest {
@@ -38,7 +37,7 @@ class BackupImportTest {
     private val repository by lazy { (compose.activity.application as StemplerApp).container.repository }
     private val viewModel get() = ViewModelProvider(compose.activity)[BackupViewModel::class.java]
 
-    /** The file dialog of Android has already created the file when the app gets it. */
+    /** The file dialog of Android creates the file. */
     private val uri by lazy { Uri.fromFile(File(compose.activity.cacheDir, "stempler.sql").apply { createNewFile() }) }
 
     private fun waitFor(tag: String) = compose.waitUntil(20_000) {
@@ -63,7 +62,7 @@ class BackupImportTest {
     }
 
     @Test
-    @Config(qualifiers = "w320dp-h470dp") // otherwise text fields in dialogs never settle in Robolectric
+    @Config(qualifiers = "w320dp-h470dp") // text fields in dialogs never settle otherwise
     fun `an encrypted file asks for its password`() {
         add("2026-06-01")
         compose.onNodeWithTag("nav_item_profile").performClick()

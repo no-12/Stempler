@@ -17,14 +17,12 @@ import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.WorkSession
 import java.io.Serializable
 
-/** Entries of the calendar that are marked to be deleted together. */
 data class EntrySelection(
     val sessionIds: Set<Long> = emptySet(),
     val absenceIds: Set<Long> = emptySet()
 ) : Serializable {
     val count get() = sessionIds.size + absenceIds.size
 
-    /** E.g. "1 Arbeitszeit und 2 Abwesenheiten". */
     val label: String
         get() = listOfNotNull(
             counted(sessionIds.size, "Arbeitszeit", "Arbeitszeiten"),
@@ -35,7 +33,6 @@ data class EntrySelection(
 
     fun toggle(absence: Absence) = copy(absenceIds = absenceIds.toggled(absence.id))
 
-    /** Without entries that do not exist anymore. */
     fun existing(sessions: List<WorkSession>, absences: List<Absence>) = EntrySelection(
         sessionIds intersect sessions.map { it.id }.toSet(),
         absenceIds intersect absences.map { it.id }.toSet()
@@ -47,11 +44,6 @@ data class EntrySelection(
         if (count == 0) null else "$count ${if (count == 1) one else many}"
 }
 
-/**
- * How a card takes part in a selection.
- *
- * @property isActive whether entries are being selected. Then a tap marks the card, otherwise a long press starts it.
- */
 data class CardSelection(val isActive: Boolean, val isSelected: Boolean, val onToggle: () -> Unit)
 
 @OptIn(ExperimentalFoundationApi::class)

@@ -7,7 +7,6 @@ on:
 permissions:
   contents: read
 
-# A newer push makes the run for the previous one obsolete
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -25,13 +24,11 @@ jobs:
           java-version: 21
           cache: gradle
 
-      # The real key is not checked in. This one only makes the build work, its app is not published.
       - name: Create a temporary debug key
         run: >
           keytool -genkeypair -keystore debug.keystore -storepass android -keypass android
           -alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug"
 
-      # The release app is shrunk, so code it needs could be missing only there.
       - name: Build, test and lint
         run: ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:minifyReleaseWithR8 --continue --console=plain
 

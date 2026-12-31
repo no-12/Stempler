@@ -17,7 +17,6 @@ import net.no_12.stempler.ui.today
 import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.domain.WorkSchedule
 
-/** @property now up to which a running session counts */
 data class HistoryUiState(
     val today: String,
     val sessions: List<WorkSession> = emptyList(),

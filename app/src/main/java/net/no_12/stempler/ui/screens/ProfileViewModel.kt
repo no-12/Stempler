@@ -23,7 +23,6 @@ import net.no_12.stempler.ui.today
 import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.WorkSchedule
 
-/** @property deviceCoordinates last known position (latitude, longitude) */
 data class ProfileUiState(
     val today: String,
     val profile: UserProfile,
@@ -69,27 +68,20 @@ class ProfileViewModel(
         viewModelScope.launch { repository.updateProfile { it.copy(defaultTransportation = transportation) } }
     }
 
-    // --- Tags ---
-
-    /** Returns why no tag can be read, or null. */
     fun startReadingTag(target: TagTarget): String? {
         val problem = tagReader.start(target)
-        // The dialog of a location shows the problem itself
         if (problem != null && target == TagTarget.AnyPlace) viewModelScope.launch { notifier.show(problem) }
         return problem
     }
 
     fun stopReadingTag() = tagReader.stop()
 
-    /** Removes the tag without a fixed place. */
     fun removeTag() {
         viewModelScope.launch {
             repository.updateProfile { it.copy(registeredTagUid = "") }
             notifier.show("NFC-Chip entfernt")
         }
     }
-
-    // --- Working time and vacation ---
 
     fun savePeriod(period: WorkPeriod) {
         viewModelScope.launch {
@@ -112,8 +104,6 @@ class ProfileViewModel(
             notifier.show("Zusatztage für $year gespeichert")
         }
     }
-
-    // --- Locations ---
 
     suspend fun locateDevice(): Pair<Double, Double>? = placeSuggester.locateDevice()
 

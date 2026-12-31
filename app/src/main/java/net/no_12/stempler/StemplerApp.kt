@@ -7,7 +7,6 @@ import androidx.work.Configuration
 class StemplerApp : Application(), Configuration.Provider {
     val container by lazy { AppContainer(this) }
 
-    /** WorkManager is only started once it is needed. */
     override val workManagerConfiguration get() = Configuration.Builder().build()
 }
 

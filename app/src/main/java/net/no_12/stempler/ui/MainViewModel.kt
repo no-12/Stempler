@@ -20,7 +20,6 @@ import net.no_12.stempler.ui.theme.Appearance
 import net.no_12.stempler.nfc.TagScanFilter
 import net.no_12.stempler.util.TimeUtils
 
-/** What concerns the whole app and not only one tab: start, theme, messages and scanned tags. */
 class MainViewModel(
     private val repository: WorkRepository,
     private val placeSuggester: PlaceSuggester,
@@ -34,7 +33,6 @@ class MainViewModel(
 
     val messages: Flow<Message> = notifier.messages
 
-    /** Whether the app wants to receive tags while it is in the foreground. */
     val isNfcNeeded: StateFlow<Boolean> = combine(
         repository.hasRegisteredTag.onStart { emit(false) },
         tagReader.reading
@@ -58,7 +56,6 @@ class MainViewModel(
         }
     }
 
-    /** The user may be somewhere else than the last time, even if the app was not closed. */
     fun onAppOpened() {
         viewModelScope.launch {
             setup.join()
@@ -67,7 +64,6 @@ class MainViewModel(
         }
     }
 
-    /** Handles a scanned NFC tag: reads it for the settings or stamps. */
     fun handleTagScan(tagUid: String) {
         if (tagScanFilter.isRepeated(tagUid, SystemClock.elapsedRealtime())) return
 
@@ -98,7 +94,6 @@ class MainViewModel(
         )
     }
 
-    /** Without a fixed location of the tag this may take several seconds. Null if there is nothing to tell anymore. */
     private suspend fun clockedIn(result: TagScanResult.Started): String? {
         val message = result.location?.let(result.work::messageAt)
             ?: clockIn.locate(result.work, repository.getProfileDirect().defaultTransportation)

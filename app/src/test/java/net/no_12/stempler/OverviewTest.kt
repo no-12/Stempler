@@ -60,7 +60,7 @@ class OverviewTest {
     private fun session(id: Long, date: String, hours: Double) =
         WorkSession(id, date, 0, (hours * 3_600_000).toLong(), locationId = 1)
 
-    // Week from 28.12.2026 to 03.01.2027, New Year's Day is a Friday
+    // New Year's Day is a Friday
     private val sessions = listOf(
         session(1, "2026-12-27", 5.0),
         session(2, "2026-12-28", 9.0),
@@ -165,20 +165,17 @@ class OverviewTest {
 
         val monday = session(1, "2026-12-28", 9.0)
         assertEquals(listOf("Arbeitszeit: 9,00 h", "− Soll bisher: 8,00 h", "= Überstunden: 1,00 h"), lines(listOf(monday), emptyList(), "2026-12-29"))
-        // Work after the counted days, here while still clocked in
         val now = System.currentTimeMillis()
         val running = WorkSession(3, "2026-12-29", now - 3_600_000L, null, locationId = 1)
         assertEquals(
             listOf("Arbeitszeit: 13,00 h", "− Soll bisher: 8,00 h", "− Noch nicht im Saldo: 4,00 h", "= Überstunden: 1,00 h"),
             lines(listOf(monday, session(2, "2026-12-29", 3.0), running), emptyList(), "2026-12-29")
         )
-        // A whole day off counts at once and changes nothing, half a day waits for the work
         val credited = listOf("Arbeitszeit: 9,00 h", "+ Abwesenheit: 8,00 h", "− Soll bisher: 16,00 h", "= Überstunden: 1,00 h")
         assertEquals(credited, lines(listOf(monday), absences("2026-12-29"), "2026-12-29"))
         assertEquals(
             listOf("Arbeitszeit: 9,00 h", "− Soll bisher: 8,00 h", "= Überstunden: 1,00 h"), lines(listOf(monday), absences("2026-12-29", half = true), "2026-12-29")
         )
-        // Sick during the vacation still is one day, and a holiday is none
         val sickInVacation = absences("2026-12-29") + absences("2026-12-29", type = AbsenceType.KRANKHEIT)
         assertEquals(credited, lines(listOf(monday), sickInVacation, "2026-12-30"))
     }
@@ -272,7 +269,6 @@ class OverviewTest {
         swipe { swipeRight() }
         swipe { swipeRight() }
         assertTitle("November 2026")
-        // Too short, taken back or vertical
         swipe { swipe(center, center + Offset(60.dp.toPx(), 0f), durationMillis = 1000) }
         swipe {
             down(center)
@@ -288,7 +284,7 @@ class OverviewTest {
         assertTitle("2025")
         swipe { swipeLeft() }
         compose.onNodeWithTag("stats_WEEK").performClick()
-        assertTitle("KW 44") // the one of November 1st
+        assertTitle("KW 44")
         swipe { swipeLeft() }
         assertTitle("KW 45")
     }
@@ -308,7 +304,6 @@ class OverviewTest {
         compose.onNodeWithTag("period_title").assertIsDisplayed()
         compose.onNodeWithTag("period_today").assertIsDisplayed()
 
-        // Below the period and both in the middle between the arrows
         fun bounds(tag: String) = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
         val center = (bounds("period_previous").left + bounds("period_next").right).value / 2
         listOf("period_title", "period_today").forEach {

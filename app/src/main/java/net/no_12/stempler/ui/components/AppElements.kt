@@ -23,15 +23,7 @@ import androidx.compose.ui.unit.dp
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.domain.PeriodUnit
 
-// Elements used on several screens, so that they look and behave the same everywhere. For dialogs see AppDialog.kt.
-
-/**
- * Card with an optional title line.
- *
- * @param actions shown at the end of the title line
- * @param isCompact for entries of a list and dense content
- * @param selection for entries that can be marked. While entries are being marked, [onClick] is not called
- */
+/** @param selection while entries are being marked, [onClick] is not called */
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
@@ -80,13 +72,7 @@ fun AppCard(
     else Card(onClick, modifier.fillMaxWidth(), shape = shape, colors = colors, content = body)
 }
 
-/**
- * Arrows to the previous and next month or year.
- *
- * @param onMove receives -1 or 1
- * @param fill whether to use the whole width
- * @param onToday leads back to the current period; without it there is no button for that
- */
+/** @param onMove receives -1 or 1 */
 @Composable
 fun PeriodSwitcher(
     label: String,
@@ -113,7 +99,7 @@ fun PeriodSwitcher(
             )
             subtitle?.let { HintText(it, textAlign = TextAlign.Center) }
             if (onToday != null) {
-                // Flat to save height, the area that can be tapped is still larger
+                // The tappable area is still larger
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                     TextButton(
                         onClick = onToday,
@@ -130,11 +116,6 @@ fun PeriodSwitcher(
     }
 }
 
-/**
- * Key figure with an explanation below it.
- *
- * @param trailing shown at the end of the first line, for example to tell that the card can be tapped
- */
 @Composable
 fun KpiCard(
     label: String,
@@ -174,7 +155,6 @@ fun TransportChips(selected: Transport?, onSelect: (Transport) -> Unit, tagPrefi
     }
 }
 
-/** Additional explanation or detail. */
 @Composable
 fun HintText(text: String, modifier: Modifier = Modifier, textAlign: TextAlign? = null) {
     Text(
@@ -191,7 +171,6 @@ fun ErrorText(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = modifier)
 }
 
-/** The whole line can be tapped. */
 @Composable
 fun SwitchRow(
     title: String,

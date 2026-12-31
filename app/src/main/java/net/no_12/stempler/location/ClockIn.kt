@@ -14,10 +14,7 @@ import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.data.repository.messageAt
 import net.no_12.stempler.data.repository.shortenedMessages
 
-/**
- * Adds the location to work that was just started. Clocking in itself never waits for the position,
- * so the start time is exact and nothing is lost if the app is closed meanwhile.
- */
+/** Clocking in never waits for the position, so the start time is exact. */
 class ClockIn(
     private val repository: WorkRepository,
     private val placeSuggester: PlaceSuggester,
@@ -25,16 +22,12 @@ class ClockIn(
 ) {
     private val _locating = MutableStateFlow<Set<Long>>(emptySet())
 
-    /** Ids of the sessions whose location is still being determined. */
     val locating: StateFlow<Set<Long>> = _locating.asStateFlow()
 
     /**
-     * Finishes even if the caller is gone, for example because the app was closed right after a tag scan.
+     * Finishes even if the caller is gone. Null if there is nothing to tell, because the user clocked out meanwhile.
      *
-     * @param shown the location the user saw as recognized when clocking in. It counts if the position
-     *   cannot be determined again, for example inside the building.
-     * @return tells the user where they clocked in. If they clocked out meanwhile, that message with the button
-     *   to undo it must not be replaced, so only what happened to other entries is told, or null if there is nothing.
+     * @param shown location the user saw when clocking in, used if the position cannot be determined again
      */
     suspend fun locate(work: StartedWork, transportation: Transport?, shown: WorkLocation? = null): String? {
         val id = work.session.id
@@ -56,7 +49,6 @@ class ClockIn(
                 ?: return "Eingestempelt, $UNKNOWN_PLACE: ${place.reason}" + work.shortenedMessages()
         }
         val session = repository.assignLocation(work.session.id, location, transportation)
-            // The user was faster and knows the location
             ?: return "Eingestempelt" + work.shortenedMessages()
         return work.messageAt(location, session.transportation)
     }

@@ -41,10 +41,7 @@ import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.util.Dates
 
-/**
- * On wider screens Robolectric measures the window of a dialog alternately with 320 dp and the full
- * width, and a text field in it then never comes to rest. Real devices keep to the requested width.
- */
+/** Robolectric never settles text fields in dialogs on wider screens. */
 private const val NARROW = "w320dp-h470dp"
 
 @RunWith(RobolectricTestRunner::class)
@@ -72,7 +69,6 @@ class MainAppTest {
 
     private fun isWeekShown() = compose.onAllNodesWithText("KW ", substring = true).fetchSemanticsNodes().isNotEmpty()
 
-    /** Opens a tab and waits until its data is loaded. */
     private fun open(tab: String) {
         compose.onNodeWithTag("nav_item_$tab").performClick()
         waitFor(SCREEN_TAGS.getValue(tab))
@@ -87,7 +83,6 @@ class MainAppTest {
             compose.onNodeWithTag("theme_${mode.name}").performClick().assertIsSelected()
         }
         assertFalse(isDark())
-        // Without a selection the theme of the system counts
         RuntimeEnvironment.setQualifiers("+night")
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
@@ -130,11 +125,9 @@ class MainAppTest {
     @Test
     fun `android only offers tags to the app if one is registered`() {
         val component = ComponentName(compose.activity, NfcScanComponent.ALIAS)
-        // Generous: includes the cold start of the app and its database
         fun waitForState(expected: Int) = compose.waitUntil(20_000) {
             compose.activity.packageManager.getComponentEnabledSetting(component) == expected
         }
-        // The alias from the manifest exists
         compose.activity.packageManager.getActivityInfo(component, PackageManager.MATCH_DISABLED_COMPONENTS)
         waitForState(PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
 
@@ -183,7 +176,6 @@ class MainAppTest {
         compose.onNodeWithTag("road_km_1").performScrollTo().assertTextContains("23,4")
         compose.onNodeWithTag("dismiss_dialog").performClick()
 
-        // Back to the start page, not to the first tab
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithTag("settings_WORKING_TIME").performClick()
         compose.onNodeWithTag("add_period_button").performClick()

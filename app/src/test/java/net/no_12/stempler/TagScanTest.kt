@@ -78,7 +78,6 @@ class TagScanTest {
         assertNull(repository.pauseWork())
         assertEquals(paused, sessions().single())
 
-        // The forgotten session was ended by a scan, which started a new one
         repository.stopWork()
         repository.insertManualSession(
             WorkSession(date = "2026-01-05", startTimeMillis = System.currentTimeMillis() - 20 * 3_600_000L, locationId = locationId("Büro"))
@@ -116,10 +115,8 @@ class TagScanTest {
         assertNull(sessions().single().currentPauseStartMillis)
         assertTrue(repository.undoStop(stopped))
         assertEquals(paused, sessions().single())
-        // Only once
         assertFalse(repository.undoStop(stopped))
 
-        // Not if it was edited or something else is running
         val again = repository.stopWork()!!
         repository.updateSession(again.after, again.after.copy(notes = "Kunde"))
         assertFalse(repository.undoStop(again))
@@ -177,7 +174,6 @@ class TagScanTest {
         }
         assertTrue(sessions().isEmpty())
 
-        // Also a session that was started by hand keeps running
         repository.startWork(locationId("Büro"))
         assertEquals(TagScanResult.UnknownTag, scan("04:5B"))
         assertNull(sessions().single().endTimeMillis)
@@ -196,10 +192,8 @@ class TagScanTest {
         assertEquals(locationId("Zuhause"), started.work.session.locationId)
         assertNull(started.work.session.transportation)
 
-        // Without a tag in the profile other tags are unknown
         assertEquals(TagScanResult.UnknownTag, scan("04:5B"))
 
-        // The tag of another location clocks out as well and keeps the workplace
         assignTag("Büro", "CC:DD")
         assertTrue(scan("CC:DD") is TagScanResult.Stopped)
         assertEquals(locationId("Zuhause"), sessions().single().locationId)
@@ -241,7 +235,6 @@ class TagScanTest {
         val expected = ended.copy(locationId = locationId("Büro"), homeId = locationId("Zuhause"), transportation = Transport.CAR)
         assertEquals(expected, repository.assignLocation(ended.id, location("Büro"), Transport.CAR))
         assertEquals(expected, sessions().single())
-        // Now it has one
         assertNull(repository.assignLocation(ended.id, location("Zuhause"), null))
         assertEquals(expected, sessions().single())
     }
@@ -270,7 +263,6 @@ class TagScanTest {
         val both = sessions().single()
         assertEquals(listOf(locationId("Büro"), Transport.CAR, "Kunde"), listOf(both.locationId, both.transportation, both.notes))
 
-        // The choice of the user wins, no matter which one is first
         repository.updateSession(shown, shown.copy(locationId = locationId("Zuhause")))
         assertEquals(locationId("Zuhause"), sessions().single().locationId)
     }
@@ -288,7 +280,6 @@ class TagScanTest {
         assertEquals(end, sessions().single().endTimeMillis)
         assertEquals("Kunde", sessions().single().notes)
 
-        // What was changed counts, also an earlier end
         repository.updateSession(shown, shown.copy(endTimeMillis = end!! - 1))
         assertEquals(end - 1, sessions().single().endTimeMillis)
     }
@@ -303,7 +294,6 @@ class TagScanTest {
 
     private val hour = 3_600_000L
 
-    /** Clocked in [hours] ago. */
     private suspend fun workSince(hours: Long, change: (WorkSession) -> WorkSession = { it }): WorkSession {
         val now = System.currentTimeMillis()
         val session = change(
@@ -324,11 +314,9 @@ class TagScanTest {
         assertEquals(ended, started.forgotten)
         assertEquals(setOf(ended, started.work.session), sessions().toSet())
 
-        // The new one ends as usual
         assertTrue(scan("04:5B") is TagScanResult.Stopped)
         assertTrue(sessions().none { it.endTimeMillis == null })
 
-        // Confirming the end removes the mark
         repository.updateSession(ended, ended.copy(isEndEstimated = false))
         assertEquals(ended.copy(isEndEstimated = false), sessions().single { it.id == ended.id })
     }
@@ -353,7 +341,6 @@ class TagScanTest {
 
     private val now = System.currentTimeMillis()
 
-    /** An entry from and to so many minutes from now. */
     private suspend fun add(from: Long, to: Long?): WorkSession {
         val id = repository.insertManualSession(
             WorkSession(
@@ -379,7 +366,6 @@ class TagScanTest {
         assertEquals(listOf(within, beyond), stopped.moved)
         fun stored(session: WorkSession) = runBlocking { sessions() }.single { it.id == session.id }
         assertEquals(listOf(before, later), listOf(before, later).map(::stored))
-        // Nothing is left of it, but it is not deleted
         assertEquals(listOf(end, end, 0, "n-300"), stored(within).let { listOf(it.startTimeMillis, it.endTimeMillis, it.pauseDurationSeconds, it.notes) })
         assertEquals(end to beyond.endTimeMillis, stored(beyond).let { it.startTimeMillis to it.endTimeMillis })
         assertTrue(sessions().all { it.findOverlap(sessions(), end) == null })
@@ -408,7 +394,6 @@ class TagScanTest {
         assertEquals(next.startTimeMillis, ended.endTimeMillis)
         assertTrue(ended.isEndEstimated)
 
-        // Also if the user clocks out instead
         repository.deleteSession(forgotten.id)
         add(-30 * hours, null)
         val stopped = repository.stopWork()!!
@@ -438,7 +423,6 @@ class TagScanTest {
         val located = sessions().single()
         assertEquals(locationId("Büro"), located.locationId)
         assertTrue(repository.undoStop(stopped))
-        // Running again and the location is kept
         assertEquals(located.copy(endTimeMillis = null), sessions().single())
     }
 }

@@ -5,22 +5,19 @@ import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.TimeUtils
 
-/** @property label begins with the sign, except for the first line */
 data class CalculationLine(val label: String, val hours: Double) {
     val value: String get() = TimeUtils.formatDecimalHours(hours)
 }
 
-/** Key figures of any period, e.g. a week, a month or a year. */
 data class Overview(
     val workedTime: WorkedTime,
     val balance: WorkBalance.Balance,
     val sickDays: Double,
     val vacationDays: Double
 ) {
-    /** Worked hours that do not count yet, e.g. because the user is still clocked in today. */
+    /** Not in the balance yet, e.g. while still clocked in. */
     private val openHours get() = workedTime.roundedHours - balance.workedHours
 
-    /** How the overtime results from the hours worked: all lines but the last one add up to it. */
     val calculation: List<CalculationLine>
         get() = buildList {
             add(CalculationLine("Arbeitszeit", workedTime.roundedHours))

@@ -9,7 +9,6 @@ import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.ui.Notifier
 import net.no_12.stempler.ui.components.EntrySelection
 
-/** Corrects and deletes recorded entries, which is possible in several tabs. */
 class EntryEditViewModel(
     private val repository: WorkRepository,
     private val notifier: Notifier

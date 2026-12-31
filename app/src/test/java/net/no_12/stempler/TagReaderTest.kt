@@ -40,7 +40,6 @@ class TagReaderTest {
         reader.stop()
         assertEquals(TagReading(), reader.reading.value)
 
-        // Belongs to the profile, not to a location
         reader.start(TagTarget.AnyPlace)
         assertEquals(TagTarget.AnyPlace, reader.take("BB"))
         assertEquals(TagReading(), reader.reading.value)

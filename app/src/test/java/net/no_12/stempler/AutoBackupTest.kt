@@ -94,12 +94,10 @@ class AutoBackupTest {
         assertEquals(listOf(foreign.name) + (3..9).map { name("2026-06-0$it") }, folder.names)
         assertEquals(7, state.copies.size)
 
-        // Nothing changed: no new copy, but still a success
         assertTrue(autoBackup.run())
         assertEquals(8, folder.names.size)
         assertEquals(now(), state.lastSuccess)
 
-        // The settings survive a restart of the app
         assertEquals(state, create().state.value)
 
         val newest = files.read(Uri.parse(state.copies.first().uri))
@@ -118,7 +116,6 @@ class AutoBackupTest {
         }
         assertEquals((2..9).map { name("2026-06-0$it") }, folder.names)
 
-        // Also without a change of the data
         autoBackup.changeMaxCopies(3)
         assertTrue(autoBackup.run())
         assertEquals((7..9).map { name("2026-06-0$it") }, folder.names)
@@ -137,7 +134,6 @@ class AutoBackupTest {
         }
         assertEquals(listOf("stempler-auto-2026-06-02_20-00-03.sql"), folder.names)
         assertEquals(3, files.read(Uri.parse(state.copies.single().uri)).sessions.size)
-        // Deleted by the user
         File(folder.directory, folder.names.single()).delete()
         assertTrue(autoBackup.run())
         assertEquals(1, folder.names.size)
@@ -188,7 +184,6 @@ class AutoBackupTest {
         assertTrue(state.failure!!, "Passwort" in state.failure!!)
         assertEquals(1, folder.names.size)
 
-        // Without a change of the data the new setting still leads to a new copy
         secrets.isKeyLost = false
         autoBackup.run()
         autoBackup.changePassword(null)
@@ -233,7 +228,6 @@ class AutoBackupTest {
         val state = AutoBackupState(true, "content://a", "x", listOf(BackupCopy("content://b", "2026-06-01")), 30, "h", 1, 2, "f")
         settings.update { state }
         assertEquals(state, AutoBackupSettings(context).state.value)
-        // Written before the number could be changed
         val file = File(context.noBackupFilesDir, "auto_backup.json")
         file.writeText(file.readText().replace("\"maxCopies\":30,", ""))
         assertEquals(state.copy(maxCopies = 7), AutoBackupSettings(context).state.value)
@@ -284,7 +278,7 @@ class AutoBackupTest {
     fun `if another folder cannot be stored the old one stays in use`() = runBlocking {
         autoBackup.enable(folder.uri, null)
         val other = TestFolder(File(context.cacheDir, "Andere"))
-        // Nothing can be written to the file of the settings
+        // Makes writing the settings fail
         val blocker = File(context.noBackupFilesDir, "auto_backup.json.new").apply { mkdirs() }
         assertThrows(IOException::class.java) { runBlocking { autoBackup.changeFolder(other.uri) } }
         assertEquals(listOf(folder.uri), context.contentResolver.persistedUriPermissions.map { it.uri })

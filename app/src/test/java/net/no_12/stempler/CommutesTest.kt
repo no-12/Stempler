@@ -51,12 +51,12 @@ class CommutesTest {
 
     private val sessions = listOf(
         session("2026-01-30", 3, 1),
-        session("2026-02-02", 3, 1, Transport.BICYCLE, start = 5), // second one of the day
+        session("2026-02-02", 3, 1, Transport.BICYCLE, start = 5),
         session("2026-02-02", 3, 1),
         session("2026-02-03", 3, 1, Transport.BICYCLE),
         session("2026-02-03", 4, 2, null),
         session("2026-02-04", 3, 2),
-        session("2026-02-05", 2, null, null), // at home
+        session("2026-02-05", 2, null, null),
         session("2027-01-01", 3, 2)
     )
 
@@ -69,7 +69,6 @@ class CommutesTest {
         assertEquals(listOf("Office, ab Alt (archiviert)", "Kunde, ab Home", "Office, ab Home"), year.map { it.label })
         assertEquals(listOf(3, 1, 1), year.map { it.days })
         assertEquals(listOf(true, false, false), year.map { it.isPrimary })
-        // Only full kilometers count for the primary workplace, the straight line never does
         assertEquals(listOf("23 km", null, "7,5 km"), year.map { it.roadText })
         assertEquals(listOf("🚗 Auto: 2 • 🚲 Fahrrad: 1", "Ohne Transportmittel: 1", "🚗 Auto: 1"), year.map { it.details.single() })
 
@@ -114,7 +113,7 @@ class CommutesTest {
             day(2, 3, CommuteTrips.OUTBOUND),
             day(3, 3, CommuteTrips.RETURN),
             day(4, 3, CommuteTrips.NONE),
-            day(5, 3, CommuteTrips.OUTBOUND), day(5, 3, CommuteTrips.RETURN, start = 5), // both ways together
+            day(5, 3, CommuteTrips.OUTBOUND), day(5, 3, CommuteTrips.RETURN, start = 5),
             day(6, 3, CommuteTrips.OUTBOUND), day(6, 3, CommuteTrips.NONE, start = 5)
         ).single()
         assertEquals(2, office.days)
@@ -130,7 +129,6 @@ class CommutesTest {
         assertFalse(customer.isRoadMissing)
         assertEquals(listOf("Ohne Weg ab Zuhause: 1 Tag"), customer.details)
 
-        // Explained on demand only
         compose.setContent { WorkplacesCard(listOf(office, customer), HomeOfficeSummary(0, 0), hasPrimaryWorkplace = true, unknownPlaceDays = 0) }
         compose.onNodeWithText("Strecke fehlt").assertDoesNotExist()
         listOf("6 Tage", "86 %", "1 Tag", "14 %").forEach { compose.onNodeWithText(it).assertExists() }

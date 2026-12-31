@@ -15,10 +15,8 @@ import androidx.compose.ui.unit.dp
 import net.no_12.stempler.domain.DayHours
 import net.no_12.stempler.util.TimeUtils
 
-/** The working time of every day of a week, with absences and public holidays. */
 @Composable
 fun WeekDaysCard(days: List<DayHours>) {
-    // A full bar is the target, or the longest day if that is more
     val fullBar = maxOf(days.maxOf { maxOf(it.targetHours, it.workedHours) }, 1.0)
 
     AppCard(modifier = Modifier.testTag("week_days_card"), title = "Tage") {
@@ -28,7 +26,6 @@ fun WeekDaysCard(days: List<DayHours>) {
                 day.absences.map { it.label }
             Column(
                 Modifier
-                    // Days off stay in the background, as in the calendar
                     .alpha(if (day.isRegularWorkDay || isWorked) 1f else 0.5f)
                     .testTag("week_day_${day.date}")
             ) {

@@ -68,7 +68,6 @@ android {
   }
 }
 
-// Exported Room schemas are checked in; they are the basis for writing future migrations.
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 dependencies {

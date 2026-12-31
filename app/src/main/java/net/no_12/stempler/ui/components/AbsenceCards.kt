@@ -13,7 +13,6 @@ import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.util.TimeUtils
 
-/** Tapping it opens the editor. */
 @Composable
 fun AbsenceCard(
     absence: Absence,

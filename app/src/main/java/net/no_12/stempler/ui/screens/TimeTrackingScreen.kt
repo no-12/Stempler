@@ -90,10 +90,8 @@ fun TimeTrackingScreen(
     val todaySessions = state.todaySessions
     val locations = state.locations
     val showPlaceWarnings = LocalShowPlaceWarnings.current
-    // A manual choice wins over the position
     var chosenLocationId by rememberSaveable { mutableStateOf<Long?>(null) }
-    // Read here because liveDurationSeconds recomposes this every second, so that a running session keeps
-    // counting. The cards get the results: they would be skipped as long as the sessions are the same.
+    // Recomposed every second by liveDurationSeconds. The cards would be skipped, so they get the results.
     val now = System.currentTimeMillis()
     val workedToday = todaySessions.sumOf { it.netMinutes(now) }
     val entryEdit = rememberEntryEditState()
@@ -145,13 +143,11 @@ fun TimeTrackingScreen(
             )
         }
 
-        // Until something is recorded there is nothing to list
         if (state.sessions.isEmpty() && todaySessions.isEmpty() && state.todayAbsences.isEmpty()) {
             item { FirstSetupCard(state.schedule, locations, today, onSavePeriod) }
             return@LazyColumn
         }
 
-        // Today's Work Summary
         item {
             Text(
                 text = "Heute erfasste Zeiten",
@@ -186,7 +182,6 @@ fun TimeTrackingScreen(
     )
 }
 
-/** Date, recorded time and what is left of the target of today. Absences count as recorded, too. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TodaySummaryCard(state: TimeTrackingUiState, workedMinutes: Int) {

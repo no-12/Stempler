@@ -14,11 +14,8 @@ import javax.crypto.spec.SecretKeySpec
 import kotlin.experimental.xor
 
 /**
- * Encrypts backups in the format of the openssl command line tool, so that they can be opened without the app:
- *
- *     openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in backup.sql.enc -out backup.sql
- *
- * The format has no checksum. A wrong password and a damaged file therefore look the same.
+ * Format of the openssl command line tool, see README.md. It has no checksum, so a wrong password and a
+ * damaged file look the same.
  */
 object BackupCrypto {
     const val MIN_PASSWORD_LENGTH = 12
@@ -37,7 +34,6 @@ object BackupCrypto {
         return MAGIC + salt + cipher(Cipher.ENCRYPT_MODE, password, salt).doFinal(plain)
     }
 
-    /** Returns null if the password is wrong or the file is damaged. */
     fun decrypt(encrypted: ByteArray, password: String): ByteArray? {
         val start = MAGIC.size + SALT_LENGTH
         if (!isEncrypted(encrypted) || encrypted.size < start) return null
@@ -50,7 +46,7 @@ object BackupCrypto {
     }
 
     private fun cipher(mode: Int, password: String, salt: ByteArray): Cipher {
-        // The same letter can be typed as different characters, e.g. "ä" as one or as two
+        // "ä" can be typed as one or two characters
         val normalized = Normalizer.normalize(password, Normalizer.Form.NFC)
         val length = KEY_LENGTH + IV_LENGTH
         val derived = platformPbkdf2(normalized, salt, ITERATIONS, length) ?: pbkdf2(normalized, salt, ITERATIONS, length)
@@ -71,7 +67,7 @@ object BackupCrypto {
         null
     }
 
-    /** PBKDF2 with HMAC-SHA-256 (RFC 8018), much slower than the one of the platform. */
+    /** PBKDF2 with HMAC-SHA-256 (RFC 8018), slow fallback before Android 8. */
     internal fun pbkdf2(password: String, salt: ByteArray, iterations: Int, length: Int): ByteArray {
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(password.toByteArray(), "HmacSHA256")) }
         val result = ByteBuffer.allocate((length + mac.macLength - 1) / mac.macLength * mac.macLength)

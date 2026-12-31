@@ -14,10 +14,8 @@ import kotlin.coroutines.resumeWithException
 
 data class FoundAddress(val label: String, val latitude: Double, val longitude: Double)
 
-/** Finds addresses with the geocoding service of the device. */
 class AddressSearch(private val context: Context) {
 
-    /** @throws IOException if there is no connection or the device has no such service. */
     suspend fun search(query: String): List<FoundAddress> {
         if (!Geocoder.isPresent()) throw IOException("No geocoding service")
         val geocoder = Geocoder(context, Locale.GERMANY)

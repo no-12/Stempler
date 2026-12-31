@@ -21,7 +21,6 @@ fun AddAbsenceDialog(
     onSave: (AbsenceInput) -> Unit
 ) {
     var startDate by rememberSaveable { mutableStateOf(initialDate) }
-    // null: the absence only lasts one day
     var endDate by rememberSaveable { mutableStateOf<String?>(null) }
     var type by rememberSaveable { mutableStateOf(AbsenceType.URLAUB) }
     var isHalfDay by rememberSaveable { mutableStateOf(false) }
@@ -33,7 +32,6 @@ fun AddAbsenceDialog(
         onDismiss = onDismiss,
         confirmText = "Speichern",
         onConfirm = {
-            // ISO dates can be compared as text
             val lastDate = endDate ?: startDate
             if (lastDate < startDate) {
                 errorMessage = "Enddatum darf nicht vor Startdatum liegen"
@@ -79,11 +77,6 @@ fun AddAbsenceDialog(
     }
 }
 
-/**
- * Corrects a single day.
- *
- * @param others the remaining absences of the day, every type is only possible once
- */
 @Composable
 fun EditAbsenceDialog(
     absence: Absence,

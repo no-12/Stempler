@@ -56,7 +56,7 @@ class BackupTest {
     private fun session(id: Long, date: String, change: (WorkSession) -> WorkSession = { it }) =
         change(SessionInput(date, "08:00", null, "16:30", "30").toSession(locationId = 2).copy(id = id))
 
-    /** Every field differs from its default somewhere, and every enum value is used. */
+    /** Every field differs from its default, every enum value is used. */
     private val everything = BackupData(
         locations = listOf(
             WorkLocation(1, "Altes Zuhause", 50.123456789012345, -8.1E-7, isHome = true, isArchived = true),
@@ -103,11 +103,9 @@ class BackupTest {
     fun `an exported backup restores everything`() = runBlocking {
         repository.replaceAll(everything)
         assertEquals(everything, stored())
-        // Overwrites a longer file completely
         file.writeText("x".repeat(1_000_000))
         backupFile.write(uri, repository.exportDump())
 
-        // Other data on the new device
         repository.replaceAll(everything.copy(sessions = listOf(session(1, "2020-01-01")), absences = emptyList(), roadDistances = emptyList()))
         val read = backupFile.read(uri)
         assertEquals(1, stored().sessions.size)
@@ -115,7 +113,6 @@ class BackupTest {
         assertEquals(everything, stored())
         assertEquals(emptyList<String>(), context.cacheDir.list()!!.filter { it.startsWith("import") })
 
-        // New entries get new ids
         val id = repository.insertManualSession(session(0, "2026-08-01"))
         assertTrue("$id", id > 21)
     }
@@ -151,7 +148,6 @@ class BackupTest {
         assertRejected("neueren Version", dump.replace("user_version = $DATABASE_VERSION;", "user_version = ${DATABASE_VERSION + 1};"))
         assertRejected("Aufbau", dump.replace("`isHalfDay` INTEGER NOT NULL, ", "").lines().filterNot { "`absences` (`id`" in it && "INSERT" in it }.joinToString("\n"))
         assertRejected("beschädigt", dump.replace("VALUES (20, '2026-06-10', ", "VALUES (20, NULL, "))
-        // Cut off anywhere, also between two statements
         listOf(dump.length / 2, dump.length - 10, dump.indexOf("INSERT INTO `absences`")).forEach {
             assertRejected("unvollständig", dump.take(it))
         }

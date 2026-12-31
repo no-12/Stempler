@@ -57,7 +57,7 @@ class HomeOfficeTest {
     @Test
     fun `more than half of the working time must be at home`() {
         assertEquals(counts, summarize(session(2, 8)))
-        assertEquals(counts, summarize(session(1, 8))) // former home
+        assertEquals(counts, summarize(session(1, 8)))
         assertEquals(counts, summarize(session(2, 3), session(2, 2), session(4, 4)))
         assertEquals(countsNot, summarize(session(2, 4), session(4, 4)))
         assertEquals(counts, summarize(session(2, 4), session(4, 4, pause = 1)))
@@ -101,7 +101,6 @@ class HomeOfficeTest {
         compose.setContent { WorkplacesCard(emptyList(), summary, hasPrimaryWorkplace = false, unknownPlaceDays = unknownDays) }
         compose.onNodeWithText("1 Tag").assertExists()
         compose.onNodeWithText("Für die Homeoffice-Pauschale: ", substring = true).assertDoesNotExist()
-        // Nothing to set without any workplace but home
         compose.onNodeWithTag("primary_workplace_hint").assertDoesNotExist()
         compose.onNodeWithTag("tax_info").assertDoesNotExist()
 

@@ -4,9 +4,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 
-/** Decides whether Android offers scanned tags to this app while it is not in the foreground. */
 object NfcScanComponent {
-    /** Name of the activity-alias in the manifest that holds the NFC intent filters. */
+    /** activity-alias in the manifest with the NFC intent filters */
     internal const val ALIAS = "net.no_12.stempler.NfcScan"
 
     fun setEnabled(context: Context, enabled: Boolean) {

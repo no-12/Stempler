@@ -19,16 +19,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 
-// Every dialog of the app is built with this file, so that they all behave the same:
-// the buttons are at the bottom and always visible, only the content scrolls or shrinks.
+// All dialogs use this file, so that their buttons always stay visible.
 
-/**
- * Dialog with scrolling content.
- *
- * @param confirmText null if the content itself confirms, then there is only the button to dismiss
- * @param isDestructive whether confirming deletes something
- * @param onDelete for dialogs that edit something, shown as a button next to the title
- */
+/** @param confirmText null if the content itself confirms */
 @Composable
 fun AppDialog(
     title: String,
@@ -67,7 +60,6 @@ fun AppDialog(
     )
 }
 
-/** Window for a [FullSizeDialogContent], as large as the space between system bars and keyboard. */
 @Composable
 fun FullSizeDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(decorFitsSystemWindows = false)) {
@@ -76,7 +68,6 @@ fun FullSizeDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     }
 }
 
-/** For content that does not scroll but adapts to the height with `Modifier.weight`. */
 @Composable
 fun FullSizeDialogContent(
     title: String,
@@ -96,7 +87,6 @@ fun FullSizeDialogContent(
         tonalElevation = AlertDialogDefaults.TonalElevation
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // The buttons get their space first
             Column(modifier = Modifier.weight(1f).clipToBounds(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(title, style = MaterialTheme.typography.titleLarge)
                 content()
@@ -145,9 +135,8 @@ private fun DismissButton(text: String, onClick: () -> Unit, testTag: String) {
 }
 
 /**
- * Lets the window of a dialog use the whole width. The dialog must keep `usePlatformDefaultWidth = true`:
- * otherwise Compose measures it with the size of the display instead of its window. The window ends at the
- * system bars, so the lower part with the buttons would be cut off.
+ * The dialog must keep `usePlatformDefaultWidth = true`: otherwise Compose measures it with the size of the display
+ * and the system bars cut off the buttons.
  */
 @Composable
 private fun WideDialogWindow(height: Int = WindowManager.LayoutParams.MATCH_PARENT) {

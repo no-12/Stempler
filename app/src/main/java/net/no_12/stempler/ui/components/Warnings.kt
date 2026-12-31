@@ -25,7 +25,6 @@ import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.TimeUtils
 
-/** Something the user has to check or complete. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WarningCard(testTag: String, title: String, text: String, buttons: @Composable RowScope.() -> Unit = {}) = AppCard(
@@ -46,7 +45,6 @@ fun WarningIcon(size: Dp, modifier: Modifier = Modifier) = Icon(
     modifier = modifier.size(size)
 )
 
-/** Stands wherever the location of a session would be. Plain text if the user does not want warnings. */
 @Composable
 fun UnknownPlace(modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.titleSmall) {
     val isWarning = LocalShowPlaceWarnings.current
@@ -65,7 +63,6 @@ fun UnknownPlace(modifier: Modifier = Modifier, style: TextStyle = MaterialTheme
     }
 }
 
-/** @param failure why the automatic backup does not work */
 @Composable
 fun BackupWarningCard(failure: String) = WarningCard(
     testTag = "backup_warning_card",
@@ -73,7 +70,6 @@ fun BackupWarningCard(failure: String) = WarningCard(
     text = "$failure Das geht in den Einstellungen unter „Datensicherung“."
 )
 
-/** @param sessions the ones without a location, oldest first and not empty */
 @Composable
 fun UnknownPlaceCard(sessions: List<WorkSession>, onChoose: (WorkSession) -> Unit) {
     val oldest = sessions.first()

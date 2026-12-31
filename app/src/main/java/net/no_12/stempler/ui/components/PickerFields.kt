@@ -14,7 +14,6 @@ import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
 import java.util.Locale
 
-/** Date input via picker, so that only valid dates can be stored. [date] is "yyyy-MM-dd". */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateField(
@@ -40,7 +39,7 @@ fun DateField(
     }
 }
 
-/** Optional end date: null means the same day as [startDate], also when the start date is picked. */
+/** Null means the same day as [startDate]. */
 @Composable
 fun EndDateField(
     label: String,
@@ -56,7 +55,6 @@ fun EndDateField(
     displayText = if (endDate == null) "Wie Startdatum" else TimeUtils.formatShortDate(endDate)
 )
 
-/** Time input via picker. [time] is "HH:mm" or null if not set yet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimeField(
@@ -105,7 +103,7 @@ private fun PickerField(
             leadingIcon = { Icon(icon, contentDescription = null) },
             modifier = Modifier.fillMaxWidth()
         )
-        // The text field would swallow the tap, so the click target lies on top of it
+        // The text field would swallow the tap
         Box(
             Modifier
                 .matchParentSize()

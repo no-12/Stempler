@@ -3,25 +3,17 @@ package net.no_12.stempler.domain
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 
-/**
- * @property days days that count for the home office allowance ("Homeoffice-Pauschale")
- * @property otherDays days with work at home that do not count
- */
+/** @property days that count for the "Homeoffice-Pauschale" */
 data class HomeOfficeSummary(val days: Int, val otherDays: Int) {
     val totalDays: Int get() = days + otherDays
 
-    /** Only if not all days count. */
     val detail: String? get() = "Für die Homeoffice-Pauschale: ${formatDays(days)}".takeIf { otherDays > 0 }
 }
 
 object HomeOffice {
-    /** The allowance is limited to this many days a year. */
     const val MAX_DAYS_PER_YEAR = 210
 
-    /**
-     * A day counts if more than half of its working time was at home and the primary workplace was not visited.
-     * Other places, e.g. a customer, may be visited. An unknown location counts as one of them.
-     */
+    /** More than half of the working time at home and no visit to the primary workplace. */
     fun summarize(
         sessions: List<WorkSession>,
         locations: List<WorkLocation>,

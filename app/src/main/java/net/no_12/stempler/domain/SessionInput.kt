@@ -8,11 +8,7 @@ import java.io.Serializable
 import java.time.LocalDate
 import java.time.LocalTime
 
-/**
- * What the user entered for a session. Dates ("yyyy-MM-dd") and times ("HH:mm") come from pickers
- * and are well-formed; [endTime] is null while the session is still running, [endDate] is null if
- * the session ends on the day it started.
- */
+/** Dates are "yyyy-MM-dd", times "HH:mm". [endTime] null = still running, [endDate] null = same day. */
 data class SessionInput(
     val date: String,
     val startTime: String,
@@ -21,10 +17,9 @@ data class SessionInput(
     val pauseMinutes: String
 ) : Serializable {
     /**
-     * Returns a user-facing message, or null if the input is valid.
+     * Returns a message for the user, or null if valid.
      *
-     * @param stored the input before editing. Its times are accepted even if they lie within the same minute.
-     * @param now up to which a running session counts
+     * @param stored input before editing, accepted even if both times lie within the same minute
      */
     fun validate(stored: SessionInput? = null, now: Long = System.currentTimeMillis()): String? {
         val pause = parsePause() ?: return "Pause bitte in ganzen Minuten angeben (z. B. 30)"
@@ -46,7 +41,7 @@ data class SessionInput(
         locationId = locationId
     )
 
-    /** Applies the input to [session]. Untouched times and pauses keep their seconds, and an untouched end stays estimated. */
+    /** Untouched times and pauses keep their seconds, an untouched end stays estimated. */
     fun applyTo(session: WorkSession): WorkSession {
         val before = from(session)
         val start = if (hasSameStart(before)) session.startTimeMillis else startMillis()
@@ -59,11 +54,9 @@ data class SessionInput(
             currentPauseStartMillis = session.currentPauseStartMillis?.coerceAtLeast(start),
             isEndEstimated = session.isEndEstimated && hasSameEnd(before)
         )
-        // Ending a session during a pause also ends the pause
         return if (end == null) edited else edited.withPauseEnded(end)
     }
 
-    /** Whether [other] covers the same time. */
     fun hasSameTimes(other: SessionInput): Boolean = hasSameStart(other) && hasSameEnd(other)
 
     private fun hasSameStart(other: SessionInput?) = other != null && date == other.date && startTime == other.startTime

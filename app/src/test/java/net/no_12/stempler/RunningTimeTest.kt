@@ -29,7 +29,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 
-/** While work is running, the calendar and the overview follow the time although no entry changes. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class RunningTimeTest {
@@ -54,15 +53,13 @@ class RunningTimeTest {
         assertTrue(condition())
     }
 
-    /** @param minutes shown for the running session */
     private fun <T : Any> assertCounts(states: Flow<T?>, minutes: (T) -> Int?) {
         runBlocking { repository.ensureDefaultLocationsAndProfile() }
         var state: T? = null
         scope.launch { states.collect { state = it } }
         waitUntil { state != null }
 
-        // The real clock, which the test cannot move: the first full minute is reached after a few seconds.
-        // However long loading takes, the state keeps its time until the looper moves on.
+        // The test cannot move the real clock: the first full minute is reached after 6 seconds
         val start = System.currentTimeMillis() - 54_000
         val before = state
         runBlocking { repository.insertManualSession(WorkSession(date = Dates.today(), startTimeMillis = start)) }

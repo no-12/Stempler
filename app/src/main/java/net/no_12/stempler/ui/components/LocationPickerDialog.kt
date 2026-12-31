@@ -58,7 +58,6 @@ import kotlin.math.roundToInt
 
 private const val PLACE_ZOOM = 16.5
 
-/** Sets the position of [location] by address, by the position of the device or on a map. */
 @Composable
 fun LocationPickerDialog(
     location: WorkLocation,
@@ -88,7 +87,6 @@ internal fun LocationPicker(
     onSave: (latitude: Double, longitude: Double) -> Unit
 ) {
     val savedPosition = location.latitude?.let { latitude -> location.longitude?.let { latitude to it } }
-    // Null until the user has chosen a position
     var pin by rememberSaveable { mutableStateOf(savedPosition) }
     var camera by rememberSaveable {
         val start = savedPosition ?: deviceCoordinates
@@ -102,7 +100,6 @@ internal fun LocationPicker(
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf(emptyList<FoundAddress>()) }
     var message by remember { mutableStateOf<String?>(null) }
-    // Search or positioning; a new one replaces the one before
     var job by remember { mutableStateOf<Job?>(null) }
     var isBusy by remember { mutableStateOf(false) }
 
@@ -170,7 +167,6 @@ internal fun LocationPicker(
         onDenied = { message = "Ohne Berechtigung ist der Standort nicht bekannt" }
     )
 
-    // Typed coordinates; both must be valid
     fun onCoordinatesTyped() {
         cancelJob()
         val latitude = parseCoordinate(latitudeText, MapCamera.MAX_LATITUDE)
@@ -289,11 +285,7 @@ internal fun LocationPicker(
     }
 }
 
-/**
- * Map that is moved with one finger and zoomed with two fingers or a double tap.
- *
- * @param onCameraChange gets the change instead of the new camera, because several moves can arrive per frame
- */
+/** @param onCameraChange gets the change instead of the new camera, because several moves can arrive per frame */
 @Composable
 private fun LocationMap(
     camera: MapCamera,
@@ -302,7 +294,7 @@ private fun LocationMap(
     onTap: (Pair<Double, Double>) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // The gestures keep running when the camera changes
+    // The gestures outlive a change of the camera
     val currentCamera by rememberUpdatedState(camera)
     val currentOnCameraChange by rememberUpdatedState(onCameraChange)
     val currentOnTap by rememberUpdatedState(onTap)
@@ -345,10 +337,10 @@ private fun LocationMap(
                     )
                 }
         ) {
-            loadedTiles // Redraws when a tile was loaded
+            loadedTiles // redraws when a tile was loaded
             drawRect(Color(0xFFE5E7EB))
             camera.visibleTiles(size.width, size.height).forEach { tile ->
-                // Rounded edges, so that there are no gaps between tiles
+                // Rounded, so that there are no gaps between tiles
                 val left = tile.left.roundToInt()
                 val top = tile.top.roundToInt()
                 val area = IntSize((tile.left + tile.size).roundToInt() - left, (tile.top + tile.size).roundToInt() - top)
@@ -360,7 +352,7 @@ private fun LocationMap(
             }
         }
 
-        // Attribution is required by the OpenStreetMap licence
+        // Required by the OpenStreetMap licence
         val uriHandler = LocalUriHandler.current
         Text(
             text = "© OpenStreetMap-Mitwirkende",
@@ -375,7 +367,6 @@ private fun LocationMap(
     }
 }
 
-/** Draws the tile, or the matching part of a coarser one until it is loaded. */
 private fun DrawScope.drawTile(key: TileKey, offset: IntOffset, area: IntSize) {
     for (levels in 0..minOf(4, key.zoom)) {
         val bitmap = MapTiles[TileKey(key.zoom - levels, key.x shr levels, key.y shr levels)] ?: continue

@@ -22,7 +22,6 @@ class SessionInputTest {
         assertNull(day.validate())
         assertEquals("2026-06-01", day.toSession(locationId = 1).date)
         assertEquals(480, netMinutes(day.toSession(locationId = 1)))
-        // An empty end date means the start date and stays empty when editing
         assertEquals(day.toSession(locationId = 1), day.copy(endDate = "2026-06-01").toSession(locationId = 1))
         assertEquals(day, SessionInput.from(day.toSession(locationId = 1)))
         assertNull(SessionInput.from(day.toSession(locationId = 1).copy(endTimeMillis = null)).endDate)
@@ -60,7 +59,6 @@ class SessionInputTest {
         assertNotNull(running.copy(startTime = "19:00").validate(running, now))
         assertNull(running.copy(pauseMinutes = "10").validate(running, now))
         assertNotNull(running.copy(pauseMinutes = "11").validate(running, now))
-        // Something else can still be corrected after the clock of the device was wrong
         val future = running.copy(startTime = "19:00")
         assertNull(future.validate(future, now))
     }

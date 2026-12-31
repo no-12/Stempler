@@ -112,7 +112,7 @@ class TimeTrackingScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "w320dp-h470dp") // text fields of dialogs never settle on wider screens in Robolectric
+    @Config(qualifiers = "w320dp-h470dp") // text fields in dialogs never settle otherwise
     fun `absences of today are listed and count as recorded`() {
         val period = WorkPeriod(dailyTargetHours = 7.5)
         var sessions by mutableStateOf(listOf(WorkSession(1, "2026-09-22", 0, 130 * 60_000L, locationId = 1)))
@@ -137,7 +137,7 @@ class TimeTrackingScreenTest {
     @Test
     fun `recorded time keeps counting while a session is running`() {
         var liveSeconds by mutableStateOf(0L)
-        // Uses the real clock: the first full minute is reached after a few seconds
+        // The real clock: the first full minute is reached after 6 seconds
         val start = System.currentTimeMillis() - 54_000
         val running = listOf(WorkSession(1, "2026-09-22", start, locationId = 1))
         compose.setContent { Screen(WorkPeriod(), running, liveSeconds) }
@@ -188,7 +188,6 @@ class TimeTrackingScreenTest {
         compose.onNodeWithTag("start_work_button").performClick()
         assertEquals(listOf<Long?>(null), started)
 
-        // A place that was chosen stays, no matter what the position says
         compose.onNodeWithTag("select_workplace_Office").performClick()
         suggestion = DevicePlace.Known(places[0])
         compose.onNodeWithTag("start_work_button").performClick()
@@ -199,7 +198,7 @@ class TimeTrackingScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "w320dp-h470dp") // text fields of dialogs never settle on wider screens in Robolectric
+    @Config(qualifiers = "w320dp-h470dp") // text fields in dialogs never settle otherwise
     fun `an unknown location is a warning and can be added`() {
         val session = WorkSession(1, "2026-09-22", System.currentTimeMillis() - 3_600_000L)
         val state = TimeTrackingUiState(
@@ -217,13 +216,12 @@ class TimeTrackingScreenTest {
                 )
             }
         }
-        // No warning yet
         compose.onNodeWithText("Arbeit läuft: Standort wird bestimmt …").assertExists()
         compose.onNodeWithTag("unknown_place_card").assertDoesNotExist()
 
         shown = state.copy(locatingIds = emptySet())
         compose.onNodeWithText("Arbeit läuft: Arbeitsort unbekannt").assertExists()
-        compose.onNodeWithTag("unknown_place_card").assertDoesNotExist() // switched off
+        compose.onNodeWithTag("unknown_place_card").assertDoesNotExist()
         showWarnings = true
         compose.onNodeWithTag("choose_unknown_place").performClick()
         compose.onNodeWithTag("edit_unknown_place").assertExists()
@@ -245,7 +243,7 @@ class TimeTrackingScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "w320dp-h470dp") // text fields of dialogs never settle on wider screens in Robolectric
+    @Config(qualifiers = "w320dp-h470dp") // text fields in dialogs never settle otherwise
     fun `adding the location does not confirm an estimated end`() {
         val session = WorkSession(1, "2026-09-22", 0, 8 * 3_600_000L, isEndEstimated = true)
         val saved = mutableListOf<WorkSession>()
@@ -271,7 +269,7 @@ class TimeTrackingScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "w320dp-h470dp") // text fields of dialogs never settle on wider screens in Robolectric
+    @Config(qualifiers = "w320dp-h470dp") // text fields in dialogs never settle otherwise
     fun `the working time can be checked until something is recorded`() {
         var sessions by mutableStateOf(emptyList<WorkSession>())
         compose.setContent { Screen(WorkPeriod(id = 1), sessions) }

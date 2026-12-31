@@ -12,13 +12,11 @@ enum class ThemeMode(val label: String) {
     DARK("Dunkel")
 }
 
-/** @property showPlaceWarnings whether an unknown location stands out as something to complete */
 data class Appearance(val themeMode: ThemeMode = ThemeMode.SYSTEM, val showPlaceWarnings: Boolean = true)
 
-/** See [Appearance.showPlaceWarnings]. Set once for the whole app, like the colors. */
 val LocalShowPlaceWarnings = staticCompositionLocalOf { true }
 
-/** Belongs to the device, not to the recorded data. Preferences are available before the first frame is drawn. */
+/** Preferences are available before the first frame is drawn. */
 class AppearanceSettings(context: Context) {
 
     private val preferences = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)

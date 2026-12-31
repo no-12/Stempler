@@ -43,7 +43,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Setup NFC Adapter for physical NFC cards & tags
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -57,9 +56,7 @@ class MainActivity : ComponentActivity() {
             viewModel.isNfcNeeded.collect { updateForegroundDispatch() }
         }
 
-        // Process tag if app was opened via NFC tag scan from background / launcher
-        // Only for a genuinely new launch: after rotation, process restore or a start from
-        // "recents" Android delivers the old scan intent again, which must not stamp twice.
+        // After a rotation or a start from "recents" Android delivers the old scan again, which must not stamp
         val fromHistory = getIntent().flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !fromHistory) {
             handleNfcIntent(getIntent())
@@ -72,7 +69,6 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            // The icons of the system bars have to match the theme of the app, not of the system
             DisposableEffect(isDark) {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark },
@@ -108,7 +104,6 @@ class MainActivity : ComponentActivity() {
         updateForegroundDispatch()
     }
 
-    /** Receives tags directly while the app is open, but only if it has any use for them. */
     private fun updateForegroundDispatch() {
         val wanted = isInForeground && viewModel.isNfcNeeded.value
         if (wanted == isDispatchEnabled) return

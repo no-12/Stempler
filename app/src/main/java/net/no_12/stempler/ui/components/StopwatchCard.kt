@@ -39,12 +39,7 @@ import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.TimeUtils
 import java.util.Locale
 
-/**
- * Shows whether work is running and for how long. From here the user clocks in and out and takes breaks.
- *
- * @param liveDurationSeconds working time of the running session
- * @param chosenLocationId chosen by the user before clocking in, wins over the position. Null to use the position.
- */
+/** @param chosenLocationId wins over the position, null to use the position */
 @Composable
 fun StopwatchCard(
     state: TimeTrackingUiState,
@@ -96,7 +91,6 @@ fun StopwatchCard(
     }
 }
 
-/** Grows and shrinks a little while work is running. */
 @Composable
 private fun pulseScale(isRunning: Boolean): Float {
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
@@ -112,7 +106,6 @@ private fun pulseScale(isRunning: Boolean): Float {
     return scale
 }
 
-/** @param session the running one, null if the user is not clocked in */
 @Composable
 private fun StatusBadge(session: WorkSession?, locations: List<WorkLocation>, isLocating: Boolean) {
     val isRunning = session != null && session.currentPauseStartMillis == null
@@ -177,12 +170,6 @@ private fun LiveTimer(durationSeconds: Long) {
     )
 }
 
-/**
- * The place where work is about to start: found with the position or chosen by the user.
- *
- * @param locations those that can be chosen
- * @param onChoose null to use the position again
- */
 @Composable
 private fun PlaceChoice(
     locations: List<WorkLocation>,
@@ -193,7 +180,6 @@ private fun PlaceChoice(
 ) {
     val foundLocation = locations.firstOrNull { it.id == (suggestion as? DevicePlace.Known)?.location?.id }
     val isPlaceMissing = chosenLocation == null && suggestion is DevicePlace.Unknown
-    // Before any position is set up it is no problem that the place is unknown
     val undetectable = locations.filter { it.latitude == null || it.longitude == null }
     val isDetectionSetUp = undetectable.size < locations.size
 
@@ -313,7 +299,6 @@ private fun StartButton(onClick: () -> Unit) {
     }
 }
 
-/** Below each other if a large font needs the width. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RunningButtons(isPaused: Boolean, onPause: () -> Unit, onResume: () -> Unit, onStop: () -> Unit) {

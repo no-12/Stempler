@@ -28,20 +28,10 @@ import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
 import java.io.IOException
 
-/**
- * A checked backup that waits for the user to confirm.
- *
- * @property replacedSessions how many sessions the app has now
- */
 data class PendingImport(val data: BackupData, val summary: String, val warnings: List<String>, val replacedSessions: Int)
 
-/** @property isWrong whether another password was tried before */
 data class PasswordRequest(val isWrong: Boolean)
 
-/**
- * @property isBusy while a file is read or written
- * @property passwordRequest set if the chosen file is encrypted
- */
 data class BackupUiState(
     val isBusy: Boolean = false,
     val passwordRequest: PasswordRequest? = null,
@@ -57,7 +47,6 @@ class BackupViewModel(
     private val notifier: Notifier
 ) : ViewModel() {
 
-    /** @property password null if the user does not want one */
     private class PasswordChoice(val password: String?)
 
     private val _uiState = MutableStateFlow(BackupUiState())
@@ -65,13 +54,11 @@ class BackupViewModel(
         combine(_uiState, autoBackup.state) { state, autoBackup -> state.copy(autoBackup = autoBackup) }
             .stateIn(viewModelScope, SharingStarted.Eagerly, BackupUiState(autoBackup = autoBackup.state.value))
 
-    /** Only kept in memory, until the user has chosen a file or folder. */
     private var passwordChoice: PasswordChoice? = null
     private var encryptedFile: Uri? = null
 
     fun suggestedFileName(isEncrypted: Boolean): String = BackupFile.nameOf("stempler-${Dates.today()}", isEncrypted)
 
-    /** Has to be called before [export] and [enableAutoBackup]. */
     fun choosePassword(password: String?) {
         passwordChoice = PasswordChoice(password)
     }
@@ -112,7 +99,7 @@ class BackupViewModel(
     private suspend fun runAutoBackup() =
         notifier.show(if (autoBackup.run()) "Daten gesichert" else "Die Sicherung ist fehlgeschlagen.")
 
-    /** Android can end the app while the user chooses a file. Then the choice is lost and must not be taken for "no password". */
+    /** Android can end the app while the user chooses a file. The lost choice must not count as "no password". */
     private fun withPasswordChoice(action: (String?) -> Unit) {
         val choice = passwordChoice
         passwordChoice = null
@@ -123,7 +110,6 @@ class BackupViewModel(
         }
     }
 
-    /** Only reads and checks the file, see [unlock] and [confirmImport]. */
     fun open(uri: Uri) = read(uri, password = null)
 
     fun unlock(password: String) {
@@ -140,7 +126,6 @@ class BackupViewModel(
             return@whileBusy
         }
         val replacedSessions = repository.allSessions.first().size
-        // Compares all entries with each other, which takes a while for a large backup
         val pending = withContext(Dispatchers.Default) {
             PendingImport(data, summaryOf(data), data.warnings(System.currentTimeMillis()), replacedSessions)
         }

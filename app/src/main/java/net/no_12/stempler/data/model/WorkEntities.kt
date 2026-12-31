@@ -9,11 +9,7 @@ import java.io.Serializable
 import java.time.Year
 import java.util.Locale
 
-/**
- * How to get to work when not working from home, sorted by name. The tax return separates [CAR] from all others.
- *
- * @property displayName is also stored in the database, so it must not change without a migration
- */
+/** @property displayName is stored in the database, changing it needs a migration */
 enum class Transport(val displayName: String, val emoji: String) {
     CAR("Auto", "🚗"),
     BICYCLE("Fahrrad", "🚲"),
@@ -25,22 +21,16 @@ enum class Transport(val displayName: String, val emoji: String) {
     val label: String get() = "$emoji $displayName"
 }
 
-/** Ways between home and workplace on days that differ from the usual way there and back. */
 enum class CommuteTrips(val label: String) {
     OUTBOUND("Nur Hinweg"),
     RETURN("Nur Rückweg"),
     NONE("Kein Weg ab Zuhause")
 }
 
-/** Shown wherever a session has no location. */
 const val UNKNOWN_PLACE = "Arbeitsort unbekannt"
 
-/**
- * Represents a single work shift/session.
- */
 @Entity(
     tableName = "work_sessions",
-    // Used locations are archived instead of deleted, so every session keeps its location
     foreignKeys = [
         ForeignKey(entity = WorkLocation::class, parentColumns = ["id"], childColumns = ["locationId"]),
         ForeignKey(entity = WorkLocation::class, parentColumns = ["id"], childColumns = ["homeId"])
@@ -50,35 +40,29 @@ const val UNKNOWN_PLACE = "Arbeitsort unbekannt"
 data class WorkSession(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
-    val date: String, // format: "yyyy-MM-dd"
+    val date: String, // yyyy-MM-dd
     val startTimeMillis: Long,
-    val endTimeMillis: Long? = null, // null if currently ongoing
-    val pauseDurationSeconds: Int = 0, // accumulated completed pauses
-    val currentPauseStartMillis: Long? = null, // non-null if currently on pause
-    val locationId: Long? = null, // null = unknown, the position did not match any location when clocking in
-    val transportation: Transport? = null, // only when not from home
+    val endTimeMillis: Long? = null, // null while running
+    val pauseDurationSeconds: Int = 0,
+    val currentPauseStartMillis: Long? = null,
+    val locationId: Long? = null, // null = unknown
+    val transportation: Transport? = null,
     val notes: String = "",
-    val triggeredByTagUid: String? = null, // UID of the NFC tag if stamped with one
-    val homeId: Long? = null, // the home that applied, null at home or if there was none
+    val triggeredByTagUid: String? = null,
+    val homeId: Long? = null, // home at that time
     val commuteTrips: CommuteTrips? = null, // null = from home and back
-    val isEndEstimated: Boolean = false // clocking out was forgotten and the user has not checked the end yet
-) : Serializable { // so that open dialogs survive a rotation
+    val isEndEstimated: Boolean = false // forgotten clock-out, not checked yet
+) : Serializable { // dialogs survive a rotation
 
-    /** Length of the pause that is still running at [now], 0 if there is none. */
     fun openPauseMillis(now: Long): Long =
         currentPauseStartMillis?.let { (now - it).coerceAtLeast(0) } ?: 0
 
-    /** All pauses up to [now], including one that is still running. */
     fun pauseSeconds(now: Long): Int = pauseDurationSeconds + (openPauseMillis(now) / 1000L).toInt()
 
-    /** Adds a running pause to the completed ones. */
     fun withPauseEnded(now: Long): WorkSession =
         copy(pauseDurationSeconds = pauseSeconds(now), currentPauseStartMillis = null)
 
-    /**
-     * Applies only what the user changed from [before] to [after]. Everything else keeps its value, because
-     * it can have changed meanwhile, e.g. by clocking out with a tag while the entry was being edited.
-     */
+    /** Keeps everything the user did not edit: a tag scan may have changed the session meanwhile. */
     fun withChanges(before: WorkSession, after: WorkSession): WorkSession {
         fun <T> pick(field: (WorkSession) -> T): T = field(if (field(before) == field(after)) this else after)
         return copy(
@@ -95,10 +79,8 @@ data class WorkSession(
         )
     }
 
-    /** Whether the session has been running for so long that clocking out was probably forgotten. */
     fun isForgotten(now: Long): Boolean = endTimeMillis == null && now - startTimeMillis >= FORGOTTEN_AFTER_MILLIS
 
-    /** Ends a forgotten session when its last pause began, or else after [targetHours] of work. */
     fun withEstimatedEnd(targetHours: Double, now: Long): WorkSession {
         val end = currentPauseStartMillis
             ?: (startTimeMillis + (targetHours * 3_600_000L).toLong() + pauseDurationSeconds * 1000L)
@@ -106,16 +88,10 @@ data class WorkSession(
     }
 
     private companion object {
-        /** Longer than any usual shift, but short enough for a late shift that is followed by an early one. */
         const val FORGOTTEN_AFTER_MILLIS = 16 * 3_600_000L
     }
 }
 
-/**
- * Represents a configurable workplace location.
- * Home has a special status as the home-base reference point.
- * Every other location calculates its distance in km to Home.
- */
 @Entity(tableName = "work_locations")
 data class WorkLocation(
     @PrimaryKey(autoGenerate = true)
@@ -123,23 +99,18 @@ data class WorkLocation(
     val name: String,
     val latitude: Double? = null,
     val longitude: Double? = null,
-    val isHome: Boolean = false, // no commute; reference point for distances
-    val tagUid: String = "", // scanning this tag clocks in at this location, empty = no tag
-    val isArchived: Boolean = false // only kept for recorded sessions, no longer selectable
+    val isHome: Boolean = false,
+    val tagUid: String = "", // empty = no tag
+    val isArchived: Boolean = false // kept for old sessions, not selectable
 ) : Serializable {
-    /** Tells an archived location apart from an active one with the same name. */
     val label: String get() = if (isArchived) "$name (archiviert)" else name
 
-    /** Where and how, e.g. "Office (🚗 Auto)". */
     fun nameWith(transport: Transport?): String = if (transport == null) name else "$name (${transport.label})"
 }
 
 fun List<WorkLocation>.currentHome(): WorkLocation? = firstOrNull { it.isHome && !it.isArchived }
 
-/**
- * Shortest road connection (one way) between a home and a workplace, entered by the user for the tax return.
- * It belongs to both, so that recorded sessions stay right after moving.
- */
+/** One way. Depends on both places, so old sessions stay right after moving. */
 @Entity(
     tableName = "road_distances",
     primaryKeys = ["homeId", "locationId"],
@@ -155,9 +126,7 @@ data class RoadDistance(
     val km: Double
 )
 
-/** @property isRoad false for the straight line, which is only used until a road distance is entered. */
 data class CommuteDistance(val km: Double, val isRoad: Boolean) {
-    /** "23,4 km", or "11,1 km Luftlinie" as long as no road distance is entered. */
     val text: String
         get() = if (isRoad) "${TimeUtils.formatKm(km)} km" else String.format(Locale.GERMAN, "%.1f km Luftlinie", km)
 }
@@ -166,7 +135,6 @@ fun WorkLocation.commuteDistance(home: WorkLocation, roads: List<RoadDistance>):
     roads.firstOrNull { it.homeId == home.id && it.locationId == id }?.let { CommuteDistance(it.km, isRoad = true) }
         ?: distanceKmTo(home)?.let { CommuteDistance(it, isRoad = false) }
 
-/** Straight line. */
 fun WorkLocation.distanceKmTo(other: WorkLocation): Double? =
     TimeUtils.calculateDistanceKm(latitude, longitude, other.latitude, other.longitude)
 
@@ -176,14 +144,11 @@ enum class AbsenceType(val displayName: String) {
     SONDERURLAUB("Sonderurlaub")
 }
 
-/**
- * Vacation, sickness or special leave on a single day. Longer ones have an entry for every day.
- */
 @Entity(tableName = "absences")
 data class Absence(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
-    val date: String, // "yyyy-MM-dd"
+    val date: String, // yyyy-MM-dd
     val type: AbsenceType,
     val isHalfDay: Boolean = false,
     val notes: String = ""
@@ -217,10 +182,7 @@ enum class FederalState(val displayName: String) {
     TH("Thüringen")
 }
 
-/**
- * Settings that only affect new entries. Everything that is used for calculations belongs to
- * [WorkPeriod], because a change must not alter the past.
- */
+/** Only affects new entries. Anything used for calculations belongs to [WorkPeriod]. */
 @Entity(tableName = "user_profile")
 data class UserProfile(
     @PrimaryKey
@@ -229,14 +191,10 @@ data class UserProfile(
     val registeredTagUid: String = ""
 )
 
-/**
- * Working time agreement that applies from [validFrom] until the next period starts.
- * [validFrom] is null for a first period without a known start: it applies to all days before too.
- */
+/** Applies until the next period starts. [validFrom] null = since ever. */
 @Entity(
     tableName = "work_periods",
     foreignKeys = [
-        // Only locations without sessions are deleted, then nothing depends on it
         ForeignKey(entity = WorkLocation::class, parentColumns = ["id"], childColumns = ["primaryWorkplaceId"], onDelete = ForeignKey.SET_NULL)
     ],
     indices = [Index("primaryWorkplaceId")]
@@ -244,38 +202,35 @@ data class UserProfile(
 data class WorkPeriod(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
-    val validFrom: String? = null, // "yyyy-MM-dd"
+    val validFrom: String? = null, // yyyy-MM-dd
     val dailyTargetHours: Double = 8.0,
-    // Comma-separated DayOfWeek values (1=Monday .. 7=Sunday)
+    // 1 = Monday .. 7 = Sunday
     val regularWorkDaysCsv: String = "1,2,3,4,5",
     val roundingMode: RoundingMode = RoundingMode.FIFTEEN_MIN,
-    // Decides which regional public holidays apply, null = nationwide holidays only
+    // null = nationwide holidays only
     val federalState: FederalState? = null,
     val yearlyVacationAllowance: Int = 30, // earned month by month
-    // Last day to take leftover vacation in the next year as "MM-dd", or LeftoverExpiry.YEAR_END; null = never expires
+    // "MM-dd" or LeftoverExpiry.YEAR_END, null = never
     val leftoverExpiry: String? = LeftoverExpiry.DEFAULT,
-    // "Erste Tätigkeitsstätte": the workplace the employer assigned permanently, which decides how commutes are taxed. Null = none
+    // "Erste Tätigkeitsstätte"
     val primaryWorkplaceId: Long? = null
 ) : Serializable
 
 object LeftoverExpiry {
     const val DEFAULT = "03-31"
 
-    /** Nothing is carried over to the next year. */
     const val YEAR_END = "YEAR_END"
 
-    /** The last day in [year], or null if there is none. February 29th is the 28th in other years. */
+    /** February 29th becomes the 28th in other years. */
     fun dateIn(year: Int, expiry: String?): String? = when {
         expiry == null || expiry == YEAR_END -> null
         expiry == "02-29" && !Year.isLeap(year.toLong()) -> "$year-02-28"
         else -> "$year-$expiry"
     }
 
-    /** E.g. "31.03." */
-    fun format(expiry: String): String = TimeUtils.formatDayAndMonth("2024-$expiry") // a leap year, which has all days
+    fun format(expiry: String): String = TimeUtils.formatDayAndMonth("2024-$expiry") // leap year
 }
 
-/** Days added to (or taken from) the calculated vacation of a year, e.g. left over from the last one. */
 @Entity(tableName = "vacation_adjustments")
 data class VacationAdjustment(
     @PrimaryKey
@@ -283,16 +238,13 @@ data class VacationAdjustment(
     val days: Double
 )
 
-/** Makes "04:5b:3a", "04-5B-3A" and "045B3A" comparable. Empty if there is no usable UID. */
 fun normalizeTagUid(uid: String): String =
     uid.filter { it.isLetterOrDigit() }.uppercase(Locale.ROOT)
 
-/** The location a tag belongs to, or null for the tag without a fixed place and unknown tags. */
 fun List<WorkLocation>.findByTag(uid: String): WorkLocation? {
     val normalized = normalizeTagUid(uid)
     return if (normalized.isEmpty()) null else firstOrNull { normalizeTagUid(it.tagUid) == normalized }
 }
 
-/** All tags that stamp. Without any the app ignores NFC completely. */
 fun registeredTags(profile: UserProfile, locations: List<WorkLocation>): List<String> =
     (listOf(profile.registeredTagUid) + locations.map { it.tagUid }).filter { normalizeTagUid(it).isNotEmpty() }

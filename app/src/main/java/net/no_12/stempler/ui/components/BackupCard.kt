@@ -33,11 +33,10 @@ import net.no_12.stempler.ui.screens.BackupViewModel
 import net.no_12.stempler.ui.screens.PendingImport
 import net.no_12.stempler.util.TimeUtils
 
-/** Lets the user choose the files and the folder. */
 @Composable
 fun BackupSection(viewModel: BackupViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    // With a more specific type Android could change the extension of the file
+    // A more specific type could change the extension
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         uri?.let(viewModel::export)
     }
@@ -74,7 +73,6 @@ fun BackupSection(viewModel: BackupViewModel = viewModel()) {
     )
 }
 
-/** The passwords are null if the user does not want one. */
 class AutoBackupActions(
     val onEnable: (String?) -> Unit,
     val onDisable: () -> Unit,
@@ -169,7 +167,7 @@ private fun AutoBackupSettings(state: AutoBackupState, isBusy: Boolean, actions:
     }
 }
 
-/** Only copies on different days with changed data count, so the number of days can be larger. */
+/** Unchanged days have no copy, so these can cover more days. */
 @Composable
 private fun MaxCopiesDialog(state: AutoBackupState, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(state.maxCopies.toString()) }

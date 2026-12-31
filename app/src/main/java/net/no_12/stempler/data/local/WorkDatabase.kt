@@ -80,8 +80,7 @@ abstract class WorkDatabase : RoomDatabase() {
             }
         }
 
-        // No destructive fallback: a missing migration must fail loudly instead of
-        // silently deleting all recorded working times.
+        // No destructive fallback: a missing migration must not delete recorded times
         internal fun buildDatabase(context: Context, name: String): WorkDatabase =
             Room.databaseBuilder(context.applicationContext, WorkDatabase::class.java, name)
                 .addMigrations(*MIGRATIONS)

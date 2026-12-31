@@ -31,7 +31,6 @@ import net.no_12.stempler.ui.screens.TimeTrackingViewModel
 import net.no_12.stempler.ui.theme.AppearanceSettings
 import net.no_12.stempler.nfc.NfcScanComponent
 
-/** Creates everything that is shared by several parts of the app, once per process. */
 class AppContainer(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 

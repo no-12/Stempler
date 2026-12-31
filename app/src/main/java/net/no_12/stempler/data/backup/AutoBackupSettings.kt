@@ -11,18 +11,11 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 
-/** A file written by the automatic backup. */
 data class BackupCopy(val uri: String, val date: String)
 
 /**
- * @property folder tree uri, kept after switching off so that its copies are still known
- * @property protectedPassword see [SecretStore], null if the copies are not encrypted
- * @property copies the ones this installation wrote into [folder], newest first. Only these may be deleted.
- * @property maxCopies how many to keep
- * @property contentHash of the newest copy
- * @property enabledAt when the current settings were made
- * @property lastSuccess when the folder was last known to contain the current data
- * @property failure message for the user, null if the last attempt was successful
+ * @property folder kept after switching off, so that its copies are still known
+ * @property copies written by this installation, newest first. Only these may be deleted.
  */
 data class AutoBackupState(
     val isEnabled: Boolean = false,
@@ -35,11 +28,9 @@ data class AutoBackupState(
     val lastSuccess: Long? = null,
     val failure: String? = null
 ) {
-    /** Whether it has been failing for so long that the user should know without looking for it. */
     fun isOverdue(now: Long): Boolean =
         isEnabled && failure != null && now - (lastSuccess ?: enabledAt) >= OVERDUE_AFTER_MILLIS
 
-    /** Whether the last successful one is a day old. */
     fun isDue(now: Long): Boolean = isEnabled && (lastSuccess == null || now - lastSuccess !in 0 until DAY_MILLIS)
 
     companion object {
@@ -48,10 +39,7 @@ data class AutoBackupState(
     }
 }
 
-/**
- * Belongs to the device and not to the recorded data, so an import does not change it. Android does not back it up
- * either: neither the access to the folder nor the password would work on another device.
- */
+/** Not part of the backups: folder access and password only work on this device. */
 class AutoBackupSettings(context: Context) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "auto_backup.json"))
 
@@ -75,7 +63,7 @@ class AutoBackupSettings(context: Context) {
 
     private fun load(): AutoBackupState = try {
         fromJson(JSONObject(file.readFully().decodeToString()))
-    } catch (e: IOException) { // not set up yet
+    } catch (e: IOException) {
         AutoBackupState()
     } catch (e: JSONException) {
         AutoBackupState()

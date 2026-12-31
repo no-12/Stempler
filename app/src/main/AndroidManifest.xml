@@ -31,7 +31,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Invisible: opens the app for registered tags only -->
         <activity
             android:name=".NfcScanActivity"
             android:excludeFromRecents="true"
@@ -39,8 +38,7 @@
             android:taskAffinity=""
             android:theme="@style/Theme.MyApplication.Invisible" />
 
-        <!-- Background tag discovery even when the app is not running.
-             NfcScanComponent disables this alias as long as no tag is registered. -->
+        <!-- NfcScanComponent disables this alias as long as no tag is registered -->
         <activity-alias
             android:name=".NfcScan"
             android:exported="true"

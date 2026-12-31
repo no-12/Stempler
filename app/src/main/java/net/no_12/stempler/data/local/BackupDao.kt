@@ -13,14 +13,13 @@ import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 
-/** Reads and replaces the whole content of the database. A new table must be added here and in [BackupData]. */
 @Dao
 abstract class BackupDao {
     @Transaction
     open suspend fun readAll() =
         BackupData(locations(), roadDistances(), sessions(), absences(), periods(), vacationAdjustments(), profile())
 
-    /** Keeps all ids. Everything else refers to locations, so they are deleted last and inserted first. */
+    /** Everything else refers to locations: deleted last, inserted first. */
     @Transaction
     open suspend fun replaceAll(data: BackupData) {
         deleteSessions()
