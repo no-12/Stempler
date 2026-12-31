@@ -27,6 +27,10 @@ interface WorkSessionDao {
     @Query("SELECT * FROM work_sessions WHERE startTimeMillis <= :time AND endTimeMillis > :time")
     suspend fun getSessionsAt(time: Long): List<WorkSession>
 
+    /** Those that start in the given time, [to] excluded, and have ended; the first one first. */
+    @Query("SELECT * FROM work_sessions WHERE startTimeMillis >= :from AND startTimeMillis < :to AND endTimeMillis IS NOT NULL ORDER BY startTimeMillis")
+    suspend fun getSessionsStartingIn(from: Long, to: Long): List<WorkSession>
+
     @Query("SELECT EXISTS(SELECT 1 FROM work_sessions WHERE locationId = :locationId OR homeId = :locationId)")
     suspend fun isLocationUsed(locationId: Long): Boolean
 

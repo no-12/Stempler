@@ -19,9 +19,11 @@ import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.data.repository.messageAt
+import net.no_12.stempler.data.repository.movedMessages
 import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.domain.netMinutes
+import net.no_12.stempler.domain.netSeconds
 import net.no_12.stempler.location.ClockIn
 import net.no_12.stempler.location.DevicePlace
 import net.no_12.stempler.location.PlaceSuggester
@@ -67,7 +69,7 @@ data class TimeTrackingUiState(
     /** When the target of today is reached without another pause, null if nobody is at work. */
     val targetReachedAt: Long? = activeSession?.takeIf { it.date == today && it.currentPauseStartMillis == null }?.let { active ->
         val otherMinutes = todaySessions.filter { it.id != active.id }.sumOf { it.netMinutes() }
-        active.startTimeMillis + (active.pauseDurationMinutes + targetMinutes - creditedMinutes - otherMinutes) * 60_000L
+        active.startTimeMillis + active.pauseDurationSeconds * 1000L + (targetMinutes - creditedMinutes - otherMinutes) * 60_000L
     }
 }
 
@@ -121,12 +123,6 @@ class TimeTrackingViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
-    private fun WorkSession.netSeconds(now: Long): Long {
-        val total = ((now - startTimeMillis) / 1000L).coerceAtLeast(0)
-        val pause = pauseDurationMinutes * 60L + openPauseMillis(now) / 1000L
-        return (total - pause).coerceAtLeast(0)
-    }
-
     fun refreshSuggestedLocation() = placeSuggester.refresh()
 
     /** After refusing twice, Android does not ask anymore and only its settings help. */
@@ -159,7 +155,7 @@ class TimeTrackingViewModel(
         viewModelScope.launch {
             val work = repository.stopWork() ?: return@launch
             notifier.vibrate()
-            notifier.show("Feierabend gespeichert", undo = { repository.undoStop(work) })
+            notifier.show("Feierabend gespeichert" + work.movedMessages(), undo = { repository.undoStop(work) })
         }
     }
 

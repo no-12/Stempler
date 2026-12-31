@@ -50,6 +50,10 @@ object TimeUtils {
         return "${hours}h ${mins.toString().padStart(2, '0')}m"
     }
 
+    /** Minutes, with the seconds only if there are any: "30" or "4:50". */
+    fun formatPause(seconds: Int): String =
+        "${seconds / 60}" + if (seconds % 60 == 0) "" else ":${(seconds % 60).toString().padStart(2, '0')}"
+
     /** "30", "26,5" or "29,83": no more decimals than needed. */
     fun formatDays(days: Double): String = formatDecimal(days, maxDecimals = 2)
 

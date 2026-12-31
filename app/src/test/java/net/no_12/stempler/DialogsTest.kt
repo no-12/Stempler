@@ -49,7 +49,7 @@ class DialogsTest {
 
         compose.onNodeWithTag("edit_pause_input").performScrollTo().performTextReplacement("30")
         compose.onNodeWithTag("save_edit_session_button").performClick()
-        assertEquals(session.copy(pauseDurationMinutes = 30), saved)
+        assertEquals(session.copy(pauseDurationSeconds = 30 * 60), saved)
     }
 
     @Test
@@ -62,7 +62,7 @@ class DialogsTest {
         compose.onNodeWithTag("edit_trips_differ").assertDoesNotExist()
         compose.onNodeWithTag("edit_pause_input").performScrollTo().performTextReplacement("30")
         compose.onNodeWithTag("save_edit_session_button").performClick()
-        assertEquals(session.copy(pauseDurationMinutes = 30), saved)
+        assertEquals(session.copy(pauseDurationSeconds = 30 * 60), saved)
     }
 
     @Test

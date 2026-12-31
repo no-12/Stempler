@@ -22,10 +22,11 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Nach „Feierabend“ und nach dem Löschen lässt sich das in der Meldung unten rückgängig machen. Der Eintrag läuft dann weiter, als wäre nichts gewesen.
 - Bis zum ersten Eintrag zeigt die Stempeluhr, mit welcher Arbeitszeit die App rechnet. Ein Tipp genügt zum Anpassen.
 - Ausstempeln vergessen: Läuft ein Eintrag länger als 16 Stunden, beginnt der nächste Scan einen neuen Eintrag. Der alte endet mit Beginn der offenen Pause oder nach der Sollzeit und bleibt markiert, bis man das geschätzte Ende bestätigt oder korrigiert.
+- Pausen werden auf die Sekunde genau erfasst und vollständig abgezogen. Erst die Arbeitszeit des Eintrags wird auf volle Minuten abgerundet.
 
 **Kalender** (Monate blättern per Pfeil oder Wischen)
 - Kalender und Liste mit Arbeitszeiten, Urlaub, Krankheit, Sonderurlaub und Feiertagen.
-- Einträge legt man über den ausgewählten Tag an. Ein leeres Enddatum bedeutet: gleich Startdatum. Einträge dürfen sich zeitlich nicht überschneiden. Stempelt man während einer schon eingetragenen Zeit ein, endet dieser Eintrag dort.
+- Einträge legt man über den ausgewählten Tag an. Ein leeres Enddatum bedeutet: gleich Startdatum. Einträge dürfen sich zeitlich nicht überschneiden. Stempelt man während einer schon eingetragenen Zeit ein, endet dieser Eintrag dort. Beginnt ein Eintrag erst nach dem Einstempeln, zählt er ab dem Ausstempeln. Bleibt davon nichts übrig, steht er mit null Stunden im Kalender. Die Meldung beim Ausstempeln nennt das, „Rückgängig“ stellt ihn wieder her.
 - Antippen öffnet einen Eintrag zum Bearbeiten oder Löschen, auch bei Abwesenheiten. Langes Drücken wählt mehrere aus, um sie zusammen zu löschen.
 - Transportmittel je Eintrag: Auto (eigenes oder Dienstwagen), Fahrrad, Mitfahrt, Motorrad, öffentliche Verkehrsmittel oder zu Fuß.
 - „Weg weicht ab“ für Tage ohne normalen Hin- und Rückweg: nur Hinweg, nur Rückweg oder kein Weg ab Zuhause.

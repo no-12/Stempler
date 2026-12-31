@@ -42,11 +42,11 @@ data class SessionInput(
         date = date,
         startTimeMillis = startMillis(),
         endTimeMillis = endMillis(),
-        pauseDurationMinutes = parsePause() ?: 0,
+        pauseDurationSeconds = parsePauseSeconds(),
         locationId = locationId
     )
 
-    /** Applies the input to [session]. Untouched times keep their seconds, and an untouched end stays estimated. */
+    /** Applies the input to [session]. Untouched times and pauses keep their seconds, and an untouched end stays estimated. */
     fun applyTo(session: WorkSession): WorkSession {
         val before = from(session)
         val start = if (hasSameStart(before)) session.startTimeMillis else startMillis()
@@ -55,7 +55,7 @@ data class SessionInput(
         val edited = session.copy(
             startTimeMillis = start,
             endTimeMillis = end,
-            pauseDurationMinutes = parsePause() ?: 0,
+            pauseDurationSeconds = if (pauseMinutes == before.pauseMinutes) session.pauseDurationSeconds else parsePauseSeconds(),
             currentPauseStartMillis = session.currentPauseStartMillis?.coerceAtLeast(start),
             isEndEstimated = session.isEndEstimated && hasSameEnd(before)
         )
@@ -73,6 +73,8 @@ data class SessionInput(
     private fun parsePause(): Int? =
         if (pauseMinutes.isBlank()) 0 else pauseMinutes.trim().toIntOrNull()?.takeIf { it >= 0 }
 
+    private fun parsePauseSeconds(): Int = (parsePause() ?: 0) * 60
+
     private fun startMillis(): Long = toMillis(date, startTime)
 
     private fun endMillis(): Long? = endTime?.let { toMillis(endDate ?: date, it) }
@@ -86,7 +88,7 @@ data class SessionInput(
                 startTime = start.second,
                 endDate = end?.first?.takeIf { it != start.first },
                 endTime = end?.second,
-                pauseMinutes = session.pauseDurationMinutes.toString()
+                pauseMinutes = (session.pauseDurationSeconds / 60).toString()
             )
         }
 

@@ -3,7 +3,10 @@ package net.no_12.stempler
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import net.no_12.stempler.data.backup.InvalidBackupException
+import net.no_12.stempler.data.backup.checkRawValues
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
@@ -13,6 +16,7 @@ import net.no_12.stempler.data.model.WorkSession
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -115,13 +119,46 @@ class WorkDatabaseMigrationTest {
             runBlocking {
                 assertEquals(
                     listOf(
-                        WorkSession(3, "2026-06-01", 10, 20, 30, 40, 2, Transport.CAR, "It's ä", "04:5B", 1, CommuteTrips.RETURN, true),
+                        WorkSession(3, "2026-06-01", 10, 20, 30 * 60, 40, 2, Transport.CAR, "It's ä", "04:5B", 1, CommuteTrips.RETURN, true),
                         WorkSession(7, "2026-06-02", 50, locationId = 1)
                     ),
                     db.backupDao().readAll().sessions
                 )
                 assertEquals(8, db.workSessionDao().insertSession(WorkSession(date = "2026-06-03", startTimeMillis = 60)))
             }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `pauses become seconds and nothing else changes`() {
+        create(
+            3, "INSERT INTO work_locations VALUES (1, 'L1', 50.0, 8.0, 1, '', 0)", "INSERT INTO work_locations VALUES (2, 'L2', 50.0, 8.0, 0, '', 0)",
+            "INSERT INTO work_sessions VALUES (3, '2026-06-01', 10, 20, 45, 40, 2, 'Auto', 'x', '04:5B', 1, 'RETURN', 1)",
+            "INSERT INTO work_sessions VALUES (7, '2026-06-02', 50, NULL, 0, NULL, NULL, NULL, '', NULL, NULL, NULL, 0)"
+        )
+        val db = WorkDatabase.buildDatabase(context, name)
+        try {
+            assertEquals(
+                listOf(
+                    WorkSession(3, "2026-06-01", 10, 20, 45 * 60, 40, 2, Transport.CAR, "x", "04:5B", 1, CommuteTrips.RETURN, true),
+                    WorkSession(7, "2026-06-02", 50)
+                ),
+                runBlocking { db.backupDao().readAll().sessions }
+            )
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `an invalid pause of a backup stays invalid for its check`() {
+        create(3, "INSERT INTO work_sessions VALUES (7, '2026-06-02', 50, NULL, 'abc', NULL, NULL, NULL, '', NULL, NULL, NULL, 0)")
+        val db = WorkDatabase.buildDatabase(context, name)
+        try {
+            val error = assertThrows(InvalidBackupException::class.java) { runBlocking(Dispatchers.IO) { checkRawValues(db) } }
+            assertEquals("work_sessions, Nummer 7: ungültiger Wert in pauseDurationSeconds.", error.message)
         } finally {
             db.close()
         }

@@ -97,7 +97,7 @@ fun BackupData.warnings(now: Long): List<String> {
         warning("Ende liegt vor dem Beginn") { session -> session.endTimeMillis?.let { it < session.startTimeMillis } == true },
         warning("Pause länger als die Arbeitszeit") {
             val minutes = ((it.endTimeMillis ?: now) - it.startTimeMillis) / 60_000L
-            minutes >= 0 && it.pauseDurationMinutes > minutes
+            minutes >= 0 && it.pauseDurationSeconds / 60 > minutes
         },
         warning("Datum passt nicht zum Beginn") {
             // Up to a day can be explained by another time zone

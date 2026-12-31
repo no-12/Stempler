@@ -18,12 +18,15 @@ data class WorkedTime(val netMinutes: Int, val roundedMinutes: Int) {
     }
 }
 
+/** Time between the start and [end] without pauses. */
+fun WorkSession.netSeconds(end: Long): Long =
+    ((end - startTimeMillis) / 1000L - pauseSeconds(end)).coerceAtLeast(0)
+
 /** Without pauses. A running session counts up to [now]. */
 fun WorkSession.netMinutes(now: Long = System.currentTimeMillis()): Int {
     val end = endTimeMillis ?: now
-    val rawMinutes = ((end - startTimeMillis) / 60_000L).toInt().coerceAtLeast(0)
     // Measured up to the end of the session, a pause never outlasts it
-    return (rawMinutes - pauseMinutes(end)).coerceAtLeast(0)
+    return netSeconds(end).toInt() / 60
 }
 
 /** To the nearest multiple of the step. */

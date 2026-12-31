@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import net.no_12.stempler.data.repository.TagScanResult
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.data.repository.messageAt
+import net.no_12.stempler.data.repository.movedMessages
 import net.no_12.stempler.location.ClockIn
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.ui.theme.Appearance
@@ -84,12 +85,12 @@ class MainViewModel(
 
     private suspend fun stamp(tagUid: String) {
         val result = repository.handleTagScan(tagUid)
-        if (result == TagScanResult.UnknownTag) return
-        notifier.vibrate()
+        if (result != TagScanResult.UnknownTag) notifier.vibrate()
         val message = when (result) {
+            TagScanResult.UnknownTag -> return
             is TagScanResult.Started -> clockedIn(result)
             TagScanResult.Resumed -> "Pause beendet"
-            else -> "Ausgestempelt und Feierabend!"
+            is TagScanResult.Stopped -> "Ausgestempelt und Feierabend!" + result.work.movedMessages()
         }
         notifier.show(
             "NFC-Chip erkannt: $tagUid\n$message",

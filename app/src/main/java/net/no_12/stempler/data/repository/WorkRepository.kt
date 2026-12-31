@@ -25,8 +25,11 @@ import net.no_12.stempler.data.model.registeredTags
 import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.WorkSchedule
+import net.no_12.stempler.domain.movedMessage
 import net.no_12.stempler.domain.shortenedMessage
 import net.no_12.stempler.domain.shortenedTo
+import net.no_12.stempler.domain.startingAt
+import net.no_12.stempler.domain.startsWithin
 import net.no_12.stempler.util.Dates
 
 /** @property shortened entries as they were before, which covered the time of clocking in and now end there */
@@ -40,8 +43,17 @@ fun StartedWork.shortenedMessages(): String =
 fun StartedWork.messageAt(location: WorkLocation, transportation: Transport? = session.transportation): String =
     "Eingestempelt: ${location.nameWith(transportation)}" + shortenedMessages()
 
-/** A session [before] and [after] clocking out. */
-data class StoppedWork(val before: WorkSession, val after: WorkSession)
+/**
+ * A session [before] and [after] clocking out.
+ *
+ * @property moved entries as they were before, which covered some of the same time and now start afterwards
+ */
+data class StoppedWork(val before: WorkSession, val after: WorkSession, val moved: List<WorkSession>) {
+    val end: Long get() = checkNotNull(after.endTimeMillis)
+}
+
+/** One line for each moved entry, to add to the message about clocking out. */
+fun StoppedWork.movedMessages(): String = moved.joinToString("") { "\n" + movedMessage(it, end) }
 
 /** What was deleted, to be able to restore it. */
 data class DeletedEntries(val sessions: List<WorkSession>, val absences: List<Absence>)
@@ -257,7 +269,7 @@ class WorkRepository(private val db: WorkDatabase) {
             date = Dates.today(),
             startTimeMillis = now,
             endTimeMillis = null,
-            pauseDurationMinutes = 0,
+            pauseDurationSeconds = 0,
             currentPauseStartMillis = null,
             locationId = locationId,
             transportation = transportation,
@@ -328,34 +340,46 @@ class WorkRepository(private val db: WorkDatabase) {
         if (session.currentPauseStartMillis != null) session.withPauseEnded(now) else null
     }
 
-    /** Returns null if no session is running. */
+    /**
+     * Returns null if no session is running. As when clocking in, what was stamped counts: entries for later
+     * that were already recorded only start now, otherwise the time would count twice.
+     */
     suspend fun stopWork(): StoppedWork? = db.withTransaction {
         val before = sessionDao.getActiveSession() ?: return@withTransaction null
         val now = System.currentTimeMillis()
         val after = before.withPauseEnded(now).copy(endTimeMillis = now)
         sessionDao.updateSession(after)
-        StoppedWork(before, after)
+        // The end of a forgotten session is wrong and still has to be corrected, so it must not change other days
+        val moved = if (before.isForgotten(now)) emptyList()
+        else sessionDao.getSessionsStartingIn(before.startTimeMillis, now)
+            .filter { it.id != before.id && it.startsWithin(before.startTimeMillis, now) }
+        moved.forEach { sessionDao.updateSession(it.startingAt(now)) }
+        StoppedWork(before, after, moved)
     }
 
     /**
      * Lets the session run on as if it had never been stopped, also its pause. Returns false if another
-     * one is running or the session was changed meanwhile.
+     * one is running or an entry was changed meanwhile.
      */
     suspend fun undoStop(work: StoppedWork): Boolean = db.withTransaction {
-        val isUnchanged = sessionDao.getSession(work.after.id) == work.after
+        val isUnchanged = (work.moved.map { it.startingAt(work.end) } + work.after).all { sessionDao.getSession(it.id) == it }
         if (!isUnchanged || sessionDao.getActiveSession() != null) return@withTransaction false
-        sessionDao.updateSession(work.before)
+        (work.moved + work.before).forEach { sessionDao.updateSession(it) }
         true
     }
 
     /**
      * Ends a session that was forgotten, its real end is unknown. The estimate stays marked until the
-     * user has checked it. Returns null if the running session is not that old.
+     * user has checked it, and lies before the next entry. Returns null if the running session is not that old.
      */
     suspend fun endForgottenWork(): WorkSession? = changeActiveSession { session, now ->
         if (session.isForgotten(now)) {
             val target = WorkSchedule(periodDao.getPeriods()).settingsAt(session.date).dailyTargetHours
-            session.withEstimatedEnd(target, now)
+            val ended = session.withEstimatedEnd(target, now)
+            val end = checkNotNull(ended.endTimeMillis)
+            sessionDao.getSessionsStartingIn(session.startTimeMillis, end)
+                .firstOrNull { it.id != session.id && it.startsWithin(session.startTimeMillis, end) }
+                ?.let { ended.shortenedTo(it.startTimeMillis) } ?: ended
         } else null
     }
 
