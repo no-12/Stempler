@@ -25,7 +25,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Transportmittel je Eintrag: Auto (eigenes oder Dienstwagen), Fahrrad, Mitfahrt, Motorrad, öffentliche Verkehrsmittel oder zu Fuß.
 - „Weg weicht ab“ für Tage ohne normalen Hin- und Rückweg: nur Hinweg, nur Rückweg oder kein Weg ab Zuhause.
 
-**Übersicht** (Woche, Monat und Jahr)
+**Übersicht** (Woche, Monat und Jahr, blättern per Pfeil oder Wischen)
 - Arbeitszeit, Überstunden, Urlaub und Krankheit, in der Woche auch jeder einzelne Tag.
 - Karte „Arbeitsorte & Steuererklärung“: Tage und Anteil je Arbeitsort mit den Angaben für die Steuer, siehe unten.
 - Bericht zum Teilen als Text.

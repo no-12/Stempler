@@ -3,6 +3,8 @@ package net.no_12.stempler
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -11,6 +13,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -216,5 +224,49 @@ class OverviewTest {
         compose.onNodeWithTag("statistics_screen").performScrollToNode(hasTestTag("period_next"))
         compose.onNodeWithTag("period_next").performClick()
         compose.onNodeWithTag("period_title").assertTextEquals("KW 1")
+    }
+
+    @Test
+    fun `swiping sideways changes the period`() {
+        val today = "2026-12-30"
+        var unit by mutableStateOf(PeriodUnit.MONTH)
+        var date by mutableStateOf(today)
+        compose.setContent {
+            StatisticsScreen(
+                StatisticsUiState(unit, report(unit, date, today)),
+                onUnitChange = { unit = it },
+                onMove = { date = unit.move(date, it, today) }
+            )
+        }
+        fun swipe(gesture: TouchInjectionScope.() -> Unit) {
+            compose.onNodeWithTag("statistics_screen").performTouchInput(gesture)
+            compose.waitForIdle()
+        }
+        fun assertTitle(title: String) = compose.onNodeWithTag("period_title").assertTextEquals(title)
+
+        swipe { swipeLeft() }
+        assertTitle("Januar 2027")
+        swipe { swipeRight() }
+        swipe { swipeRight() }
+        assertTitle("November 2026")
+        // Too short, taken back or vertical
+        swipe { swipe(center, center + Offset(60.dp.toPx(), 0f), durationMillis = 1000) }
+        swipe {
+            down(center)
+            repeat(5) { moveBy(Offset(-30.dp.toPx(), 0f)) }
+            repeat(4) { moveBy(Offset(30.dp.toPx(), 0f)) }
+            up()
+        }
+        swipe { swipeUp(startY = centerY, endY = centerY - 20.dp.toPx()) }
+        assertTitle("November 2026")
+
+        compose.onNodeWithTag("stats_YEAR").performClick()
+        swipe { swipeRight() }
+        assertTitle("2025")
+        swipe { swipeLeft() }
+        compose.onNodeWithTag("stats_WEEK").performClick()
+        assertTitle("KW 44") // the one of November 1st
+        swipe { swipeLeft() }
+        assertTitle("KW 45")
     }
 }
