@@ -3,6 +3,7 @@ package net.no_12.stempler.data.backup
 import android.database.SQLException
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -136,12 +137,15 @@ class AutoBackup(
         // With the time, because for a name that is taken Android would append a number after the extension
         val name = "stempler-auto-${FILE_TIME.format(time)}"
         val copies = try {
-            val document = folderAccess.create(folder, BackupFile.nameOf(name, isEncrypted = password != null))
-            files.write(document, dump, password)
-            registered(document) {
-                val copies = listOf(BackupCopy(document.toString(), date)) + existing
-                settings.update { it.copy(copies = copies, contentHash = hash) }
-                copies
+            // If it was stopped in between, the file would stay forever because nobody knows it
+            withContext(NonCancellable) {
+                val document = folderAccess.create(folder, BackupFile.nameOf(name, isEncrypted = password != null))
+                files.write(document, dump, password)
+                registered(document) {
+                    val copies = listOf(BackupCopy(document.toString(), date)) + existing
+                    settings.update { it.copy(copies = copies, contentHash = hash) }
+                    copies
+                }
             }
         } catch (e: IOException) {
             throw Failure(WRITE_FAILURE)
