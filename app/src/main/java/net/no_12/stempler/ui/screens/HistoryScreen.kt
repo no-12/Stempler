@@ -158,7 +158,7 @@ fun HistoryScreen(
         roadDistances = state.roadDistances,
         schedule = state.schedule,
         onAddSession = { newSessionDate = it },
-        onEditSession = { entryEdit.toEdit = it },
+        onEditSession = { entryEdit.edit(it) },
         onDeleteSession = { entryEdit.toDelete = it },
         onAddAbsence = { newAbsenceDate = it },
         onDeleteAbsence = { entryEdit.absenceToDelete = it },

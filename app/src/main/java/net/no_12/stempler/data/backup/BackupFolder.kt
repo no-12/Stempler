@@ -1,10 +1,25 @@
 package net.no_12.stempler.data.backup
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import java.io.IOException
+
+/** @param isComplete false if there can be more files than the ones in [ids] */
+class FolderContent(private val ids: Set<String>, private val isComplete: Boolean) {
+
+    /** False if in doubt: a file that is only temporarily not available still exists. */
+    fun isMissing(document: Uri): Boolean = isComplete && DocumentsContract.getDocumentId(document) !in ids
+}
+
+/** Returns whether it was deleted. */
+internal fun ContentResolver.deleteDocument(document: Uri): Boolean = try {
+    DocumentsContract.deleteDocument(this, document)
+} catch (e: Exception) {
+    false
+}
 
 /** A folder the user has chosen and whose access is kept until it is released. */
 class BackupFolder(context: Context) {
@@ -19,14 +34,20 @@ class BackupFolder(context: Context) {
         // It was withdrawn already
     }
 
-    fun isReachable(folder: Uri): Boolean = exists(documentOf(folder))
-
-    fun exists(document: Uri): Boolean = try {
-        resolver.query(document, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)
-            ?.use { it.moveToFirst() } == true
+    /** The files in [folder], or null if it is not reachable. */
+    fun list(folder: Uri): FolderContent? = try {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
+        resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { cursor ->
+            FolderContent(
+                ids = buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) },
+                isComplete = cursor.extras?.run {
+                    getBoolean(DocumentsContract.EXTRA_LOADING) || containsKey(DocumentsContract.EXTRA_ERROR)
+                } != true
+            )
+        }
     } catch (e: Exception) {
         // The provider of the folder is another app, which reports this in its own way
-        false
+        null
     }
 
     /** If the name is taken, the provider of the folder chooses a similar one. */
@@ -38,12 +59,8 @@ class BackupFolder(context: Context) {
         throw IOException(e)
     } ?: throw IOException("Cannot create $name")
 
-    /** Returns whether it is gone. */
-    fun delete(document: Uri): Boolean = try {
-        DocumentsContract.deleteDocument(resolver, document)
-    } catch (e: Exception) {
-        !exists(document)
-    }
+    /** Returns whether it was deleted. */
+    fun delete(document: Uri): Boolean = resolver.deleteDocument(document)
 
     private fun documentOf(folder: Uri): Uri =
         DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))

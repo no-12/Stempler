@@ -12,6 +12,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +32,7 @@ import net.no_12.stempler.domain.SessionInput
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
@@ -52,10 +54,11 @@ class AutoBackupTest {
     private val secrets = TestSecrets()
     private var isScheduled = false
     private var day = LocalDate.parse("2026-06-01")
+    private var time = LocalTime.of(20, 0)
     private val autoBackup = create()
     private val state get() = autoBackup.state.value
 
-    private fun now() = day.atTime(20, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private fun now() = day.atTime(time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     private fun create() = AutoBackup(
         repository, AutoBackupSettings(context), BackupFolder(context), files, secrets,
@@ -70,7 +73,7 @@ class AutoBackupTest {
         repository.insertManualSession(SessionInput("$day", "08:00", null, "16:30", "30").toSession(office.id))
     }
 
-    private fun name(date: String) = "stempler-auto-$date.sql"
+    private fun name(date: String) = "stempler-auto-${date}_20-00-00.sql"
 
     @Test
     fun `the last seven different states are kept`() = runBlocking {
@@ -122,10 +125,11 @@ class AutoBackupTest {
         repeat(3) {
             changeData()
             day = day.plusDays(1)
+            time = time.plusSeconds(1)
             autoBackup.run()
             day = day.minusDays(1)
         }
-        assertEquals(1, folder.names.size)
+        assertEquals(listOf("stempler-auto-2026-06-02_20-00-03.sql"), folder.names)
         assertEquals(3, files.read(Uri.parse(state.copies.single().uri)).sessions.size)
         // Deleted by the user
         File(folder.directory, folder.names.single()).delete()
@@ -167,7 +171,7 @@ class AutoBackupTest {
     fun `encrypted copies are never replaced by readable ones`() = runBlocking {
         autoBackup.enable(folder.uri, "ein langes Passwort")
         assertTrue(autoBackup.run())
-        assertEquals(listOf("stempler-auto-2026-06-01.sql.enc"), folder.names)
+        assertEquals(listOf("${name("2026-06-01")}.enc"), folder.names)
         val copy = Uri.parse(state.copies.single().uri)
         assertEquals(2, files.read(copy, "ein langes Passwort").locations.size)
 
@@ -246,5 +250,40 @@ class AutoBackupTest {
         TestListenableWorkerBuilder<BackupWorker>(context).build().doWork()
         assertEquals(1, folder.names.size)
         container.autoBackup.disable()
+    }
+
+    @Test
+    fun `a folder of an app with errors does not crash this one`() = runBlocking {
+        autoBackup.enable(folder.uri, null)
+        FolderProvider.isBroken = true
+        assertFalse(autoBackup.run())
+        assertTrue(state.failure!!, "nicht geschrieben" in state.failure!!)
+        assertEquals(emptyList<String>(), folder.names)
+    }
+
+    @Test
+    fun `files that are only temporarily not listed are still known`() = runBlocking {
+        autoBackup.enable(folder.uri, null)
+        autoBackup.changeMaxCopies(2)
+        repeat(3) {
+            changeData()
+            FolderProvider.isLoading = it == 2
+            assertTrue(autoBackup.run())
+            day = day.plusDays(1)
+        }
+        assertEquals(listOf(name("2026-06-02"), name("2026-06-03")), folder.names)
+    }
+
+    @Test
+    fun `if another folder cannot be stored the old one stays in use`() = runBlocking {
+        autoBackup.enable(folder.uri, null)
+        val other = TestFolder(File(context.cacheDir, "Andere"))
+        // Nothing can be written to the file of the settings
+        val blocker = File(context.noBackupFilesDir, "auto_backup.json.new").apply { mkdirs() }
+        assertThrows(IOException::class.java) { runBlocking { autoBackup.changeFolder(other.uri) } }
+        assertEquals(listOf(folder.uri), context.contentResolver.persistedUriPermissions.map { it.uri })
+        blocker.delete()
+        assertTrue(autoBackup.run())
+        assertEquals(1, folder.names.size)
     }
 }

@@ -21,12 +21,42 @@ class PasswordException(val isWrong: Boolean) : Exception()
 /** Reads and writes dumps in places the user has chosen. */
 class BackupFile(private val context: Context) {
 
-    /** @param password null to leave it readable */
-    @Throws(IOException::class)
-    suspend fun write(uri: Uri, dump: String, password: String? = null) = writeBytes(uri, encode(dump, password))
+    /**
+     * Writes a dump and checks that it can be read back. If that fails, the previous content is restored
+     * or, if there was none, the file is deleted. Not interrupted once it has started.
+     *
+     * @param password null to leave it readable
+     */
+    @Throws(IOException::class, InvalidBackupException::class)
+    suspend fun write(uri: Uri, dump: String, password: String? = null) = withContext(Dispatchers.IO) {
+        val bytes = dump.toByteArray().let { if (password == null) it else BackupCrypto.encrypt(it, password) }
+        val previous = try {
+            readBytes(uri).takeIf { it.isNotEmpty() }
+        } catch (e: IOException) {
+            null
+        } catch (e: InvalidBackupException) { // much larger than any backup
+            null
+        }
+        var isWritten = false
+        try {
+            writeBytes(uri, bytes)
+            if (!readBytes(uri).contentEquals(bytes)) throw IOException("The file differs from what was written")
+            isWritten = true
+        } finally {
+            if (!isWritten) restore(uri, previous)
+        }
+    }
 
-    @Throws(IOException::class)
-    internal suspend fun writeBytes(uri: Uri, bytes: ByteArray) = withContext(Dispatchers.IO) {
+    private fun restore(uri: Uri, previous: ByteArray?) {
+        try {
+            if (previous != null) return writeBytes(uri, previous)
+        } catch (e: IOException) {
+            // What is left of it is useless
+        }
+        context.contentResolver.deleteDocument(uri)
+    }
+
+    private fun writeBytes(uri: Uri, bytes: ByteArray) = access {
         // "t" cuts off the rest of a longer file that is overwritten
         val stream = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No access to $uri")
         stream.use { it.write(bytes) }
@@ -42,14 +72,24 @@ class BackupFile(private val context: Context) {
         load(SqlDump.parse(decode(readBytes(uri), password)))
     }
 
-    @Throws(IOException::class, InvalidBackupException::class)
-    internal suspend fun readBytes(uri: Uri): ByteArray = withContext(Dispatchers.IO) {
+    private fun readBytes(uri: Uri): ByteArray = access {
         val stream = context.contentResolver.openInputStream(uri) ?: throw IOException("No access to $uri")
         stream.use { it.readLimited() }
     }
 
+    /** The file belongs to another app, which reports failures in its own way. */
+    private inline fun <T> access(action: () -> T): T = try {
+        action()
+    } catch (e: RuntimeException) {
+        throw IOException(e)
+    }
+
     private fun decode(bytes: ByteArray, password: String?): String {
-        if (!BackupCrypto.isEncrypted(bytes)) return bytes.decodeToString()
+        if (!BackupCrypto.isEncrypted(bytes)) return try {
+            bytes.decodeToString(throwOnInvalidSequence = true)
+        } catch (e: CharacterCodingException) { // otherwise umlauts would silently get lost
+            throw InvalidBackupException("Die Datei ist nicht lesbar. Wurde sie bearbeitet, speichere sie als UTF-8.", e)
+        }
         if (password == null) throw PasswordException(isWrong = false)
         return try {
             BackupCrypto.decrypt(bytes, password)?.decodeToString(throwOnInvalidSequence = true)
@@ -106,8 +146,5 @@ class BackupFile(private val context: Context) {
         private const val MAX_BYTES = 20 * 1024 * 1024
 
         fun nameOf(name: String, isEncrypted: Boolean): String = if (isEncrypted) "$name.sql.enc" else "$name.sql"
-
-        internal fun encode(dump: String, password: String?): ByteArray =
-            dump.toByteArray().let { if (password == null) it else BackupCrypto.encrypt(it, password) }
     }
 }

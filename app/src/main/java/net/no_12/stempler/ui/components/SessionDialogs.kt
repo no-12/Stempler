@@ -30,20 +30,38 @@ import net.no_12.stempler.domain.overlapMessage
 @Stable
 class EntryEditState(
     toEdit: MutableState<WorkSession?>,
+    isCheckingEnd: MutableState<Boolean>,
     toDelete: MutableState<WorkSession?>,
     absenceToDelete: MutableState<Absence?>
 ) {
     var toEdit by toEdit
+        private set
+
+    /** Whether saving also confirms an estimated end that was not changed. */
+    var isCheckingEnd by isCheckingEnd
+        private set
     var toDelete by toDelete
     var absenceToDelete by absenceToDelete
+
+    fun edit(session: WorkSession, isCheckingEnd: Boolean = false) {
+        toEdit = session
+        this.isCheckingEnd = isCheckingEnd
+    }
+
+    fun closeEditor() {
+        toEdit = null
+    }
 }
 
 @Composable
 fun rememberEntryEditState(): EntryEditState {
     val toEdit = rememberSaveable { mutableStateOf<WorkSession?>(null) }
+    val isCheckingEnd = rememberSaveable { mutableStateOf(false) }
     val toDelete = rememberSaveable { mutableStateOf<WorkSession?>(null) }
     val absenceToDelete = rememberSaveable { mutableStateOf<Absence?>(null) }
-    return remember(toEdit, toDelete, absenceToDelete) { EntryEditState(toEdit, toDelete, absenceToDelete) }
+    return remember(toEdit, isCheckingEnd, toDelete, absenceToDelete) {
+        EntryEditState(toEdit, isCheckingEnd, toDelete, absenceToDelete)
+    }
 }
 
 /**
@@ -65,10 +83,10 @@ fun EntryEditDialogs(
             session = session,
             sessions = sessions,
             locations = locations,
-            onDismiss = { state.toEdit = null },
+            onDismiss = state::closeEditor,
             onSave = { updated ->
-                onUpdate(session, updated)
-                state.toEdit = null
+                onUpdate(session, if (state.isCheckingEnd) updated.copy(isEndEstimated = false) else updated)
+                state.closeEditor()
             }
         )
     }

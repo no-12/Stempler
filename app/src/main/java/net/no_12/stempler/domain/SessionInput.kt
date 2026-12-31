@@ -46,7 +46,7 @@ data class SessionInput(
         locationId = locationId
     )
 
-    /** Applies the input to [session]. Untouched times keep their seconds. An estimated end is checked by this. */
+    /** Applies the input to [session]. Untouched times keep their seconds, and an untouched end stays estimated. */
     fun applyTo(session: WorkSession): WorkSession {
         val before = from(session)
         val start = if (hasSameStart(before)) session.startTimeMillis else startMillis()
@@ -57,7 +57,7 @@ data class SessionInput(
             endTimeMillis = end,
             pauseDurationMinutes = parsePause() ?: 0,
             currentPauseStartMillis = session.currentPauseStartMillis?.coerceAtLeast(start),
-            isEndEstimated = false
+            isEndEstimated = session.isEndEstimated && hasSameEnd(before)
         )
         // Ending a session during a pause also ends the pause
         return if (end == null) edited else edited.withPauseEnded(end)

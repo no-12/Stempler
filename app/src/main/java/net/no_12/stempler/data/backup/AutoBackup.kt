@@ -11,6 +11,8 @@ import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.util.localDateTime
 import java.io.IOException
 import java.security.MessageDigest
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Keeps the last [AutoBackupState.maxCopies] different states of the data in a folder of the user, at most one for every day.
@@ -72,8 +74,13 @@ class AutoBackup(
         folderAccess.keepAccess(folder)
         val old = settings.state.value.folder
         if (old == folder.toString()) return
+        try {
+            settings.update { it.copy(folder = folder.toString(), copies = emptyList(), contentHash = null, lastSuccess = null) }
+        } catch (e: IOException) { // the old folder stays in use
+            folderAccess.releaseAccess(folder)
+            throw e
+        }
         old?.let { folderAccess.releaseAccess(Uri.parse(it)) }
-        settings.update { it.copy(folder = folder.toString(), copies = emptyList(), contentHash = null, lastSuccess = null) }
     }
 
     /** For when the app is opened, because some devices do not start background work reliably. */
@@ -108,11 +115,11 @@ class AutoBackup(
     }
 
     private suspend fun writeCopy(state: AutoBackupState, folder: Uri) {
-        if (!folderAccess.isReachable(folder)) throw Failure("Der Ordner ist nicht erreichbar. Bitte wähle ihn neu.")
+        val content = folderAccess.list(folder) ?: throw Failure("Der Ordner ist nicht erreichbar. Bitte wähle ihn neu.")
         val dump = repository.exportDump()
         val hash = hashOf(dump)
-        // Files the user deleted must not count. A new one can even get the same address.
-        val existing = state.copies.filter { folderAccess.exists(Uri.parse(it.uri)) }
+        // Files the user deleted must not count
+        val existing = state.copies.filterNot { content.isMissing(Uri.parse(it.uri)) }
         if (hash == state.contentHash && existing.isNotEmpty() && existing.firstOrNull() == state.copies.firstOrNull()) {
             deleteSurplus(existing)
             return
@@ -124,17 +131,19 @@ class AutoBackup(
             // Never write a readable copy instead
             throw Failure("Das Passwort ist nicht mehr lesbar. Bitte lege es neu fest.")
         }
-        val date = localDateTime(now()).toLocalDate().toString()
+        val time = localDateTime(now())
+        val date = time.toLocalDate().toString()
+        // With the time, because for a name that is taken Android would append a number after the extension
+        val name = "stempler-auto-${FILE_TIME.format(time)}"
         val copies = try {
-            val document = folderAccess.create(folder, BackupFile.nameOf("stempler-auto-$date", isEncrypted = password != null))
-            createCopy(document, BackupFile.encode(dump, password)) {
+            val document = folderAccess.create(folder, BackupFile.nameOf(name, isEncrypted = password != null))
+            files.write(document, dump, password)
+            registered(document) {
                 val copies = listOf(BackupCopy(document.toString(), date)) + existing
                 settings.update { it.copy(copies = copies, contentHash = hash) }
                 copies
             }
         } catch (e: IOException) {
-            throw Failure(WRITE_FAILURE)
-        } catch (e: SecurityException) {
             throw Failure(WRITE_FAILURE)
         } catch (e: InvalidBackupException) { // too large to be imported
             throw Failure("Die Datei ist zu groß.")
@@ -155,16 +164,12 @@ class AutoBackup(
         }
     }
 
-    /** Leaves no file behind that is incomplete or not registered. */
-    private suspend fun <T> createCopy(document: Uri, bytes: ByteArray, register: () -> T): T {
-        var isDone = false
-        try {
-            files.writeBytes(document, bytes)
-            if (!files.readBytes(document).contentEquals(bytes)) throw IOException("The file differs from what was written")
-            return register().also { isDone = true }
-        } finally {
-            if (!isDone) folderAccess.delete(document)
-        }
+    /** A file that is not registered would never be deleted later. */
+    private fun <T> registered(document: Uri, register: () -> T): T = try {
+        register()
+    } catch (e: IOException) {
+        folderAccess.delete(document)
+        throw e
     }
 
     /** Without the header, because it contains the date. */
@@ -173,6 +178,7 @@ class AutoBackup(
         .joinToString("") { "%02x".format(it) }
 
     companion object {
+        private val FILE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", Locale.ROOT)
         val MAX_COPIES_RANGE = 1..365
         private const val WRITE_FAILURE = "Die Datei konnte nicht geschrieben werden. Ist genug Speicher frei?"
     }

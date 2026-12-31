@@ -25,17 +25,23 @@ object DevicePosition {
     /** Requests stay unanswered until the device is moved. */
     fun switchOn() = manager.setProviderEnabled(provider, true)
 
-    fun at(latitude: Double, accuracy: Float = 20f) = Location(provider).apply {
+    fun at(latitude: Double, accuracy: Float = 20f, ageSeconds: Long = 0) = Location(provider).apply {
         this.latitude = latitude
         longitude = 8.0
         this.accuracy = accuracy
-        time = System.currentTimeMillis()
-        elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        time = System.currentTimeMillis() - ageSeconds * 1000
+        elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos() - ageSeconds * 1_000_000_000
     }
 
-    fun moveTo(latitude: Double) {
+    /** The device was there a while ago and has not been located since. */
+    fun wasAt(latitude: Double, ageSeconds: Long) {
         switchOn()
-        val position = at(latitude)
+        manager.setLastKnownLocation(provider, at(latitude, ageSeconds = ageSeconds))
+    }
+
+    fun moveTo(latitude: Double, accuracy: Float = 20f) {
+        switchOn()
+        val position = at(latitude, accuracy)
         manager.setLastKnownLocation(provider, position)
         // Answers requests that are waiting
         manager.simulateLocation(position)
