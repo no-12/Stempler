@@ -23,7 +23,8 @@ class BackupFile(private val context: Context) {
 
     /**
      * Writes a dump and checks that it can be read back. If that fails, the previous content is restored
-     * or, if there was none, the file is deleted. Not interrupted once it has started.
+     * or, if there was none, the file is deleted. A file whose content cannot be read, and therefore not be
+     * restored either, is not touched at all. Not interrupted once it has started.
      *
      * @param password null to leave it readable
      */
@@ -31,11 +32,9 @@ class BackupFile(private val context: Context) {
     suspend fun write(uri: Uri, dump: String, password: String? = null) = withContext(Dispatchers.IO) {
         val bytes = dump.toByteArray().let { if (password == null) it else BackupCrypto.encrypt(it, password) }
         val previous = try {
-            readBytes(uri).takeIf { it.isNotEmpty() }
-        } catch (e: IOException) {
-            null
-        } catch (e: InvalidBackupException) { // much larger than any backup
-            null
+            readBytes(uri)
+        } catch (e: InvalidBackupException) { // much larger than any backup, so it is something else
+            throw IOException(e)
         }
         var isWritten = false
         try {
@@ -47,13 +46,16 @@ class BackupFile(private val context: Context) {
         }
     }
 
-    private fun restore(uri: Uri, previous: ByteArray?) {
-        try {
-            if (previous != null) return writeBytes(uri, previous)
-        } catch (e: IOException) {
-            // What is left of it is useless
+    private fun restore(uri: Uri, previous: ByteArray) {
+        if (previous.isEmpty()) {
+            context.contentResolver.deleteDocument(uri)
+            return
         }
-        context.contentResolver.deleteDocument(uri)
+        try {
+            writeBytes(uri, previous)
+        } catch (e: IOException) {
+            // Not deleted: if the file could not even be opened for writing, its content is still intact
+        }
     }
 
     private fun writeBytes(uri: Uri, bytes: ByteArray) = access {

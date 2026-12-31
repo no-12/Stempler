@@ -37,7 +37,9 @@ class BackupImportTest {
 
     private val repository by lazy { (compose.activity.application as StemplerApp).container.repository }
     private val viewModel get() = ViewModelProvider(compose.activity)[BackupViewModel::class.java]
-    private val uri by lazy { Uri.fromFile(File(compose.activity.cacheDir, "stempler.sql")) }
+
+    /** The file dialog of Android has already created the file when the app gets it. */
+    private val uri by lazy { Uri.fromFile(File(compose.activity.cacheDir, "stempler.sql").apply { createNewFile() }) }
 
     private fun waitFor(tag: String) = compose.waitUntil(20_000) {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()

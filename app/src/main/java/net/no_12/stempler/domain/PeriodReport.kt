@@ -58,11 +58,15 @@ data class PeriodReport(
     }
 
     companion object {
-        /** @param date any day of the period */
+        /**
+         * @param date any day of the period
+         * @param now up to which a running session counts
+         */
         fun create(
             unit: PeriodUnit,
             date: String,
             today: String,
+            now: Long,
             schedule: WorkSchedule,
             vacationAccounts: VacationAccounts,
             sessions: List<WorkSession>,
@@ -75,23 +79,23 @@ data class PeriodReport(
             return PeriodReport(
                 title = unit.titleAt(date),
                 subtitle = if (isWeek) "${TimeUtils.formatShortDate(from)} – ${TimeUtils.formatShortDate(to)}" else null,
-                overview = Overview.calculate(sessions, absences, schedule, from, to, today),
+                overview = Overview.calculate(sessions, absences, schedule, from, to, today, now),
                 vacation = vacationAccounts.of(Dates.yearOf(date)),
                 roundingModes = schedule.roundingModes(from, to),
-                weekDays = if (isWeek) dayHours(sessions, absences, schedule, from, to) else emptyList(),
+                weekDays = if (isWeek) dayHours(sessions, absences, schedule, from, to, now) else emptyList(),
                 commutes = Commutes.summarize(sessions, locations, roadDistances, schedule, from, to),
-                homeOffice = HomeOffice.summarize(sessions, locations, schedule, from, to),
+                homeOffice = HomeOffice.summarize(sessions, locations, schedule, from, to, now),
                 unknownPlaceDays = unknownPlaceDays(sessions, from, to),
                 hasPrimaryWorkplace = schedule.hasPrimaryWorkplace(from, to)
             )
         }
 
         private fun dayHours(
-            sessions: List<WorkSession>, absences: List<Absence>, schedule: WorkSchedule, from: String, to: String
-        ): List<DayHours> = WorkBalance.calendarDays(sessions, absences, schedule, from, to).map { day ->
+            sessions: List<WorkSession>, absences: List<Absence>, schedule: WorkSchedule, from: String, to: String, now: Long
+        ): List<DayHours> = WorkBalance.calendarDays(sessions, absences, schedule, from, to, now).map { day ->
             DayHours(
                 day = day,
-                workedHours = sessions.filter { it.date == day.date }.workedTime(schedule).roundedHours,
+                workedHours = sessions.filter { it.date == day.date }.workedTime(schedule, now).roundedHours,
                 targetHours = schedule.settingsAt(day.date).dailyTargetHours
             )
         }

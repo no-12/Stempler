@@ -61,6 +61,7 @@ import net.no_12.stempler.ui.components.WorkSessionCard
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.domain.netMinutes
+import net.no_12.stempler.domain.workedTime
 import java.util.Locale
 
 @Composable
@@ -129,9 +130,10 @@ fun TimeTrackingScreen(
     val showPlaceWarnings = LocalShowPlaceWarnings.current
     val isPlaceWarning = showPlaceWarnings && activeSession != null && activeSession.locationId == null && !isLocating
     val tagUids = registeredTags(profile, locations)
-    // Calculated here because liveDurationSeconds recomposes this every second, so that a running
-    // session keeps counting. The card itself would be skipped as long as the list is the same.
-    val workedToday = todaySessions.sumOf { it.netMinutes() }
+    // Read here because liveDurationSeconds recomposes this every second, so that a running session keeps
+    // counting. The cards get the results: they would be skipped as long as the sessions are the same.
+    val now = System.currentTimeMillis()
+    val workedToday = todaySessions.sumOf { it.netMinutes(now) }
     val entryEdit = rememberEntryEditState()
 
     LaunchedEffect(activeSession?.id) {
@@ -177,8 +179,7 @@ fun TimeTrackingScreen(
 
         state.backupFailure?.let { item { BackupWarningCard(it) } }
 
-        // Up to date because liveDurationSeconds recomposes this every second
-        if (activeSession != null && activeSession.isForgotten(System.currentTimeMillis())) {
+        if (activeSession != null && activeSession.isForgotten(now)) {
             item { ForgottenWorkCard(activeSession, onEnd = onEndForgottenWork) }
         }
 
@@ -482,7 +483,7 @@ fun TimeTrackingScreen(
                 WorkSessionCard(
                     session = session,
                     locations = locations,
-                    roundingMode = period.roundingMode,
+                    workedTime = session.workedTime(period.roundingMode, now),
                     onEdit = { entryEdit.edit(it) },
                     isLocating = session.id in state.locatingIds
                 )
@@ -491,7 +492,8 @@ fun TimeTrackingScreen(
     }
 
     EntryEditDialogs(
-        entryEdit, state.sessions, state.todayAbsences, locations, onUpdateSession, onDeleteSession, onUpdateAbsence, onDeleteAbsence
+        entryEdit, state.sessions, state.todayAbsences, locations, profile.defaultTransportation,
+        onUpdateSession, onDeleteSession, onUpdateAbsence, onDeleteAbsence
     )
 }
 

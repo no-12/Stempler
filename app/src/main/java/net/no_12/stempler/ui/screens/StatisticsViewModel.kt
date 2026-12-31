@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.ui.asScreenState
+import net.no_12.stempler.ui.currentMinute
 import net.no_12.stempler.ui.today
 import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
@@ -24,20 +25,20 @@ class StatisticsViewModel(repository: WorkRepository, private val savedState: Sa
     /** Any day of the period shown. */
     private val date = MutableStateFlow(Dates.today())
 
-    private data class Period(val unit: PeriodUnit, val date: String, val today: String)
+    private data class Period(val unit: PeriodUnit, val date: String, val today: String, val now: Long)
 
-    private val period: Flow<Period> = combine(unit, date, today, ::Period)
+    private val period: Flow<Period> = combine(unit, date, today, currentMinute, ::Period)
 
     val uiState: StateFlow<StatisticsUiState?> = combine(
         combine(repository.schedule, repository.vacationAccounts(today), ::Pair),
         combine(repository.allSessions, repository.allAbsences, ::Pair),
         combine(repository.allLocations, repository.roadDistances, ::Pair),
         period
-    ) { (schedule, vacationAccounts), (sessions, absences), (locations, roadDistances), (unit, date, today) ->
+    ) { (schedule, vacationAccounts), (sessions, absences), (locations, roadDistances), (unit, date, today, now) ->
         StatisticsUiState(
             unit,
             PeriodReport.create(
-                unit, date, today, schedule, vacationAccounts, sessions, absences, locations, roadDistances
+                unit, date, today, now, schedule, vacationAccounts, sessions, absences, locations, roadDistances
             ),
             isCurrent = unit.rangeAt(date) == unit.rangeAt(today)
         )

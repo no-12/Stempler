@@ -155,6 +155,7 @@ fun HistoryScreen(
         sessions = state.sessions,
         absences = state.absences,
         today = state.today,
+        now = state.now,
         locations = locations,
         schedule = state.schedule,
         onAddSession = { newSessionDate = it },
@@ -165,7 +166,8 @@ fun HistoryScreen(
     )
 
     EntryEditDialogs(
-        entryEdit, state.sessions, state.absences, locations, onUpdateSession, onDeleteSession, onUpdateAbsence, onDeleteAbsence
+        entryEdit, state.sessions, state.absences, locations, state.profile.defaultTransportation,
+        onUpdateSession, onDeleteSession, onUpdateAbsence, onDeleteAbsence
     )
 
     val activeLocations = locations.filter { !it.isArchived }
@@ -224,12 +226,17 @@ private fun LazyListState.topDate(maxHiddenPx: Float): String? {
     return (top?.key as? String)?.removePrefix(DAY_KEY_PREFIX)
 }
 
-/** The calendar and the list always show the same day: the selected one is at the top of the list. */
+/**
+ * The calendar and the list always show the same day: the selected one is at the top of the list.
+ *
+ * @param now up to which a running session counts
+ */
 @Composable
 internal fun HistoryContent(
     sessions: List<WorkSession>,
     absences: List<Absence>,
     today: String,
+    now: Long,
     locations: List<WorkLocation>,
     schedule: WorkSchedule,
     onAddSession: (date: String) -> Unit,
@@ -293,6 +300,7 @@ internal fun HistoryContent(
             absences = absences,
             schedule = schedule,
             today = today,
+            now = now,
             selectedDate = selectedDate,
             onSelect = ::jumpTo,
             onMonthChange = { month ->
@@ -336,6 +344,7 @@ internal fun HistoryContent(
                     DayHeader(
                         day = day,
                         schedule = schedule,
+                        now = now,
                         isSelected = day.date == selectedDate
                     )
                     day.absences.forEach { absence ->
@@ -353,7 +362,7 @@ internal fun HistoryContent(
                         WorkSessionCard(
                             session = session,
                             locations = locations,
-                            roundingMode = schedule.roundingAt(session.date),
+                            workedTime = session.workedTime(schedule.roundingAt(session.date), now),
                             onEdit = onEditSession,
                             selection = CardSelection(
                                 isActive = selection != null,
@@ -456,12 +465,13 @@ private fun FilterRow(
 private fun DayHeader(
     day: HistoryDay,
     schedule: WorkSchedule,
+    now: Long,
     isSelected: Boolean
 ) {
     val summary = buildList {
         // A single entry shows its time itself
         if (day.sessions.size > 1) {
-            val workedTime = day.sessions.workedTime(schedule)
+            val workedTime = day.sessions.workedTime(schedule, now)
             add(TimeUtils.formatDuration(workedTime.netMinutes))
             if (workedTime.roundedMinutes != workedTime.netMinutes) {
                 add("gerundet ${TimeUtils.formatDuration(workedTime.roundedMinutes)}")

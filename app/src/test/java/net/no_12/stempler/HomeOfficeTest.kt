@@ -49,7 +49,7 @@ class HomeOfficeTest {
     )
 
     private fun summarize(vararg sessions: WorkSession, range: Pair<String, String> = Dates.yearRange(2026)) =
-        HomeOffice.summarize(sessions.toList(), locations, schedule, range.first, range.second)
+        HomeOffice.summarize(sessions.toList(), locations, schedule, range.first, range.second, now = 0)
 
     private val counts = HomeOfficeSummary(1, 0)
     private val countsNot = HomeOfficeSummary(0, 1)
@@ -78,7 +78,7 @@ class HomeOfficeTest {
         val unknown = session(4, 1).copy(locationId = null)
         val noPrimary = WorkSchedule(listOf(WorkPeriod()))
         fun summary(schedule: WorkSchedule, vararg sessions: WorkSession) =
-            HomeOffice.summarize(sessions.toList(), locations, schedule, "2026-01-01", "2026-12-31")
+            HomeOffice.summarize(sessions.toList(), locations, schedule, "2026-01-01", "2026-12-31", now = 0)
         listOf(schedule, noPrimary).forEach {
             assertEquals(counts, summary(it, session(2, 7), unknown))
             assertEquals(HomeOfficeSummary(0, 0), summary(it, unknown))

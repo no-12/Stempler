@@ -49,6 +49,8 @@ object WorkBalance {
      * Only days that are really due count: from the very first recorded session up to yesterday.
      * Today joins in once something was recorded or the whole day is off, and nobody is clocked in
      * anymore, so that the balance does not drop by a whole day every morning.
+     *
+     * @param now up to which a running session counts
      */
     fun calculate(
         sessions: List<WorkSession>,
@@ -56,7 +58,8 @@ object WorkBalance {
         schedule: WorkSchedule,
         from: String,
         to: String,
-        today: String = Dates.today()
+        today: String,
+        now: Long
     ): Balance {
         val sessionsByDate = sessions.groupBy { it.date }
         val firstSession = sessionsByDate.keys.minOrNull()
@@ -72,7 +75,7 @@ object WorkBalance {
         val targetHours = targetDays.sumOf { schedule.settingsAt(it).dailyTargetHours }
         val creditedHours = targetDays.sumOf { creditedHours(it, absencesByDate[it].orEmpty(), schedule) }
         val workedHours = dueDays.sumOf { day ->
-            sessionsByDate[day].orEmpty().workedTime(schedule.roundingAt(day)).roundedMinutes
+            sessionsByDate[day].orEmpty().workedTime(schedule.roundingAt(day), now).roundedMinutes
         } / 60.0
         return Balance(
             workedHours = workedHours,
@@ -180,10 +183,11 @@ object WorkBalance {
         sessions: List<WorkSession>,
         absences: List<Absence>,
         schedule: WorkSchedule,
-        month: YearMonth
+        month: YearMonth,
+        now: Long
     ): List<CalendarDay> {
         val (from, to) = Dates.monthRange(month)
-        return calendarDays(sessions, absences, schedule, from, to)
+        return calendarDays(sessions, absences, schedule, from, to, now)
     }
 
     /** All days of a period with what happened on them. */
@@ -192,7 +196,8 @@ object WorkBalance {
         absences: List<Absence>,
         schedule: WorkSchedule,
         from: String,
-        to: String
+        to: String,
+        now: Long
     ): List<CalendarDay> {
         val sessionsByDate = sessions.groupBy { it.date }
         val absencesByDate = absences.groupBy { it.date }
@@ -205,7 +210,7 @@ object WorkBalance {
                 holiday = schedule.holidayAt(day),
                 // As in the statistics, absences only count on work days
                 absences = if (schedule.isWorkDay(day)) absencesByDate[day].orEmpty() else emptyList(),
-                workedMinutes = sessionsByDate[day]?.sumOf { it.netMinutes() },
+                workedMinutes = sessionsByDate[day]?.sumOf { it.netMinutes(now) },
                 isPlaceUnknown = sessionsByDate[day].orEmpty().any { it.locationId == null }
             )
         }

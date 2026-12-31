@@ -21,3 +21,14 @@ val today: Flow<String> = flow {
         delay(15_000L)
     }
 }.distinctUntilChanged()
+
+/**
+ * Current time every minute, up to which a running session counts. A screen has to get it as part of its state:
+ * the entries in the database do not change while time goes by, so nothing else would update the screen.
+ */
+val currentMinute: Flow<Long> = flow {
+    while (true) {
+        emit(System.currentTimeMillis())
+        delay(60_000L)
+    }
+}

@@ -15,7 +15,7 @@ class SessionInputTest {
 
     private val day = SessionInput("2026-06-01", "08:00", null, "16:30", "30")
 
-    private fun netMinutes(session: WorkSession) = session.netMinutes()
+    private fun netMinutes(session: WorkSession) = session.netMinutes(now = 0)
 
     @Test
     fun `valid input becomes a session`() {

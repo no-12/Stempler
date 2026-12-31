@@ -68,7 +68,8 @@ data class TimeTrackingUiState(
 
     /** When the target of today is reached without another pause, null if nobody is at work. */
     val targetReachedAt: Long? = activeSession?.takeIf { it.date == today && it.currentPauseStartMillis == null }?.let { active ->
-        val otherMinutes = todaySessions.filter { it.id != active.id }.sumOf { it.netMinutes() }
+        // The others have ended, so the time up to which they count does not matter
+        val otherMinutes = todaySessions.filter { it.id != active.id }.sumOf { it.netMinutes(now = active.startTimeMillis) }
         active.startTimeMillis + active.pauseDurationSeconds * 1000L + (targetMinutes - creditedMinutes - otherMinutes) * 60_000L
     }
 }
@@ -143,7 +144,8 @@ class TimeTrackingViewModel(
             val transportation = repository.getProfileDirect().defaultTransportation.takeIf { location?.isHome != true }
             val work = repository.startWork(location?.id, transportation = transportation) ?: return@launch
             notifier.vibrate()
-            notifier.show(if (location != null) work.messageAt(location) else clockIn.locate(work, transportation, shown))
+            val message = if (location != null) work.messageAt(location) else clockIn.locate(work, transportation, shown)
+            message?.let { notifier.show(it) }
         }
     }
 
@@ -155,11 +157,12 @@ class TimeTrackingViewModel(
         viewModelScope.launch {
             val work = repository.stopWork() ?: return@launch
             notifier.vibrate()
-            notifier.show("Feierabend gespeichert" + work.movedMessages(), undo = { repository.undoStop(work) })
+            val message = if (work.after.isEndEstimated) ESTIMATED_END else "Feierabend gespeichert" + work.movedMessages()
+            notifier.show(message, undo = { repository.undoStop(work) })
         }
     }
 
-    fun endForgottenWork() = changeActiveSession("Ende geschätzt, bitte prüfen") { repository.endForgottenWork() }
+    fun endForgottenWork() = changeActiveSession(ESTIMATED_END) { repository.endForgottenWork() }
 
     private fun changeActiveSession(message: String, change: suspend () -> WorkSession?) {
         viewModelScope.launch {
@@ -167,5 +170,9 @@ class TimeTrackingViewModel(
             notifier.vibrate()
             notifier.show(message)
         }
+    }
+
+    private companion object {
+        const val ESTIMATED_END = "Ende geschätzt, bitte prüfen"
     }
 }

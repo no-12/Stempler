@@ -146,6 +146,8 @@ class TimeTrackingScreenTest {
         Thread.sleep((start + 60_500 - System.currentTimeMillis()).coerceAtLeast(0))
         liveSeconds = 60
         summary("Erfasst").assertTextEquals("Erfasst", "0h 01m")
+        compose.onNodeWithTag("time_tracking_screen").performScrollToNode(hasTestTag("session_card_1"))
+        compose.onNodeWithTag("session_net_1", useUnmergedTree = true).assertTextEquals("0h 01m")
     }
 
     @Test

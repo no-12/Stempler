@@ -75,7 +75,7 @@ class OverviewTest {
         unit: PeriodUnit, date: String, today: String,
         sessions: List<WorkSession> = this.sessions, locations: List<WorkLocation> = emptyList()
     ) = PeriodReport.create(
-        unit, date, today, schedule, VacationAccounts(schedule, emptyMap(), absences, 2026, today),
+        unit, date, today, System.currentTimeMillis(), schedule, VacationAccounts(schedule, emptyMap(), absences, 2026, today),
         sessions, absences, locations, listOf(RoadDistance(homeId = 2, locationId = 1, km = 12.5))
     )
 
@@ -129,10 +129,10 @@ class OverviewTest {
         fun minutes(date: String, minutes: Long) = WorkSession(date = date, startTimeMillis = 0, endTimeMillis = minutes * 60_000, locationId = 1)
         // Together 16 minutes would be 15, but each 8 minutes are 15
         val november = List(2) { minutes("2026-11-30", 8) }
-        assertEquals(WorkedTime(16, 30), november.workedTime(schedule))
-        assertEquals(WorkedTime(16, 30), november.workedTime(RoundingMode.FIFTEEN_MIN))
-        assertEquals(WorkedTime(24, 38), (november + minutes("2026-12-01", 8)).workedTime(schedule))
-        assertEquals(WorkedTime.NONE, emptyList<WorkSession>().workedTime(schedule))
+        assertEquals(WorkedTime(16, 30), november.workedTime(schedule, now = 0))
+        assertEquals(WorkedTime(16, 30), november.workedTime(RoundingMode.FIFTEEN_MIN, now = 0))
+        assertEquals(WorkedTime(24, 38), (november + minutes("2026-12-01", 8)).workedTime(schedule, now = 0))
+        assertEquals(WorkedTime.NONE, emptyList<WorkSession>().workedTime(schedule, now = 0))
     }
 
     @Test
@@ -150,7 +150,7 @@ class OverviewTest {
 
     @Test
     fun `a week counts sessions, absences and holidays of its days only`() {
-        val week = Overview.calculate(sessions, absences, schedule, "2026-12-28", "2027-01-03", today = "2027-01-10")
+        val week = Overview.calculate(sessions, absences, schedule, "2026-12-28", "2027-01-03", today = "2027-01-10", now = 0)
         assertEquals(18.0, week.workedTime.roundedHours, 0.0)
         assertEquals(2.0, week.vacationDays, 0.0)
         assertEquals(32.0, week.balance.targetHours, 0.0) // four days, Friday is a holiday
@@ -160,7 +160,7 @@ class OverviewTest {
     @Test
     fun `the overtime can be calculated from the lines shown`() {
         fun lines(sessions: List<WorkSession>, absences: List<Absence>, today: String) =
-            Overview.calculate(sessions, absences, schedule, "2026-12-28", "2027-01-03", today)
+            Overview.calculate(sessions, absences, schedule, "2026-12-28", "2027-01-03", today, now = System.currentTimeMillis())
                 .calculation.map { "${it.label}: ${it.value}" }
 
         val monday = session(1, "2026-12-28", 9.0)
