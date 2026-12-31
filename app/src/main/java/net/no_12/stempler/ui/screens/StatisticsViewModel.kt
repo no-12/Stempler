@@ -3,10 +3,12 @@ package net.no_12.stempler.ui.screens
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.ui.asScreenState
 import net.no_12.stempler.ui.currentMinute
@@ -37,9 +39,12 @@ class StatisticsViewModel(repository: WorkRepository, private val savedState: Sa
     ) { (schedule, vacationAccounts), (sessions, absences), (locations, roadDistances), (unit, date, today, now) ->
         StatisticsUiState(
             unit,
-            PeriodReport.create(
-                unit, date, today, now, schedule, vacationAccounts, sessions, absences, locations, roadDistances
-            ),
+            // A whole year is too much work for the UI thread
+            withContext(Dispatchers.Default) {
+                PeriodReport.create(
+                    unit, date, today, now, schedule, vacationAccounts, sessions, absences, locations, roadDistances
+                )
+            },
             isCurrent = unit.rangeAt(date) == unit.rangeAt(today)
         )
     }.asScreenState(viewModelScope)

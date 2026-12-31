@@ -5,7 +5,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 
-/** Approximate location is enough, users may refuse the precise one. */
+/**
+ * Android only offers the precise location together with the approximate one. Users may allow just the approximate
+ * one. The app accepts that, but it is usually too imprecise to recognize a place of work, see [LocationHelper].
+ */
 val LOCATION_PERMISSIONS = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
     Manifest.permission.ACCESS_COARSE_LOCATION

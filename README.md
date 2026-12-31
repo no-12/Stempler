@@ -107,9 +107,12 @@ Danach:
 ```sh
 ./gradlew :app:assembleDebug
 ./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
 ```
 
-Bei jedem Push baut GitHub Actions die App und führt die Tests aus. Dabei wird auch geprüft, ob die Schemadateien der Datenbank eingecheckt sind.
+Der Release-Build ist verkleinert (R8). Er braucht einen eigenen Schlüssel, siehe `signingConfigs` in `app/build.gradle.kts`.
+
+Bei jedem Push baut GitHub Actions die App, führt Tests und Lint aus und verkleinert den Code wie im Release. Dabei wird auch geprüft, ob die Schemadateien der Datenbank eingecheckt sind.
 
 Eine App lässt sich nur aktualisieren, wenn der Schlüssel gleich bleibt. Mit einem neuen `debug.keystore` muss eine vorhandene Installation vorher deinstalliert werden, dabei gehen die Daten verloren.
 
@@ -122,4 +125,4 @@ Jede Änderung an den Entities in `data/model` braucht:
 3. die beim Bauen erzeugte Schemadatei aus `app/schemas` im Commit
 4. bei einer neuen Tabelle auch `BackupData`, `BackupDao` und `SqlDump.TABLES`, sonst fehlt sie in der Datensicherung
 
-Gezählt wird ab Version 1. Installationen aus der Entwicklung davor (Version 2 bis 18) beginnen nach dem Update mit einer leeren Datenbank. Ohne Migration startet die App nach dem Update nicht. Das ist Absicht, damit keine Arbeitszeiten gelöscht werden.
+Gezählt wird ab Version 1. Vorabversionen aus der Entwicklung (Datenbankversion 2 bis 18) haben eine andere App-ID. Stempler ist für Android deshalb kein Update, sondern eine neue App: Sie wird daneben installiert und startet leer. Die alten Daten lassen sich nicht übernehmen. Fehlt nach einer Änderung die Migration, startet die App nach dem Update nicht. Das ist Absicht, damit keine Arbeitszeiten gelöscht werden.

@@ -31,8 +31,9 @@ jobs:
           keytool -genkeypair -keystore debug.keystore -storepass android -keypass android
           -alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug"
 
-      - name: Build and test
-        run: ./gradlew :app:assembleDebug :app:testDebugUnitTest --continue --console=plain
+      # The release app is shrunk, so code it needs could be missing only there.
+      - name: Build, test and lint
+        run: ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:minifyReleaseWithR8 --continue --console=plain
 
       - name: Check that the database schema is committed
         run: |
@@ -43,10 +44,10 @@ jobs:
             exit 1
           fi
 
-      - name: Upload test report
+      - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-report
-          path: app/build/reports/tests
+          name: reports
+          path: app/build/reports
           if-no-files-found: ignore
