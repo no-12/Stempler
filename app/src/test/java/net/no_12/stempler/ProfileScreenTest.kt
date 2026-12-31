@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -348,6 +349,7 @@ class ProfileScreenTest {
     fun `warnings about unknown locations can be switched off`() {
         appearance = Appearance(ThemeMode.DARK)
         showProfile()
+        compose.onNode(hasTestTag("place_warnings_switch") and hasAnyAncestor(hasTestTag("locations_card"))).assertExists()
         scrollTo("place_warnings_switch").performClick()
         assertEquals(Appearance(ThemeMode.DARK, showPlaceWarnings = false), appearance)
         scrollTo("theme_LIGHT").performClick()

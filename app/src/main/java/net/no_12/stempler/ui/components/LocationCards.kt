@@ -51,7 +51,9 @@ fun LocationsCard(
     onLocateDevice: suspend () -> Pair<Double, Double>?,
     onSave: (WorkLocation, roadKm: Map<Long, Double?>) -> Unit,
     onDelete: (WorkLocation) -> Unit,
-    onRestore: (WorkLocation) -> Unit
+    onRestore: (WorkLocation) -> Unit,
+    showWarnings: Boolean,
+    onShowWarningsChange: (Boolean) -> Unit
 ) {
     var editing by rememberSaveable { mutableStateOf<WorkLocation?>(null) }
     var deleting by rememberSaveable { mutableStateOf<WorkLocation?>(null) }
@@ -90,6 +92,15 @@ fun LocationsCard(
                 }
             }
         }
+
+        HorizontalDivider()
+        SwitchRow(
+            title = "Vor unbekanntem Arbeitsort warnen",
+            isChecked = showWarnings,
+            onChange = onShowWarningsChange,
+            testTag = "place_warnings_switch",
+            hint = "Ausgeschaltet steht „Arbeitsort unbekannt“ nur noch unauffällig am Eintrag und in der Übersicht."
+        )
     }
 
     editing?.let { location ->

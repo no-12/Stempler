@@ -13,7 +13,6 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import net.no_12.stempler.data.model.Transport
-import net.no_12.stempler.ui.components.SwitchRow
 import net.no_12.stempler.ui.components.TransportChips
 import net.no_12.stempler.ui.components.BackupSection
 import net.no_12.stempler.ui.components.HintText
@@ -105,7 +104,9 @@ fun ProfileScreen(
                 onLocateDevice = onLocateDevice,
                 onSave = onSaveLocation,
                 onDelete = onDeleteLocation,
-                onRestore = onRestoreLocation
+                onRestore = onRestoreLocation,
+                showWarnings = appearance.showPlaceWarnings,
+                onShowWarningsChange = { onAppearanceChange(appearance.copy(showPlaceWarnings = it)) }
             )
         }
 
@@ -178,13 +179,6 @@ fun ProfileScreen(
                         ) { Text(mode.label) }
                     }
                 }
-                SwitchRow(
-                    title = "Vor unbekanntem Arbeitsort warnen",
-                    isChecked = appearance.showPlaceWarnings,
-                    onChange = { onAppearanceChange(appearance.copy(showPlaceWarnings = it)) },
-                    testTag = "place_warnings_switch",
-                    hint = "Ausgeschaltet steht „Arbeitsort unbekannt“ nur noch unauffällig am Eintrag und in der Übersicht."
-                )
             }
         }
 
