@@ -140,9 +140,9 @@ private fun CalendarHeader(
             unit = PeriodUnit.MONTH,
             onMove = onMove,
             testTag = "calendar",
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            onToday = onToday
         )
-        TodayButton(onToday, testTag = "calendar_today")
         IconButton(onClick = onToggleLegend, modifier = Modifier.size(40.dp).testTag("calendar_legend_toggle")) {
             Icon(
                 if (showLegend) Icons.Filled.Info else Icons.Outlined.Info,
