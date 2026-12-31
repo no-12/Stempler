@@ -109,10 +109,14 @@ internal fun LocationPicker(
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
 
-    fun setPin(position: Pair<Double, Double>) {
-        // A late result must not move a pin that was set meanwhile
+    /** A late result must not move a pin that was set meanwhile. */
+    fun cancelJob() {
         job?.cancel()
         isBusy = false
+    }
+
+    fun setPin(position: Pair<Double, Double>) {
+        cancelJob()
         message = null
         results = emptyList()
         pin = position
@@ -126,7 +130,7 @@ internal fun LocationPicker(
     }
 
     fun start(action: suspend () -> Unit) {
-        job?.cancel()
+        cancelJob()
         focusManager.clearFocus()
         message = null
         results = emptyList()
@@ -168,6 +172,7 @@ internal fun LocationPicker(
 
     // Typed coordinates; both must be valid
     fun onCoordinatesTyped() {
+        cancelJob()
         val latitude = parseCoordinate(latitudeText, MapCamera.MAX_LATITUDE)
         val longitude = parseCoordinate(longitudeText, 180.0)
         pin = if (latitude != null && longitude != null) latitude to longitude else null

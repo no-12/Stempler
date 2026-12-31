@@ -25,6 +25,7 @@ import net.no_12.stempler.data.model.UserProfile
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.TagScanResult
 import net.no_12.stempler.data.repository.WorkRepository
+import net.no_12.stempler.data.repository.shortenedMessages
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -100,6 +101,36 @@ class TagScanTest {
     }
 
     @Test
+    fun `clocking in during a recorded entry ends that entry`() = runBlocking {
+        registerTag()
+        val now = System.currentTimeMillis()
+        suspend fun add(from: Long, to: Long, pause: Int = 0) = repository.insertManualSession(
+            WorkSession(
+                date = "2026-01-05", startTimeMillis = now + from * 60_000L, endTimeMillis = now + to * 60_000L,
+                pauseDurationMinutes = pause, locationId = locationId("Office")
+            )
+        )
+        val before = add(-60, -30)
+        val covering = add(-20, 90, pause = 30)
+        val later = add(100, 120)
+        val others = sessions().filter { it.id != covering }
+
+        val started = (scan("04:5B") as TagScanResult.Started).work
+        assertEquals(listOf(covering), started.shortened.map { it.id })
+        val shortened = sessions().single { it.id == covering }
+        assertEquals(started.session.startTimeMillis, shortened.endTimeMillis)
+        assertEquals(20, shortened.pauseDurationMinutes)
+        assertEquals(setOf(before, later), others.map { it.id }.toSet())
+        assertTrue(sessions().containsAll(others))
+        assertTrue(started.shortenedMessages().startsWith("\nEintrag ab "))
+
+        repository.stopWork()
+        val next = repository.startWork(locationId("Office"))!!
+        assertTrue(next.shortened.isEmpty())
+        assertEquals("", next.shortenedMessages())
+    }
+
+    @Test
     fun `only the registered tag stamps, regardless of notation`() = runBlocking {
         repository.saveProfile(UserProfile(registeredTagUid = "045b3a"))
         assertEquals(TagScanResult.UnknownTag, scan("AA:BB:CC"))
@@ -134,8 +165,8 @@ class TagScanTest {
         val started = scan("aabb") as TagScanResult.Started
         assertTrue(started.isPlaceFixedByTag)
         assertEquals("Home", started.location.name)
-        assertEquals(locationId("Home"), started.session.locationId)
-        assertNull(started.session.transportation)
+        assertEquals(locationId("Home"), started.work.session.locationId)
+        assertNull(started.work.session.transportation)
 
         // Without a tag in the profile other tags are unknown
         assertEquals(TagScanResult.UnknownTag, scan("04:5B"))
@@ -176,7 +207,7 @@ class TagScanTest {
     @Test
     fun `workplace is corrected once the position is known`() = runBlocking {
         registerTag()
-        val started = (scan("04:5B") as TagScanResult.Started).session
+        val started = (scan("04:5B") as TagScanResult.Started).work.session
         assertEquals(Transport.CAR, started.transportation)
         assertTrue(repository.correctLocation(started, location("Home")))
         assertEquals(locationId("Home"), sessions().single().locationId)
@@ -205,7 +236,7 @@ class TagScanTest {
 
     @Test
     fun `saving an entry that was deleted meanwhile does nothing`() = runBlocking {
-        val session = repository.startWork(locationId("Office"))!!
+        val session = repository.startWork(locationId("Office"))!!.session
         repository.deleteSession(session.id)
         repository.updateSession(session, session.copy(notes = "Kunde"))
         assertTrue(sessions().isEmpty())
@@ -232,7 +263,7 @@ class TagScanTest {
 
         val ended = old.copy(endTimeMillis = old.startTimeMillis + 8 * hour, isEndEstimated = true)
         assertEquals(ended, started.forgotten)
-        assertEquals(setOf(ended, started.session), sessions().toSet())
+        assertEquals(setOf(ended, started.work.session), sessions().toSet())
 
         // The new one ends as usual
         assertEquals(TagScanResult.Stopped, scan("04:5B"))

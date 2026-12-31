@@ -27,12 +27,10 @@ class BackupFile(private val context: Context) {
 
     /** Reads and checks a dump without changing any data of the app. */
     @Throws(IOException::class, InvalidBackupException::class)
-    suspend fun read(uri: Uri): BackupData {
-        val text = withContext(Dispatchers.IO) {
-            val stream = context.contentResolver.openInputStream(uri) ?: throw IOException("No access to $uri")
-            stream.use { it.readLimited() }.decodeToString()
-        }
-        return load(SqlDump.parse(text))
+    suspend fun read(uri: Uri): BackupData = withContext(Dispatchers.IO) {
+        val stream = context.contentResolver.openInputStream(uri) ?: throw IOException("No access to $uri")
+        val text = stream.use { it.readLimited() }.decodeToString()
+        load(SqlDump.parse(text))
     }
 
     private fun InputStream.readLimited(): ByteArray {
@@ -47,7 +45,7 @@ class BackupFile(private val context: Context) {
     }
 
     /** Runs the dump in a separate database. Opening it with Room updates and checks its structure. */
-    private suspend fun load(dump: SqlDump): BackupData = withContext(Dispatchers.IO) {
+    private suspend fun load(dump: SqlDump): BackupData {
         if (dump.version > DATABASE_VERSION) {
             throw InvalidBackupException("Die Sicherung stammt aus einer neueren Version der App.")
         }
@@ -61,7 +59,7 @@ class BackupFile(private val context: Context) {
                 db.version = dump.version
             }
             val db = WorkDatabase.buildDatabase(context, file.path)
-            try {
+            return try {
                 checkRawValues(db)
                 db.backupDao().readAll().also { it.check() }
             } finally {

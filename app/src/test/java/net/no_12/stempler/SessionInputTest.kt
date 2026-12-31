@@ -52,6 +52,20 @@ class SessionInputTest {
     }
 
     @Test
+    fun `a running session cannot start in the future or pause longer than it lasts`() {
+        val running = day.copy(startTime = "09:00", endTime = null, pauseMinutes = "0")
+        val now = running.copy(startTime = "09:10").toSession(1).startTimeMillis
+        assertNull(running.validate(running, now))
+        assertNull(running.copy(startTime = "09:10").validate(running, now))
+        assertNotNull(running.copy(startTime = "19:00").validate(running, now))
+        assertNull(running.copy(pauseMinutes = "10").validate(running, now))
+        assertNotNull(running.copy(pauseMinutes = "11").validate(running, now))
+        // Something else can still be corrected after the clock of the device was wrong
+        val future = running.copy(startTime = "19:00")
+        assertNull(future.validate(future, now))
+    }
+
+    @Test
     fun `setting an end during a pause also ends the pause`() {
         val start = day.toSession(locationId = 1)
         val paused = start.copy(endTimeMillis = null, currentPauseStartMillis = start.startTimeMillis + 4 * 3_600_000L)

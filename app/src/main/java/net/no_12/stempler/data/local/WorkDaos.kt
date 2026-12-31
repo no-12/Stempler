@@ -24,6 +24,9 @@ interface WorkSessionDao {
     @Query("SELECT * FROM work_sessions WHERE endTimeMillis IS NULL ORDER BY startTimeMillis DESC LIMIT 1")
     fun observeActiveSession(): Flow<WorkSession?>
 
+    @Query("SELECT * FROM work_sessions WHERE startTimeMillis <= :time AND endTimeMillis > :time")
+    suspend fun getSessionsAt(time: Long): List<WorkSession>
+
     @Query("SELECT EXISTS(SELECT 1 FROM work_sessions WHERE locationId = :locationId OR homeId = :locationId)")
     suspend fun isLocationUsed(locationId: Long): Boolean
 

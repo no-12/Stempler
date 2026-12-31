@@ -272,8 +272,11 @@ class WorkBalanceTest {
         assertEquals(4.5, vacationDays(sick.map { it.copy(isHalfDay = true) }), 0.0)
         // Half a day off and half a day sick fit into one day
         assertEquals(0.5, vacationDays(sick.map { it.copy(isHalfDay = true) }, absences("2026-06-10", "2026-06-10", half = true)), 0.0)
-        // Only sickness gives vacation back
-        assertEquals(5.0, vacationDays(sick.map { it.copy(type = AbsenceType.SONDERURLAUB) }), 0.0)
+        // The same applies to special leave, e.g. for a municipal holiday. Both together are at most one day.
+        val special = sick.map { it.copy(type = AbsenceType.SONDERURLAUB) }
+        assertEquals(4.0, vacationDays(special), 0.0)
+        assertEquals(4.0, vacationDays(sick + special), 0.0)
+        assertEquals(1.0, WorkBalance.absenceDays(special.single(), fullTime, sick), 0.0)
         assertEquals(1.0, WorkBalance.absenceDays(sick.single(), fullTime, absences("2026-06-08", "2026-06-12")), 0.0)
     }
 }

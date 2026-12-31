@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import net.no_12.stempler.data.repository.TagScanResult
 import net.no_12.stempler.data.repository.WorkRepository
+import net.no_12.stempler.data.repository.shortenedMessages
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.ui.theme.ThemeMode
 import net.no_12.stempler.nfc.TagScanFilter
@@ -75,7 +76,8 @@ class MainViewModel(
         val result = repository.handleTagScan(tagUid, placeSuggester::suggestNow)
         val message = when (result) {
             is TagScanResult.Started ->
-                "RFID-Tag erkannt: $tagUid\nEingestempelt: ${result.location.nameWith(result.session.transportation)}" +
+                "RFID-Tag erkannt: $tagUid\nEingestempelt: ${result.location.nameWith(result.work.session.transportation)}" +
+                    result.work.shortenedMessages() +
                     result.forgotten?.let { "\nAusstempeln vergessen: Bitte das Ende vom ${TimeUtils.formatShortDate(it.date)} prüfen" }.orEmpty()
             TagScanResult.Resumed -> "RFID-Tag erkannt: $tagUid\nPause beendet"
             TagScanResult.Stopped -> "RFID-Tag erkannt: $tagUid\nAusgestempelt und Feierabend!"
@@ -87,7 +89,7 @@ class MainViewModel(
         // The stamp must not wait for the position, so an unknown one is looked up afterwards
         if (result is TagScanResult.Started && !result.isPlaceFixedByTag) {
             val place = placeSuggester.suggestAtDevice() ?: return
-            if (repository.correctLocation(result.session, place)) {
+            if (repository.correctLocation(result.work.session, place)) {
                 notifier.show("Arbeitsort per Standort angepasst: ${place.name}")
             }
         }

@@ -40,6 +40,9 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
             setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
         )
 
+        /** A backslash, followed by another one or the code of a character. Any other backslash is an error. */
+        private val UNISTR_ESCAPE = Regex("\\\\(?:\\\\|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|\\+([0-9a-fA-F]{6})|([0-9a-fA-F]{4}))?")
+
         /** @param date of the export, for the reader */
         suspend fun write(db: WorkDatabase, date: String): String = db.withTransaction {
             val data = db.backupDao().readAll()
@@ -125,6 +128,27 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
             return SqlDump(version ?: DATABASE_VERSION, accepted)
         }
 
+        /** Index of the quote that closes the text literal whose content begins at [start]. */
+        private fun literalEnd(text: String, start: Int): Int {
+            var end = text.indexOf('\'', start)
+            while (end >= 0 && text.getOrNull(end + 1) == '\'') end = text.indexOf('\'', end + 2)
+            if (end < 0) throw InvalidBackupException("Die Sicherung ist unvollständig.")
+            return end
+        }
+
+        /**
+         * SQLite 3.50 and later writes text with line breaks as unistr('...\u000a...'), which Android does not know.
+         * Takes and returns the content of the literal, so quotes in it are doubled.
+         */
+        private fun decodeUnistr(content: String): String = UNISTR_ESCAPE.replace(content) { match ->
+            val code = match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.toLongOrNull(16)
+            when {
+                match.value == "\\\\" -> "\\"
+                code == null || code !in 1..Character.MAX_CODE_POINT -> throw InvalidBackupException("Die Sicherung ist beschädigt.")
+                else -> String(Character.toChars(code.toInt())).replace("'", "''")
+            }
+        }
+
         /** Statements without the comments between them. Semicolons and comment signs inside of quotes are text. */
         private fun split(text: String): List<String> {
             val statements = mutableListOf<String>()
@@ -134,6 +158,13 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
             while (i < text.length) {
                 val c = text[i]
                 when {
+                    text.startsWith("unistr('", i, ignoreCase = true) -> {
+                        val start = i + "unistr('".length
+                        val end = literalEnd(text, start)
+                        if (text.getOrNull(end + 1) != ')') throw InvalidBackupException("Die Sicherung ist beschädigt.")
+                        current.append('\'').append(decodeUnistr(text.substring(start, end))).append('\'')
+                        i = end + 2
+                    }
                     c == '\'' || c == '"' || c == '`' -> {
                         // A doubled quote stands for itself and is read as the end and a new start
                         val end = text.indexOf(c, i + 1)

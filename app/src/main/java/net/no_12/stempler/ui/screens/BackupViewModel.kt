@@ -4,12 +4,14 @@ import android.database.SQLException
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import net.no_12.stempler.data.backup.BackupFile
 import net.no_12.stempler.data.backup.InvalidBackupException
 import net.no_12.stempler.data.backup.warnings
@@ -51,9 +53,11 @@ class BackupViewModel(
     /** Only reads and checks the file, see [confirmImport]. */
     fun open(uri: Uri) = whileBusy("Die Datei konnte nicht gelesen werden.") {
         val data = backupFile.read(uri)
-        val pending = PendingImport(
-            data, summaryOf(data), data.warnings(System.currentTimeMillis()), repository.allSessions.first().size
-        )
+        val replacedSessions = repository.allSessions.first().size
+        // Compares all entries with each other, which takes a while for a large backup
+        val pending = withContext(Dispatchers.Default) {
+            PendingImport(data, summaryOf(data), data.warnings(System.currentTimeMillis()), replacedSessions)
+        }
         _uiState.update { it.copy(pendingImport = pending) }
     }
 
