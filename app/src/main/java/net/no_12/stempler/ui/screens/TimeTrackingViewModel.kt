@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.UserProfile
@@ -17,16 +18,19 @@ import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
+import net.no_12.stempler.domain.WorkBalance
+import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.location.PlaceSuggestion
 import net.no_12.stempler.ui.Notifier
 import net.no_12.stempler.ui.asScreenState
 import net.no_12.stempler.ui.today
+import kotlin.math.roundToInt
 
 /**
  * @property sessions all recorded ones
  * @property uncheckedSessions sessions of any day whose end is only estimated
- * @property period settings of today
+ * @property creditedMinutes how much of the target the absences of today cover
  */
 data class TimeTrackingUiState(
     val today: String,
@@ -35,11 +39,17 @@ data class TimeTrackingUiState(
     val todaySessions: List<WorkSession> = emptyList(),
     val uncheckedSessions: List<WorkSession> = emptyList(),
     val profile: UserProfile = UserProfile(),
-    val period: WorkPeriod = WorkPeriod(),
+    val schedule: WorkSchedule = WorkSchedule(),
+    val todayAbsences: List<Absence> = emptyList(),
     val locations: List<WorkLocation> = emptyList(),
     val roadDistances: List<RoadDistance> = emptyList(),
     val suggestion: PlaceSuggestion? = null
-)
+) {
+    /** Settings of today. */
+    val period: WorkPeriod = schedule.settingsAt(today)
+
+    val creditedMinutes: Int = (WorkBalance.creditedHours(today, todayAbsences, schedule) * 60).roundToInt()
+}
 
 class TimeTrackingViewModel(
     private val repository: WorkRepository,
@@ -58,14 +68,20 @@ class TimeTrackingViewModel(
                 todaySessions = sessions.filter { it.date == today },
                 uncheckedSessions = sessions.filter { it.isEndEstimated },
                 profile = profile,
-                period = schedule.settingsAt(today)
+                schedule = schedule
             )
         },
+        repository.allAbsences,
         repository.allLocations,
         repository.roadDistances,
         placeSuggester.suggestion
-    ) { state, locations, roadDistances, suggestion ->
-        state.copy(locations = locations, roadDistances = roadDistances, suggestion = suggestion)
+    ) { state, absences, locations, roadDistances, suggestion ->
+        state.copy(
+            todayAbsences = absences.filter { it.date == state.today },
+            locations = locations,
+            roadDistances = roadDistances,
+            suggestion = suggestion
+        )
     }.asScreenState(viewModelScope)
 
     /** Net time of the running session. Separate from [uiState] because it changes every second. */

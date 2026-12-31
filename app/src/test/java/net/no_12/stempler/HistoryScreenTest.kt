@@ -1,5 +1,15 @@
 package net.no_12.stempler
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -14,6 +24,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import net.no_12.stempler.ui.components.EntrySelection
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -40,14 +51,15 @@ class HistoryScreenTest {
         compose.setContent {
             HistoryScreen(
                 HistoryUiState(
-                    absences = listOf(Absence(1, "2027-01-04", "2027-01-05", AbsenceType.URLAUB)),
+                    absences = absences("2027-01-04", "2027-01-05"),
                     today = "2026-12-29"
                 ),
                 onUpdateSession = { _, _ -> },
                 onDeleteSession = {},
                 onManualAdd = {},
                 onAddAbsence = {},
-                onDeleteAbsence = {}
+                onDeleteAbsence = {},
+                onDeleteEntries = { deletedEntries += it }
             )
         }
         compose.onNodeWithTag("calendar_title").assertTextEquals("Dezember 2026")
@@ -58,9 +70,10 @@ class HistoryScreenTest {
         // The newest entry of the month is selected
         compose.onNodeWithTag("calendar_next").performClick()
         compose.onNodeWithTag("calendar_title").assertTextEquals("Januar 2027")
-        compose.onNodeWithTag("calendar_day_2027-01-04").assertIsSelected()
-        compose.onNodeWithTag("calendar_day_2027-01-05").performClick()
-        compose.onNodeWithText("Urlaub bis 05.01.27").assertIsDisplayed()
+        compose.onNodeWithTag("calendar_day_2027-01-05").assertIsSelected()
+        // Every day has its own entry
+        compose.onNodeWithTag("absence_card_2").assertIsDisplayed()
+        compose.onNodeWithTag("absence_card_1").assertIsDisplayed()
 
         compose.onNodeWithTag("calendar_today").performClick()
         compose.onNodeWithTag("calendar_title").assertTextEquals("Dezember 2026")
@@ -75,8 +88,8 @@ class HistoryScreenTest {
 
     @Test
     fun `work and absences share one list that can be filtered`() {
-        var deleted: Absence? = null
-        val vacation = Absence(1, "2026-12-21", "2026-12-23", AbsenceType.URLAUB)
+        var deleted: Long? = null
+        val vacation = Absence(1, "2026-12-21", AbsenceType.URLAUB)
         compose.setContent {
             HistoryScreen(
                 HistoryUiState(
@@ -88,7 +101,8 @@ class HistoryScreenTest {
                 onDeleteSession = {},
                 onManualAdd = {},
                 onAddAbsence = {},
-                onDeleteAbsence = { deleted = it }
+                onDeleteAbsence = { deleted = it },
+                onDeleteEntries = {}
             )
         }
         compose.onNodeWithTag("absence_card_1").assertExists()
@@ -102,7 +116,77 @@ class HistoryScreenTest {
         compose.onNodeWithTag("session_card_1").assertDoesNotExist()
         compose.onNodeWithTag("delete_absence_btn_1").performClick()
         compose.onNodeWithTag("confirm_delete_absence_btn").performClick()
-        assertEquals(vacation, deleted)
+        assertEquals(vacation.id, deleted)
+    }
+
+    private val deletedEntries = mutableListOf<EntrySelection>()
+
+    @Test
+    fun `several entries can be selected and deleted together`() {
+        val restoration = StateRestorationTester(compose)
+        var sessions by mutableStateOf((1L..2).map { WorkSession(it, "2026-12-1$it", 0, 3_600_000L, locationId = 1) })
+        restoration.setContent {
+            HistoryScreen(
+                HistoryUiState("2026-12-15", sessions, absences("2026-12-14", "2026-12-15")),
+                onUpdateSession = { _, _ -> },
+                onDeleteSession = {},
+                onManualAdd = {},
+                onAddAbsence = {},
+                onDeleteAbsence = {},
+                onDeleteEntries = { deletedEntries += it }
+            )
+        }
+        fun assertCount(text: String) = compose.onNodeWithTag("selection_count").assertTextEquals(text)
+        fun card(tag: String) = compose.onNodeWithTag("history_list").performScrollToNode(hasTestTag(tag))
+            .let { compose.onNodeWithTag(tag) }
+
+        // A long press starts the selection, the button to add and those of the cards are gone
+        card("absence_card_2").performTouchInput { longClick() }
+        assertCount("1 ausgewählt")
+        compose.onNodeWithTag("absence_card_2").assertIsOn()
+        listOf("history_add", "delete_absence_btn_2", "history_filter_ALL").forEach { compose.onNodeWithTag(it).assertDoesNotExist() }
+        card("absence_card_1").performClick()
+        card("session_card_2").performClick()
+        card("session_card_1").performClick()
+        assertCount("4 ausgewählt")
+        card("absence_card_2").performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        assertCount("3 ausgewählt")
+
+        // Entries that vanish meanwhile are no longer counted
+        sessions = sessions.take(1)
+        assertCount("2 ausgewählt")
+        compose.onNodeWithTag("delete_selection").performClick()
+        compose.onNodeWithText("1 Arbeitszeit und 1 Abwesenheit unwiderruflich löschen?").assertIsDisplayed()
+        compose.onNodeWithTag("dismiss_dialog").performClick()
+        assertCount("2 ausgewählt")
+        assertEquals(emptyList<EntrySelection>(), deletedEntries)
+        compose.onNodeWithTag("delete_selection").performClick()
+        compose.onNodeWithTag("confirm_delete_selection").performClick()
+        assertEquals(listOf(EntrySelection(setOf(1), setOf(1))), deletedEntries)
+        compose.onNodeWithTag("selection_bar").assertDoesNotExist()
+    }
+
+    @Test
+    fun `selecting can be started with the button and left with the back key`() {
+        lateinit var back: OnBackPressedDispatcher
+        compose.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            HistoryScreen(
+                HistoryUiState("2026-12-15", absences = absences("2026-12-15")),
+                { _, _ -> }, {}, {}, {}, {}, {}
+            )
+        }
+        repeat(2) { round ->
+            compose.onNodeWithTag("start_selection").performClick()
+            compose.onNodeWithTag("selection_count").assertTextEquals("Einträge antippen")
+            compose.onNodeWithTag("delete_selection").assertIsNotEnabled()
+            compose.onNodeWithTag("absence_card_1").performClick()
+            compose.onNodeWithTag("selection_count").assertTextEquals("1 ausgewählt")
+            if (round == 0) compose.runOnIdle { back.onBackPressed() } else compose.onNodeWithTag("cancel_selection").performClick()
+            compose.onNodeWithTag("selection_bar").assertDoesNotExist()
+            compose.onNodeWithTag("delete_absence_btn_1").assertExists()
+        }
     }
 
     private val addedSessions = mutableListOf<String>()
@@ -123,7 +207,8 @@ class HistoryScreenTest {
                 onEditSession = {},
                 onDeleteSession = {},
                 onAddAbsence = { addedAbsences += it },
-                onDeleteAbsence = {}
+                onDeleteAbsence = {},
+                onDeleteEntries = { deletedEntries += it }
             )
         }
     }

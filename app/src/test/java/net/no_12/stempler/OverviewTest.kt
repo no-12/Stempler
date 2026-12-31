@@ -35,6 +35,7 @@ import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.domain.WorkedTime
 import net.no_12.stempler.domain.workedTime
 import net.no_12.stempler.util.Dates
+import net.no_12.stempler.util.TimeUtils
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h640dp")
@@ -57,7 +58,7 @@ class OverviewTest {
         session(5, "2027-01-02", 2.0),
         session(6, "2027-01-04", 8.0)
     )
-    private val absences = listOf(Absence(1, "2026-12-30", "2026-12-31", AbsenceType.URLAUB))
+    private val absences = absences("2026-12-30", "2026-12-31")
 
     private fun report(
         unit: PeriodUnit, date: String, today: String,
@@ -79,7 +80,9 @@ class OverviewTest {
             """
             === STEMPLER BERICHT ===
             Zeitraum: KW 53 (28.12.26 – 03.01.27)
-            Gearbeitet: 16,00 h
+            Arbeitszeit: 16,00 h
+            + Abwesenheit: 16,00 h
+            = Zusammen: 32,00 h
             Soll bisher: 32,00 h
             Überstunden: 0,00 h
             Stand: 03.01.27
@@ -138,6 +141,32 @@ class OverviewTest {
         assertEquals(2.0, week.vacationDays, 0.0)
         assertEquals(32.0, week.balance.targetHours, 0.0) // four days, Friday is a holiday
         assertEquals(2.0, week.balance.overtimeHours, 0.0)
+    }
+
+    @Test
+    fun `the overtime can be calculated from the lines shown`() {
+        fun lines(sessions: List<WorkSession>, absences: List<Absence>, today: String) =
+            Overview.calculate(sessions, absences, schedule, "2026-12-28", "2027-01-03", today)
+                .let { it.calculation + "Überstunden: ${TimeUtils.formatDecimalHours(it.balance.overtimeHours)}" }
+
+        val monday = session(1, "2026-12-28", 9.0)
+        assertEquals(listOf("Soll bisher: 8,00 h", "Überstunden: 1,00 h"), lines(listOf(monday), emptyList(), "2026-12-29"))
+        // Work after the counted days, here while still clocked in
+        val now = System.currentTimeMillis()
+        val running = WorkSession(3, "2026-12-29", now - 3_600_000L, null, locationId = 1)
+        assertEquals(
+            listOf("Soll bisher: 8,00 h", "Noch nicht im Saldo: 4,00 h", "Überstunden: 1,00 h"),
+            lines(listOf(monday, session(2, "2026-12-29", 3.0), running), emptyList(), "2026-12-29")
+        )
+        // A whole day off counts at once and changes nothing, half a day waits for the work
+        val credited = listOf("+ Abwesenheit: 8,00 h", "= Zusammen: 17,00 h", "Soll bisher: 16,00 h", "Überstunden: 1,00 h")
+        assertEquals(credited, lines(listOf(monday), absences("2026-12-29"), "2026-12-29"))
+        assertEquals(
+            listOf("Soll bisher: 8,00 h", "Überstunden: 1,00 h"), lines(listOf(monday), absences("2026-12-29", half = true), "2026-12-29")
+        )
+        // Sick during the vacation still is one day, and a holiday is none
+        val sickInVacation = absences("2026-12-29") + absences("2026-12-29", type = AbsenceType.KRANKHEIT)
+        assertEquals(credited, lines(listOf(monday), sickInVacation, "2026-12-30").let { it.take(2) + "Soll bisher: 16,00 h" + it.last() })
     }
 
     @Test

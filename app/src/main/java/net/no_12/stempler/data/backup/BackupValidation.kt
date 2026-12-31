@@ -61,11 +61,7 @@ internal fun checkRawValues(db: RoomDatabase) {
 /** Checks the rules that the app relies on. */
 internal fun BackupData.check() {
     sessions.forEach { if (!Dates.isValid(it.date)) invalid("work_sessions", it.id, "ungültiges Datum") }
-    absences.forEach {
-        if (!Dates.isValid(it.startDate) || !Dates.isValid(it.endDate) || it.endDate < it.startDate) {
-            invalid("absences", it.id, "ungültiges Datum")
-        }
-    }
+    absences.forEach { if (!Dates.isValid(it.date)) invalid("absences", it.id, "ungültiges Datum") }
     periods.forEach { period ->
         if (period.validFrom?.let(Dates::isValid) == false) invalid("work_periods", period.id, "ungültiges Datum")
         val expiry = period.leftoverExpiry

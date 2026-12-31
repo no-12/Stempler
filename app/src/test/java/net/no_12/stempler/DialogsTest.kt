@@ -24,7 +24,7 @@ import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.CommuteTrips
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.ui.components.AddAbsenceDialog
-import net.no_12.stempler.data.model.Absence
+import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.ui.components.EditSessionDialog
 
@@ -72,18 +72,18 @@ class DialogsTest {
 
     @Test
     fun `absence lasts one day unless an end date is chosen`() {
-        val saved = mutableListOf<Absence>()
+        val saved = mutableListOf<AbsenceInput>()
         compose.setContent {
             AddAbsenceDialog(initialDate = "2026-12-21", onDismiss = {}, onSave = { saved += it })
         }
         compose.onNodeWithTag("save_absence_button").performClick()
-        assertEquals("2026-12-21" to "2026-12-21", saved.last().let { it.startDate to it.endDate })
+        assertEquals("2026-12-21" to "2026-12-21", saved.last().let { it.from to it.to })
 
         compose.onNodeWithTag("absence_end_date_input").performScrollTo().performClick()
         compose.onNodeWithText("23. Dezember 2026", substring = true).performClick()
         compose.onNodeWithTag("confirm_date_picker").performClick()
         compose.onNodeWithTag("save_absence_button").performClick()
-        assertEquals("2026-12-21" to "2026-12-23", saved.last().let { it.startDate to it.endDate })
+        assertEquals("2026-12-21" to "2026-12-23", saved.last().let { it.from to it.to })
     }
 
     @Test

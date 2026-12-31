@@ -1,6 +1,7 @@
 package net.no_12.stempler
 
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +19,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import net.no_12.stempler.data.model.Absence
+import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
@@ -35,16 +38,17 @@ class TimeTrackingScreenTest {
         compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("today_summary_card")))
 
     private var endedForgotten = 0
+    private var deletedAbsence: Long? = null
 
     @Composable
-    private fun Screen(period: WorkPeriod, sessions: List<WorkSession>, liveSeconds: Long = 0) = TimeTrackingScreen(
+    private fun Screen(period: WorkPeriod, sessions: List<WorkSession>, liveSeconds: Long = 0, absences: List<Absence> = emptyList()) = TimeTrackingScreen(
         TimeTrackingUiState(
             "2026-09-22", activeSession = sessions.firstOrNull { it.endTimeMillis == null },
-            sessions = sessions, todaySessions = sessions, period = period
+            sessions = sessions, todaySessions = sessions, schedule = WorkSchedule(listOf(period)), todayAbsences = absences
         ),
         liveDurationSeconds = liveSeconds,
         onStartWork = { _, _ -> }, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onEndForgottenWork = { endedForgotten++ }, onSimulateRfid = {},
-        onUpdateSession = { _, _ -> }, onDeleteSession = {}, onRefreshLocation = {}
+        onUpdateSession = { _, _ -> }, onDeleteSession = {}, onDeleteAbsence = { deletedAbsence = it }, onRefreshLocation = {}
     )
 
     @Test
@@ -66,6 +70,27 @@ class TimeTrackingScreenTest {
         period = period.copy(roundingMode = RoundingMode.EXACT)
         compose.onNodeWithTag("today_summary_card").assertExists()
         compose.onAllNodes(hasText("Gerundet") and hasAnyAncestor(hasTestTag("today_summary_card"))).assertCountEquals(0)
+    }
+
+    @Test
+    fun `absences of today are listed and count as recorded`() {
+        val period = WorkPeriod(dailyTargetHours = 7.5)
+        var sessions by mutableStateOf(listOf(WorkSession(1, "2026-09-22", 0, 130 * 60_000L, locationId = 1)))
+        var absences by mutableStateOf(absences("2026-09-22", half = true))
+        compose.setContent { Screen(period, sessions, absences = absences) }
+        summary("Erfasst").assertTextEquals("Erfasst", "5h 55m")
+        summary("Gerundet").assertTextEquals("Gerundet", "6,00 h")
+        compose.onNodeWithTag("credited_today").assertTextEquals("davon Abwesenheit: 3h 45m")
+
+        sessions = emptyList()
+        absences = absences("2026-09-22")
+        summary("Erfasst").assertTextEquals("Erfasst", "7h 30m")
+        compose.onNodeWithTag("time_tracking_screen").performScrollToNode(hasTestTag("absence_card_1"))
+        compose.onNodeWithTag("delete_absence_btn_1").performClick()
+        compose.onNodeWithTag("confirm_delete_absence_btn").performClick()
+        assertEquals(1L, deletedAbsence)
+        absences = emptyList()
+        compose.onNodeWithTag("credited_today").assertDoesNotExist()
     }
 
     @Test

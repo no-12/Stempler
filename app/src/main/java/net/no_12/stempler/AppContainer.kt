@@ -19,7 +19,7 @@ import net.no_12.stempler.ui.screens.HistoryViewModel
 import net.no_12.stempler.ui.screens.ProfileViewModel
 import net.no_12.stempler.data.backup.BackupFile
 import net.no_12.stempler.ui.screens.BackupViewModel
-import net.no_12.stempler.ui.screens.SessionEditViewModel
+import net.no_12.stempler.ui.screens.EntryEditViewModel
 import net.no_12.stempler.ui.screens.StatisticsViewModel
 import net.no_12.stempler.ui.screens.TimeTrackingViewModel
 import net.no_12.stempler.ui.theme.ThemeSetting
@@ -44,7 +44,7 @@ class AppContainer(context: Context) {
         }
         initializer { TimeTrackingViewModel(repository, placeSuggester, notifier) }
         initializer { HistoryViewModel(repository, notifier) }
-        initializer { SessionEditViewModel(repository, notifier) }
+        initializer { EntryEditViewModel(repository, notifier) }
         initializer { BackupViewModel(repository, BackupFile(context), placeSuggester, notifier) }
         initializer { StatisticsViewModel(repository, createSavedStateHandle()) }
         initializer { ProfileViewModel(repository, placeSuggester, tagReader, notifier, themeSetting) }

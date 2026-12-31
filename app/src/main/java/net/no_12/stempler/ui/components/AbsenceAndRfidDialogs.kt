@@ -10,15 +10,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
+import net.no_12.stempler.domain.AbsenceInput
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddAbsenceDialog(
     initialDate: String,
     onDismiss: () -> Unit,
-    onSave: (Absence) -> Unit
+    onSave: (AbsenceInput) -> Unit
 ) {
     var startDate by rememberSaveable { mutableStateOf(initialDate) }
     // null: the absence only lasts one day
@@ -40,9 +40,9 @@ fun AddAbsenceDialog(
                 return@AppDialog
             }
             onSave(
-                Absence(
-                    startDate = startDate,
-                    endDate = lastDate,
+                AbsenceInput(
+                    from = startDate,
+                    to = lastDate,
                     type = type,
                     isHalfDay = isHalfDay,
                     notes = notes

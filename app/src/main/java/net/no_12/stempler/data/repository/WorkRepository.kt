@@ -22,6 +22,7 @@ import net.no_12.stempler.data.model.currentHome
 import net.no_12.stempler.data.model.findByTag
 import net.no_12.stempler.data.model.normalizeTagUid
 import net.no_12.stempler.data.model.registeredTags
+import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.util.Dates
@@ -73,7 +74,7 @@ class WorkRepository(private val db: WorkDatabase) {
 
     fun vacationAccounts(today: Flow<String>): Flow<VacationAccounts> =
         combine(schedule, vacationAdjustments, allAbsences, allSessions, today) { schedule, adjustments, absences, sessions, day ->
-            val firstDay = (sessions.map { it.date } + absences.map { it.startDate }).minOrNull()
+            val firstDay = (sessions.map { it.date } + absences.map { it.date }).minOrNull()
             VacationAccounts(schedule, adjustments, absences, firstDay?.let(Dates::yearOf), day)
         }
 
@@ -342,12 +343,22 @@ class WorkRepository(private val db: WorkDatabase) {
     suspend fun deleteSession(id: Long) =
         sessionDao.deleteSessionById(id)
 
-    suspend fun insertAbsence(absence: Absence): Long =
-        absenceDao.insertAbsence(absence)
+    /** Returns for how many days an entry was added. */
+    suspend fun addAbsences(input: AbsenceInput): Int = db.withTransaction {
+        val absences = input.toAbsences(
+            schedule = WorkSchedule(periodDao.getPeriods()),
+            existing = absenceDao.getAbsences(input.from, input.to)
+        )
+        absenceDao.insertAbsences(absences)
+        absences.size
+    }
 
-    suspend fun updateAbsence(absence: Absence) =
-        absenceDao.updateAbsence(absence)
+    suspend fun deleteAbsence(id: Long) =
+        absenceDao.deleteAbsenceById(id)
 
-    suspend fun deleteAbsence(absence: Absence) =
-        absenceDao.deleteAbsence(absence)
+    /** All or none of them. */
+    suspend fun deleteEntries(sessionIds: Set<Long>, absenceIds: Set<Long>) = db.withTransaction {
+        sessionIds.forEach { deleteSession(it) }
+        absenceIds.forEach { deleteAbsence(it) }
+    }
 }
