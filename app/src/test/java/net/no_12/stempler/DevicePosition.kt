@@ -34,9 +34,9 @@ object DevicePosition {
     }
 
     /** The device was there a while ago and has not been located since. */
-    fun wasAt(latitude: Double, ageSeconds: Long) {
-        switchOn()
-        manager.setLastKnownLocation(provider, at(latitude, ageSeconds = ageSeconds))
+    fun wasAt(latitude: Double, ageSeconds: Long, provider: String = this.provider) {
+        manager.setProviderEnabled(provider, true)
+        manager.setLastKnownLocation(provider, at(latitude, ageSeconds = ageSeconds).also { it.provider = provider })
     }
 
     fun moveTo(latitude: Double, accuracy: Float = 20f) {

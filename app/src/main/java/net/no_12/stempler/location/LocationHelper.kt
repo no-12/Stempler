@@ -41,8 +41,8 @@ class LocationHelper(private val context: Context) {
     }
 
     /**
-     * Newly determined position. After [REQUEST_TIMEOUT_MILLIS] at the latest the best one there is,
-     * see [isPrecise], or null.
+     * Newly determined position. After [REQUEST_TIMEOUT_MILLIS] at the latest the best one there is or null.
+     * A precise recent one is better than a new one that is not, e.g. just after entering a building, see [isPrecise].
      */
     suspend fun currentLocation(): Location? {
         if (!context.hasLocationPermission()) return null
@@ -63,7 +63,9 @@ class LocationHelper(private val context: Context) {
                 position.isPrecise
             }
         }
-        return precise ?: best ?: recentLocation()
+        if (precise != null) return precise
+        val recent = recentLocation()
+        return recent?.takeIf { it.isPrecise } ?: best ?: recent
     }
 
     @SuppressLint("MissingPermission")
