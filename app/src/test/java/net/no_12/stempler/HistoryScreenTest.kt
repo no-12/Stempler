@@ -18,6 +18,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
@@ -397,5 +399,23 @@ class HistoryScreenTest {
         sessions = sessions + WorkSession(2, "2026-12-21", 90 * minute, 112 * minute, locationId = 1)
         compose.onNodeWithText("1h 22m · gerundet 1h 15m").assertIsDisplayed()
         compose.onNodeWithText("Gerundet 0h 15m").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the calendar still follows the list after a day was tapped while dragging it`() {
+        showTwoMonths()
+        val list = compose.onNodeWithTag("history_list")
+        list.performTouchInput {
+            down(Offset(centerX, bottom - 5))
+            repeat(5) { moveBy(Offset(0f, -20.dp.toPx())) }
+        }
+        // A second finger
+        compose.onNodeWithTag("calendar_day_2026-12-10").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("calendar_day_2026-12-10").assertIsSelected()
+        list.performTouchInput {
+            repeat(15) { moveBy(Offset(0f, -20.dp.toPx())) }
+            up()
+        }
+        compose.onNodeWithTag("calendar_day_2026-12-10").assertIsNotSelected()
     }
 }
