@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,8 +18,11 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -330,5 +334,30 @@ class HistoryScreenTest {
         assertAtTop("2026-12-29")
         compose.onNodeWithTag("history_day_2026-12-28").assertIsDisplayed()
         compose.onNodeWithTag("history_day_2026-12-30").assertDoesNotExist()
+    }
+
+    @Test
+    fun `swiping the calendar sideways changes the month`() {
+        showTwoMonths()
+        fun swipe(day: String, dx: Dp, dy: Dp = 0.dp) {
+            compose.onNodeWithTag("calendar_day_$day").performTouchInput {
+                swipe(center, center + Offset(dx.toPx(), dy.toPx()))
+            }
+            compose.waitForIdle()
+        }
+        swipe("2026-12-16", dx = 150.dp)
+        compose.onNodeWithTag("calendar_title").assertTextEquals("November 2026")
+        assertAtTop("2026-11-30")
+        swipe("2026-11-18", dx = (-150).dp)
+        compose.onNodeWithTag("calendar_title").assertTextEquals("Dezember 2026")
+        assertAtTop("2026-12-29")
+
+        // Vertically it still scrolls the list
+        swipe("2026-12-16", dx = 0.dp, dy = (-100).dp)
+        compose.onNodeWithTag("calendar_title").assertTextEquals("Dezember 2026")
+        compose.onNodeWithTag("calendar_day_2026-12-29").assertIsNotSelected()
+        // Days can still be tapped
+        compose.onNodeWithTag("calendar_day_2026-12-10").performClick()
+        assertAtTop("2026-12-10")
     }
 }
