@@ -110,11 +110,13 @@ fun MonthCalendarCard(
         WorkBalance.calendarMonth(sessions, absences, schedule, month)
     }
 
-    AppCard(modifier = modifier, isCompact = true, spacing = 4.dp) {
+    val onMove = { step: Int -> onMonthChange(month.plusMonths(step.toLong())) }
+
+    AppCard(modifier = modifier.swipePeriods(onMove), isCompact = true, spacing = 4.dp) {
         CalendarHeader(
             month = month,
             showLegend = showLegend,
-            onMove = { onMonthChange(month.plusMonths(it.toLong())) },
+            onMove = onMove,
             onToday = { onSelect(today) },
             onToggleLegend = { showLegend = !showLegend }
         )
