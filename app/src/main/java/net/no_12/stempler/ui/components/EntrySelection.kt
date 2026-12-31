@@ -100,6 +100,6 @@ fun DeleteSelectionDialog(selection: EntrySelection, onConfirm: () -> Unit, onDi
         isDestructive = true,
         confirmTestTag = "confirm_delete_selection"
     ) {
-        Text("${selection.label} unwiderruflich löschen?")
+        Text("${selection.label} löschen?")
     }
 }

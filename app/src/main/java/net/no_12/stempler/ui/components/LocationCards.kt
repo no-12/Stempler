@@ -62,7 +62,7 @@ fun LocationsCard(
 
     SettingsListCard(
         title = "Arbeitsorte",
-        hint = "Zieht ein Arbeitsort um, lege ihn neu an und lösche den alten. Ist er deine erste Tätigkeitsstätte, lege dafür auch einen neuen Zeitraum bei „Arbeitszeit“ an. Ziehst du um, lege ein neues Zuhause an. Vorhandene Einträge behalten ihren Ort. Zum Bearbeiten auf einen Arbeitsort tippen.",
+        hint = "Zum Bearbeiten auf einen Arbeitsort tippen.",
         onAdd = { editing = WorkLocation(name = "") },
         testTag = "locations_card",
         addTestTag = "add_location_button"
@@ -154,10 +154,11 @@ private fun LocationRow(
             location.isHome -> "Standort hinterlegt"
             else -> "Standort hinterlegt, Zuhause fehlt noch"
         },
-        details = listOfNotNull(
-            location.positionText() ?: "Kein Standort".takeIf { location.isHome && location.isArchived },
-            (location.tagText()?.let { "NFC-Chip $it" } ?: "Kein NFC-Chip").takeIf { !location.isArchived }
-        ).joinToString(" • ").ifEmpty { "Archiviert" },
+        details = when {
+            location.isArchived -> "Archiviert"
+            location.tagText() != null -> "Mit NFC-Chip"
+            else -> null
+        },
         onEdit = onEdit,
         testTag = "location_${location.id}",
         warning = "Wird beim Einstempeln nicht erkannt"
@@ -259,8 +260,8 @@ private fun LocationDialog(
         )
         if (location.id != 0L) {
             HintText(
-                "Eine Änderung gilt auch für vorhandene Einträge. Nach einem Umzug lege den Ort neu an." +
-                    if (location.isHome) " Eingetragene Straßenstrecken bleiben gleich." else ""
+                "Eine Änderung gilt auch für vorhandene Einträge. Nach einem Umzug lege den Ort neu an und lösche diesen, vorhandene Einträge behalten ihn." +
+                    (if (location.isHome) " Eingetragene Straßenstrecken bleiben gleich." else " War er deine erste Tätigkeitsstätte, lege auch bei „Arbeitszeit“ einen neuen Zeitraum an.")
             )
         }
         OutlinedButton(

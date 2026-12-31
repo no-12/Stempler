@@ -52,6 +52,9 @@ interface AbsenceDao {
     @Query("SELECT * FROM absences WHERE date BETWEEN :from AND :to")
     suspend fun getAbsences(from: String, to: String): List<Absence>
 
+    @Query("SELECT * FROM absences WHERE id = :id")
+    suspend fun getAbsence(id: Long): Absence?
+
     @Insert
     suspend fun insertAbsences(absences: List<Absence>)
 

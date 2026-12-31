@@ -84,7 +84,7 @@ class MainViewModelTest {
         scanAfter(10)
         // Saved before the UI is ready to show messages
         waitUntil { isTagScanEnabled }
-        scope.launch { notifier.messages.collect { messages += it } }
+        scope.launch { notifier.messages.collect { messages += it.text } }
         waitUntil { messages.size == 1 }
         assertEquals("NFC-Chip gespeichert", messages.single())
         assertEquals("04:5B", runBlocking { repository.profile.first() }.registeredTagUid)

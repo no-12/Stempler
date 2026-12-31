@@ -40,6 +40,12 @@ fun StartedWork.shortenedMessages(): String =
 fun StartedWork.messageAt(location: WorkLocation, transportation: Transport? = session.transportation): String =
     "Eingestempelt: ${location.nameWith(transportation)}" + shortenedMessages()
 
+/** A session [before] and [after] clocking out. */
+data class StoppedWork(val before: WorkSession, val after: WorkSession)
+
+/** What was deleted, to be able to restore it. */
+data class DeletedEntries(val sessions: List<WorkSession>, val absences: List<Absence>)
+
 /** Outcome of an NFC tag scan. */
 sealed interface TagScanResult {
     /**
@@ -52,7 +58,7 @@ sealed interface TagScanResult {
         val forgotten: WorkSession?
     ) : TagScanResult
     data object Resumed : TagScanResult
-    data object Stopped : TagScanResult
+    data class Stopped(val work: StoppedWork) : TagScanResult
     data object UnknownTag : TagScanResult
 }
 
@@ -295,10 +301,7 @@ class WorkRepository(private val db: WorkDatabase) {
                 resumeWork()
                 TagScanResult.Resumed
             }
-            else -> {
-                stopWork()
-                TagScanResult.Stopped
-            }
+            else -> TagScanResult.Stopped(checkNotNull(stopWork()))
         }
     }
 
@@ -326,8 +329,23 @@ class WorkRepository(private val db: WorkDatabase) {
     }
 
     /** Returns null if no session is running. */
-    suspend fun stopWork(): WorkSession? = changeActiveSession { session, now ->
-        session.withPauseEnded(now).copy(endTimeMillis = now)
+    suspend fun stopWork(): StoppedWork? = db.withTransaction {
+        val before = sessionDao.getActiveSession() ?: return@withTransaction null
+        val now = System.currentTimeMillis()
+        val after = before.withPauseEnded(now).copy(endTimeMillis = now)
+        sessionDao.updateSession(after)
+        StoppedWork(before, after)
+    }
+
+    /**
+     * Lets the session run on as if it had never been stopped, also its pause. Returns false if another
+     * one is running or the session was changed meanwhile.
+     */
+    suspend fun undoStop(work: StoppedWork): Boolean = db.withTransaction {
+        val isUnchanged = sessionDao.getSession(work.after.id) == work.after
+        if (!isUnchanged || sessionDao.getActiveSession() != null) return@withTransaction false
+        sessionDao.updateSession(work.before)
+        true
     }
 
     /**
@@ -374,8 +392,30 @@ class WorkRepository(private val db: WorkDatabase) {
         absenceDao.deleteAbsenceById(id)
 
     /** All or none of them. */
-    suspend fun deleteEntries(sessionIds: Set<Long>, absenceIds: Set<Long>) = db.withTransaction {
+    suspend fun deleteEntries(sessionIds: Set<Long>, absenceIds: Set<Long>): DeletedEntries = db.withTransaction {
+        val deleted = DeletedEntries(
+            sessionIds.mapNotNull { sessionDao.getSession(it) }, absenceIds.mapNotNull { absenceDao.getAbsence(it) }
+        )
         sessionIds.forEach { deleteSession(it) }
         absenceIds.forEach { deleteAbsence(it) }
+        deleted
+    }
+
+    /** All or none of them. Returns false if they do not fit to what was recorded or deleted meanwhile. */
+    suspend fun restoreEntries(entries: DeletedEntries): Boolean = db.withTransaction {
+        val locationIds = locationDao.getAllLocationsList().map { it.id }.toSet()
+        val fits = entries.sessions.all {
+            sessionDao.getSession(it.id) == null &&
+                (it.endTimeMillis != null || sessionDao.getActiveSession() == null) &&
+                locationIds.containsAll(listOfNotNull(it.locationId, it.homeId))
+        } && entries.absences.all { deleted ->
+            absenceDao.getAbsence(deleted.id) == null &&
+                absenceDao.getAbsences(deleted.date, deleted.date).none { it.type == deleted.type }
+        }
+        if (fits) {
+            entries.sessions.forEach { sessionDao.insertSession(it) }
+            absenceDao.insertAbsences(entries.absences)
+        }
+        fits
     }
 }

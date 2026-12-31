@@ -88,6 +88,6 @@ fun DeleteAbsenceDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         confirmTestTag = "confirm_delete_absence_btn",
         dismissTestTag = "cancel_delete_absence_btn"
     ) {
-        Text("Möchtest du diese Abwesenheit unwiderruflich entfernen?")
+        Text("Möchtest du diese Abwesenheit löschen?")
     }
 }

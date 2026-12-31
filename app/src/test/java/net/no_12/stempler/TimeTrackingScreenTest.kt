@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -51,6 +52,7 @@ class TimeTrackingScreenTest {
 
     private var endedForgotten = 0
     private var deletedAbsence: Long? = null
+    private var savedPeriod: WorkPeriod? = null
 
     @Composable
     private fun Screen(period: WorkPeriod, sessions: List<WorkSession>, liveSeconds: Long = 0, absences: List<Absence> = emptyList()) = TimeTrackingScreen(
@@ -60,7 +62,7 @@ class TimeTrackingScreenTest {
         ),
         liveDurationSeconds = liveSeconds,
         onStartWork = {}, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onEndForgottenWork = { endedForgotten++ },
-        onUpdateSession = { _, _ -> }, onDeleteSession = {}, onDeleteAbsence = { deletedAbsence = it }, onRefreshLocation = {}
+        onUpdateSession = { _, _ -> }, onDeleteSession = {}, onDeleteAbsence = { deletedAbsence = it }, onRefreshLocation = {}, onSavePeriod = { savedPeriod = it }
     )
 
     @Test
@@ -175,7 +177,7 @@ class TimeTrackingScreenTest {
             TimeTrackingScreen(
                 TimeTrackingUiState("2026-09-22", locations = places, suggestion = suggestion), 0,
                 onStartWork = { started += it?.id },
-                {}, {}, {}, {}, { _, _ -> }, {}, {}, {}
+                {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}
             )
         }
         compose.onNodeWithText("Per Standort erkannt: Office").assertExists()
@@ -207,7 +209,7 @@ class TimeTrackingScreenTest {
             CompositionLocalProvider(LocalShowPlaceWarnings provides showWarnings) {
                 TimeTrackingScreen(
                     shown, 0, onStartWork = {},
-                    {}, {}, {}, {}, { _, after -> saved = after }, {}, {}, {}
+                    {}, {}, {}, {}, { _, after -> saved = after }, {}, {}, {}, {}
                 )
             }
         }
@@ -249,7 +251,7 @@ class TimeTrackingScreenTest {
                     "2026-09-23", sessions = listOf(session), uncheckedSessions = listOf(session), locations = listOf(WorkLocation(1, "Office"))
                 ),
                 0, onStartWork = {},
-                {}, {}, {}, {}, { _, after -> saved += after }, {}, {}, {}
+                {}, {}, {}, {}, { _, after -> saved += after }, {}, {}, {}, {}
             )
         }
         fun saveFrom(button: String) {
@@ -262,5 +264,44 @@ class TimeTrackingScreenTest {
         saveFrom("choose_unknown_place")
         assertEquals(listOf(false, true), saved.map { it.isEndEstimated })
         assertEquals(listOf<Long?>(1, 1), saved.map { it.locationId })
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp") // text fields of dialogs never settle on wider screens in Robolectric
+    fun `the working time can be checked until something is recorded`() {
+        var sessions by mutableStateOf(emptyList<WorkSession>())
+        compose.setContent { Screen(WorkPeriod(id = 1), sessions) }
+        compose.onNodeWithTag("time_tracking_screen").performScrollToNode(hasTestTag("first_setup_card"))
+        compose.onNodeWithText("8 Std. / Tag, Mo–Fr").assertExists()
+        compose.onNodeWithTag("first_setup_edit").performScrollTo().performClick()
+        compose.onNodeWithTag("period_hours").performScrollTo().performTextReplacement("7,5")
+        compose.onNodeWithTag("save_period").performClick()
+        assertEquals(WorkPeriod(id = 1, dailyTargetHours = 7.5), savedPeriod)
+        compose.onNodeWithTag("save_period").assertDoesNotExist()
+
+        sessions = listOf(WorkSession(1, "2026-09-22", 0, 60_000L, locationId = 1))
+        compose.onNodeWithTag("first_setup_card").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an unknown place is only a problem once a position is set up`() {
+        val places = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"))
+        var locations by mutableStateOf(places)
+        compose.setContent {
+            TimeTrackingScreen(
+                TimeTrackingUiState("2026-09-22", locations = locations, suggestion = DevicePlace.Unknown.NO_PERMISSION), 0,
+                onStartWork = {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}
+            )
+        }
+        compose.onNodeWithText("Arbeitsort wählen").assertExists()
+        compose.onNodeWithTag("detection_hint").assertExists()
+        compose.onNodeWithText("Arbeitsort unbekannt").assertDoesNotExist()
+        compose.onNodeWithTag("allow_location_button").assertDoesNotExist()
+
+        locations = listOf(places[0], places[1].copy(latitude = 50.0, longitude = 8.0))
+        compose.onNodeWithText("Arbeitsort unbekannt").assertExists()
+        compose.onNodeWithTag("undetectable_locations").assertExists()
+        compose.onNodeWithTag("allow_location_button").assertExists()
+        compose.onNodeWithTag("detection_hint").assertDoesNotExist()
     }
 }

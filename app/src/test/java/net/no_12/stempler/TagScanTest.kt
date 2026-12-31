@@ -48,7 +48,7 @@ class TagScanTest {
     fun `second scan clocks out even if nothing observes the active session`() = runBlocking {
         registerTag()
         assertTrue(scan("04:5B") is TagScanResult.Started)
-        assertEquals(TagScanResult.Stopped, scan("04:5B"))
+        assertTrue(scan("04:5B") is TagScanResult.Stopped)
         assertNotNull(sessions().single().endTimeMillis)
     }
 
@@ -93,11 +93,37 @@ class TagScanTest {
             val pause = async(Dispatchers.IO) { repository.pauseWork() }
             val scan = async(Dispatchers.IO) { scan("04:5B") }
             val wasPaused = pause.await() != null
-            val expected = if (wasPaused) TagScanResult.Resumed else TagScanResult.Stopped
-            assertEquals(expected, scan.await())
+            val result = scan.await()
+            assertTrue(if (wasPaused) result == TagScanResult.Resumed else result is TagScanResult.Stopped)
             assertNull(sessions().first().currentPauseStartMillis)
             assertEquals(wasPaused, repository.stopWork() != null)
         }
+    }
+
+    @Test
+    fun `clocking out can be undone, also during a pause`() = runBlocking {
+        registerTag()
+        repository.startWork(locationId("Büro"))
+        val running = sessions().single()
+        assertTrue(repository.undoStop((scan("04:5B") as TagScanResult.Stopped).work))
+        assertEquals(running, sessions().single())
+
+        val paused = repository.pauseWork()
+        val stopped = repository.stopWork()!!
+        assertNull(sessions().single().currentPauseStartMillis)
+        assertTrue(repository.undoStop(stopped))
+        assertEquals(paused, sessions().single())
+        // Only once
+        assertFalse(repository.undoStop(stopped))
+
+        // Not if it was edited or something else is running
+        val again = repository.stopWork()!!
+        repository.updateSession(again.after, again.after.copy(notes = "Kunde"))
+        assertFalse(repository.undoStop(again))
+        val last = repository.startWork(locationId("Büro")).let { repository.stopWork()!! }
+        repository.startWork(locationId("Büro"))
+        assertFalse(repository.undoStop(last))
+        assertEquals(1, sessions().count { it.endTimeMillis == null })
     }
 
     @Test
@@ -172,7 +198,7 @@ class TagScanTest {
 
         // The tag of another location clocks out as well and keeps the workplace
         assignTag("Büro", "CC:DD")
-        assertEquals(TagScanResult.Stopped, scan("CC:DD"))
+        assertTrue(scan("CC:DD") is TagScanResult.Stopped)
         assertEquals(locationId("Zuhause"), sessions().single().locationId)
     }
 
@@ -251,7 +277,7 @@ class TagScanTest {
         registerTag()
         scan("04:5B")
         val shown = sessions().single()
-        assertEquals(TagScanResult.Stopped, scan("04:5B"))
+        assertTrue(scan("04:5B") is TagScanResult.Stopped)
         val end = sessions().single().endTimeMillis
 
         repository.updateSession(shown, shown.copy(notes = "Kunde"))
@@ -296,7 +322,7 @@ class TagScanTest {
         assertEquals(setOf(ended, started.work.session), sessions().toSet())
 
         // The new one ends as usual
-        assertEquals(TagScanResult.Stopped, scan("04:5B"))
+        assertTrue(scan("04:5B") is TagScanResult.Stopped)
         assertTrue(sessions().none { it.endTimeMillis == null })
 
         // Confirming the end removes the mark
@@ -318,7 +344,7 @@ class TagScanTest {
     fun `a long shift still ends with a scan`() = runBlocking {
         registerTag()
         workSince(hours = 15)
-        assertEquals(TagScanResult.Stopped, scan("04:5B"))
+        assertTrue(scan("04:5B") is TagScanResult.Stopped)
         assertFalse(sessions().single().isEndEstimated)
     }
 }
