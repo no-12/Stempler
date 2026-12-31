@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -54,6 +55,32 @@ class BackupImportTest {
         repository.insertManualSession(session)
     }
 
+    private fun export(password: String?) = compose.runOnUiThread {
+        viewModel.choosePassword(password)
+        viewModel.export(uri)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp") // otherwise text fields in dialogs never settle in Robolectric
+    fun `an encrypted file asks for its password`() {
+        add("2026-06-01")
+        compose.onNodeWithTag("nav_item_profile").performClick()
+        waitFor("profile_screen")
+        compose.onNodeWithTag("profile_screen").performScrollToNode(hasTestTag("backup_card"))
+        export("ein langes Passwort")
+        waitForText("Daten verschlüsselt exportiert")
+
+        compose.runOnUiThread { viewModel.open(uri) }
+        waitFor("password")
+        compose.onNodeWithTag("password").performTextInput("falsches Passwort")
+        compose.onNodeWithTag("confirm_password").performClick()
+        waitForText("Passwort falsch oder Datei beschädigt")
+        compose.onNodeWithTag("password").performTextInput("ein langes Passwort")
+        compose.onNodeWithTag("confirm_password").performClick()
+        waitFor("import_summary")
+        compose.onNodeWithTag("import_summary").assertTextContains("Arbeitszeiten: 1", substring = true)
+    }
+
     @Test
     fun `data is only replaced after the user confirmed`() {
         add("2026-06-01")
@@ -61,7 +88,10 @@ class BackupImportTest {
         compose.onNodeWithTag("nav_item_profile").performClick()
         waitFor("profile_screen")
         compose.onNodeWithTag("profile_screen").performScrollToNode(hasTestTag("backup_card"))
+        // Android ended the app while the file was chosen
         compose.runOnUiThread { viewModel.export(uri) }
+        waitForText("Das wurde unterbrochen")
+        export(null)
         waitForText("Daten exportiert")
         add("2026-06-03")
 

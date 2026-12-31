@@ -55,6 +55,7 @@ import net.no_12.stempler.data.model.UNKNOWN_PLACE
 import net.no_12.stempler.ui.components.LOCATING_TEXT
 import net.no_12.stempler.ui.components.UnknownPlace
 import net.no_12.stempler.ui.components.UnknownPlaceCard
+import net.no_12.stempler.ui.components.BackupWarningCard
 import net.no_12.stempler.ui.components.EstimatedEndCard
 import net.no_12.stempler.ui.components.ForgottenWorkCard
 import net.no_12.stempler.ui.components.RfidTestDialog
@@ -181,6 +182,8 @@ fun TimeTrackingScreen(
         if (state.unknownPlaceSessions.isNotEmpty()) {
             item { UnknownPlaceCard(state.unknownPlaceSessions, onChoose = { entryEdit.toEdit = it }) }
         }
+
+        state.backupFailure?.let { item { BackupWarningCard(it) } }
 
         // Up to date because liveDurationSeconds recomposes this every second
         if (activeSession != null && activeSession.isForgotten(System.currentTimeMillis())) {

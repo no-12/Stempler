@@ -8,8 +8,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import net.no_12.stempler.data.backup.AutoBackupState
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.WorkSession
@@ -42,8 +44,9 @@ class ClockInTest {
     private val scope = CoroutineScope(Dispatchers.Main)
     private val placeSuggester = PlaceSuggester(LocationHelper(context), repository, scope)
     private val notifier = Notifier(context)
+    private val autoBackup = MutableStateFlow(AutoBackupState())
     private val viewModel =
-        TimeTrackingViewModel(repository, placeSuggester, ClockIn(repository, placeSuggester, scope), notifier)
+        TimeTrackingViewModel(repository, placeSuggester, ClockIn(repository, placeSuggester, scope), autoBackup, notifier)
     private val messages = mutableListOf<String>()
     private var state: TimeTrackingUiState? = null
 
@@ -149,5 +152,15 @@ class ClockInTest {
         waitUntil { messages.isNotEmpty() }
         assertEquals("Eingestempelt: Office (🚗 Auto)", messages.single())
         assertEquals(location(isHome = false).id, session().locationId)
+    }
+
+    @Test
+    fun `a backup that failed for days is reported`() {
+        val day = 24 * 3_600_000L
+        val now = System.currentTimeMillis()
+        autoBackup.value = AutoBackupState(isEnabled = true, enabledAt = now - 9 * day, lastSuccess = now - 4 * day, failure = "Ordner weg")
+        waitUntil { state?.backupFailure == "Ordner weg" }
+        autoBackup.value = autoBackup.value.copy(lastSuccess = now - 2 * day)
+        waitUntil { state?.backupFailure == null }
     }
 }

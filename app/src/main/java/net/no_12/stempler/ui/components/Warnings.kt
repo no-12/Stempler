@@ -27,7 +27,7 @@ import net.no_12.stempler.util.TimeUtils
 /** Something the user has to check or complete. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WarningCard(testTag: String, title: String, text: String, buttons: @Composable RowScope.() -> Unit) = AppCard(
+fun WarningCard(testTag: String, title: String, text: String, buttons: @Composable RowScope.() -> Unit = {}) = AppCard(
     modifier = Modifier.testTag(testTag),
     title = title,
     icon = Icons.Default.Warning,
@@ -55,6 +55,14 @@ fun UnknownPlace(modifier: Modifier = Modifier, style: TextStyle = MaterialTheme
     WarningIcon(16.dp)
     Text(UNKNOWN_PLACE, style = style, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
 }
+
+/** @param failure why the automatic backup does not work */
+@Composable
+fun BackupWarningCard(failure: String) = WarningCard(
+    testTag = "backup_warning_card",
+    title = "Seit Tagen keine Sicherung",
+    text = "$failure Das geht in den Einstellungen unter „Datensicherung“."
+)
 
 /** @param sessions the ones without a location, oldest first and not empty */
 @Composable

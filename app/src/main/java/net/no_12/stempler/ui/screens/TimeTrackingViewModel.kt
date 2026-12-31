@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+import net.no_12.stempler.data.backup.AutoBackupState
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.Transport
@@ -36,6 +38,7 @@ import kotlin.math.roundToInt
  * @property suggestion where the user is, null while this is determined for the first time
  * @property locatingIds sessions whose location is still being determined
  * @property transportQuestion session whose location was just found, so that only its transport is missing
+ * @property backupFailure why there has been no automatic backup for days
  * @property creditedMinutes how much of the target the absences of today cover
  */
 data class TimeTrackingUiState(
@@ -51,7 +54,8 @@ data class TimeTrackingUiState(
     val roadDistances: List<RoadDistance> = emptyList(),
     val suggestion: DevicePlace? = null,
     val locatingIds: Set<Long> = emptySet(),
-    val transportQuestion: WorkSession? = null
+    val transportQuestion: WorkSession? = null,
+    val backupFailure: String? = null
 ) {
     /** Settings of today. */
     val period: WorkPeriod = schedule.settingsAt(today)
@@ -67,10 +71,16 @@ class TimeTrackingViewModel(
     private val repository: WorkRepository,
     private val placeSuggester: PlaceSuggester,
     private val clockIn: ClockIn,
+    autoBackup: Flow<AutoBackupState>,
     private val notifier: Notifier
 ) : ViewModel() {
 
     private val transportQuestionId = MutableStateFlow<Long?>(null)
+
+    /** What does not come from the database. */
+    private class Device(
+        val suggestion: DevicePlace?, val locatingIds: Set<Long>, val transportQuestionId: Long?, val autoBackup: AutoBackupState
+    )
 
     val uiState: StateFlow<TimeTrackingUiState?> = combine(
         combine(
@@ -89,15 +99,16 @@ class TimeTrackingViewModel(
         repository.allAbsences,
         repository.allLocations,
         repository.roadDistances,
-        combine(placeSuggester.suggestion, clockIn.locating, transportQuestionId, ::Triple)
-    ) { state, absences, locations, roadDistances, (suggestion, locatingIds, questionId) ->
+        combine(placeSuggester.suggestion, clockIn.locating, transportQuestionId, autoBackup, ::Device)
+    ) { state, absences, locations, roadDistances, device ->
         state.copy(
             todayAbsences = absences.filter { it.date == state.today },
             locations = locations,
             roadDistances = roadDistances,
-            suggestion = suggestion,
-            locatingIds = locatingIds,
-            transportQuestion = state.sessions.firstOrNull { it.id == questionId && it.transportation == null }
+            suggestion = device.suggestion,
+            locatingIds = device.locatingIds,
+            backupFailure = device.autoBackup.failure.takeIf { device.autoBackup.isOverdue(System.currentTimeMillis()) },
+            transportQuestion = state.sessions.firstOrNull { it.id == device.transportQuestionId && it.transportation == null }
         )
     }.asScreenState(viewModelScope)
 

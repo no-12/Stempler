@@ -18,7 +18,12 @@ import net.no_12.stempler.ui.Notifier
 import net.no_12.stempler.ui.TagReader
 import net.no_12.stempler.ui.screens.HistoryViewModel
 import net.no_12.stempler.ui.screens.ProfileViewModel
+import net.no_12.stempler.data.backup.AutoBackup
+import net.no_12.stempler.data.backup.AutoBackupSettings
 import net.no_12.stempler.data.backup.BackupFile
+import net.no_12.stempler.data.backup.BackupFolder
+import net.no_12.stempler.data.backup.BackupWorker
+import net.no_12.stempler.data.backup.KeystoreSecretStore
 import net.no_12.stempler.ui.screens.BackupViewModel
 import net.no_12.stempler.ui.screens.EntryEditViewModel
 import net.no_12.stempler.ui.screens.StatisticsViewModel
@@ -37,17 +42,24 @@ class AppContainer(context: Context) {
     private val tagReader = TagReader(context)
     private val themeSetting = ThemeSetting(context)
 
+    private val backupFile = BackupFile(context)
+    val autoBackup = AutoBackup(
+        repository, AutoBackupSettings(context), BackupFolder(context), backupFile, KeystoreSecretStore(),
+        setScheduled = { BackupWorker.setScheduled(context, it) }
+    )
+
     val viewModelFactory: ViewModelProvider.Factory = viewModelFactory {
         initializer {
             MainViewModel(
                 repository, placeSuggester, clockIn, tagReader, notifier, themeSetting.mode,
+                backUp = autoBackup::runIfDue,
                 setTagScanEnabled = { NfcScanComponent.setEnabled(context, enabled = it) }
             )
         }
-        initializer { TimeTrackingViewModel(repository, placeSuggester, clockIn, notifier) }
+        initializer { TimeTrackingViewModel(repository, placeSuggester, clockIn, autoBackup.state, notifier) }
         initializer { HistoryViewModel(repository, notifier) }
         initializer { EntryEditViewModel(repository, notifier) }
-        initializer { BackupViewModel(repository, BackupFile(context), placeSuggester, notifier) }
+        initializer { BackupViewModel(repository, backupFile, autoBackup, placeSuggester, notifier) }
         initializer { StatisticsViewModel(repository, createSavedStateHandle()) }
         initializer { ProfileViewModel(repository, placeSuggester, tagReader, notifier, themeSetting) }
     }

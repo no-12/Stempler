@@ -35,8 +35,20 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Urlaubsanspruch je Jahr, monatsweise berechnet, mit automatischem Übertrag und Zusatztagen.
 - Krankheit und Sonderurlaub im Urlaub verbrauchen keinen Urlaub. Dafür trägt man sie zusätzlich zum Urlaub ein.
 - Arbeitsorte mit Standort, NFC-Tag und Straßenstrecke ab Zuhause. Es gibt genau ein aktives Zuhause, frühere Orte bleiben archiviert.
-- Datensicherung: Export aller Daten als SQL-Datei, die jeder Texteditor und jedes SQLite-Programm lesen kann (z. B. `sqlite3 stempler.db < stempler-2026-12-30.sql`). Der Import prüft die Datei und ersetzt nach einer Rückfrage alles. Die Datei ist nicht verschlüsselt.
+- Datensicherung: Export aller Daten als SQL-Datei, die jeder Texteditor und jedes SQLite-Programm lesen kann (z. B. `sqlite3 stempler.db < stempler-2026-12-30.sql`). Der Import prüft die Datei und ersetzt nach einer Rückfrage alles.
+- Tägliche Sicherung in einen Ordner auf dem Handy. Die letzten 7 unterschiedlichen Stände bleiben erhalten, andere Dateien im Ordner rührt die App nicht an.
+- Export und tägliche Sicherung lassen sich mit einem Passwort verschlüsseln, siehe [Verschlüsselte Sicherungen](#verschlüsselte-sicherungen).
 - Darstellung hell, dunkel oder wie das System.
+
+## Verschlüsselte Sicherungen
+
+Dateien mit der Endung `.sql.enc` öffnet der Import der App oder, auch ohne die App, OpenSSL (ab 1.1.1):
+
+```
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in stempler.sql.enc -out stempler.sql
+```
+
+Ohne das Passwort ist der Inhalt verloren. Das Format schützt vor Mitlesen, erkennt aber nicht sicher, ob jemand die Datei verändert hat. Für die tägliche Sicherung merkt sich die App das Passwort, geschützt durch den Schlüsselspeicher von Android. Ordner und Passwort gehören zum Gerät: Auf einem neuen Handy richtet man die tägliche Sicherung neu ein.
 
 ## Für die Steuererklärung
 
