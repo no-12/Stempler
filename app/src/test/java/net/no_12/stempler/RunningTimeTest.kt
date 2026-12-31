@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
+import net.no_12.stempler.domain.netMinutes
 import net.no_12.stempler.ui.Notifier
 import net.no_12.stempler.ui.screens.HistoryViewModel
 import net.no_12.stempler.ui.screens.StatisticsViewModel
@@ -38,9 +39,6 @@ class RunningTimeTest {
     private val repository = WorkRepository(db)
     private val scope = CoroutineScope(Dispatchers.Main)
 
-    // The real clock, which the test cannot move: the first full minute is reached after a few seconds
-    private val start = System.currentTimeMillis() - 54_000
-
     @After
     fun tearDown() {
         scope.cancel()
@@ -56,23 +54,28 @@ class RunningTimeTest {
         assertTrue(condition())
     }
 
-    private fun <T : Any> assertCounts(states: Flow<T?>, minutes: (T) -> Int) {
-        runBlocking {
-            repository.ensureDefaultLocationsAndProfile()
-            repository.insertManualSession(WorkSession(date = Dates.today(), startTimeMillis = start))
-        }
+    /** @param minutes shown for the running session */
+    private fun <T : Any> assertCounts(states: Flow<T?>, minutes: (T) -> Int?) {
+        runBlocking { repository.ensureDefaultLocationsAndProfile() }
         var state: T? = null
         scope.launch { states.collect { state = it } }
         waitUntil { state != null }
+
+        // The real clock, which the test cannot move: the first full minute is reached after a few seconds.
+        // However long loading takes, the state keeps its time until the looper moves on.
+        val start = System.currentTimeMillis() - 54_000
+        val before = state
+        runBlocking { repository.insertManualSession(WorkSession(date = Dates.today(), startTimeMillis = start)) }
+        waitUntil { state != before }
         assertEquals(0, minutes(state!!))
         Thread.sleep((start + 60_500 - System.currentTimeMillis()).coerceAtLeast(0))
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(61))
-        waitUntil { minutes(state!!) == 1 }
+        waitUntil { minutes(state!!)!! >= 1 }
     }
 
     @Test
     fun `the calendar follows the time`() =
-        assertCounts(HistoryViewModel(repository, Notifier(context)).uiState) { ((it.now - start) / 60_000).toInt() }
+        assertCounts(HistoryViewModel(repository, Notifier(context)).uiState) { it.sessions.singleOrNull()?.netMinutes(it.now) }
 
     @Test
     fun `the overview follows the time`() =

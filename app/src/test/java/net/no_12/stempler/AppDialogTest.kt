@@ -49,7 +49,7 @@ class AppDialogTest {
 
     /** Only the stamp card of the time tracking screen is meant to stand out. */
     @Test
-    fun `all cards use the shared one`() = assertOnlyUsedIn("(Elevated|Outlined)?Card", "AppElements.kt", "TimeTrackingScreen.kt")
+    fun `all cards use the shared one`() = assertOnlyUsedIn("(Elevated|Outlined)?Card", "AppElements.kt", "StopwatchCard.kt")
 
     private fun assertOnlyUsedIn(composable: String, vararg files: String) {
         val sources = File("src/main/java").walk().filter { it.extension == "kt" }.toList()
