@@ -1,6 +1,7 @@
 package net.no_12.stempler
 
 import android.content.Context
+import android.location.LocationManager
 import android.os.Looper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -220,5 +221,15 @@ class ClockInTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(3))
         placeSuggester.refresh()
         assertNull(placeSuggester.suggestion.value)
+    }
+
+    @Test
+    fun `a precise position from just before counts more than a new imprecise one`() {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(5))
+        DevicePosition.wasAt(DevicePosition.OFFICE, ageSeconds = 60, provider = LocationManager.GPS_PROVIDER)
+        DevicePosition.moveTo(DevicePosition.OFFICE, accuracy = 1500f)
+        viewModel.startWork(null)
+        waitForTimeout()
+        assertEquals("Eingestempelt: Büro (🚗 Auto)", messages.single())
     }
 }
