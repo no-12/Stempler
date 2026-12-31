@@ -83,6 +83,21 @@ object WorkBalance {
         )
     }
 
+    /**
+     * The balance of all time.
+     *
+     * @property since day of the first recorded session
+     * @property until last day included
+     */
+    data class Total(val overtimeHours: Double, val since: String, val until: String)
+
+    /** Null as long as no day is due. */
+    fun total(sessions: List<WorkSession>, absences: List<Absence>, schedule: WorkSchedule, today: String): Total? {
+        val since = sessions.minOfOrNull { it.date }?.takeIf { it <= today } ?: return null
+        val balance = calculate(sessions, absences, schedule, since, today, today)
+        return balance.countedUntil?.let { Total(balance.overtimeHours, since, until = it) }
+    }
+
     /** Hours that the absences of a [day] count as if they had been worked. */
     fun creditedHours(day: String, ofDay: List<Absence>, schedule: WorkSchedule): Double =
         if (schedule.isWorkDay(day)) absentFraction(ofDay) * schedule.settingsAt(day).dailyTargetHours else 0.0

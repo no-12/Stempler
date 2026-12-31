@@ -35,9 +35,7 @@ data class PeriodReport(
         get() = buildString {
             appendLine("=== STEMPLER BERICHT ===")
             appendLine("Zeitraum: $title" + subtitle?.let { " ($it)" }.orEmpty())
-            appendLine("Arbeitszeit: ${TimeUtils.formatDecimalHours(overview.workedTime.roundedHours)}")
-            overview.calculation.forEach { appendLine(it) }
-            appendLine("Überstunden: ${TimeUtils.formatDecimalHours(overview.balance.overtimeHours)}")
+            overview.calculation.forEach { appendLine("${it.label}: ${it.value}") }
             overview.balance.countedUntil?.let { appendLine("Stand: ${TimeUtils.formatShortDate(it)}") }
             appendLine("Krankheitstage: ${TimeUtils.formatDays(overview.sickDays)}")
             appendLine("Urlaubstage: ${TimeUtils.formatDays(overview.vacationDays)}")

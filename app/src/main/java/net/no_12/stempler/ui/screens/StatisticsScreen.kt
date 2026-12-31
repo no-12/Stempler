@@ -7,29 +7,40 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BeachAccess
 import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import net.no_12.stempler.ui.components.KpiCard
+import net.no_12.stempler.data.model.RoundingMode
+import net.no_12.stempler.domain.Overview
+import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
+import net.no_12.stempler.domain.WorkBalance
+import net.no_12.stempler.ui.components.HintText
 import net.no_12.stempler.ui.components.PeriodSwitcher
 import net.no_12.stempler.ui.components.AppCard
 import net.no_12.stempler.ui.components.WeekDaysCard
 import net.no_12.stempler.ui.components.WorkplacesCard
 import net.no_12.stempler.ui.components.swipePeriods
 import net.no_12.stempler.util.TimeUtils
-import java.util.Locale
 
 @Composable
 fun StatisticsTab(viewModel: StatisticsViewModel = viewModel()) {
@@ -63,6 +74,8 @@ fun StatisticsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        state.total?.let { item { TotalOvertimeCard(it) } }
+
         item {
             val units = listOf(PeriodUnit.WEEK to "Woche", PeriodUnit.MONTH to "Monat", PeriodUnit.YEAR to "Jahr")
             SingleChoiceSegmentedButtonRow(
@@ -96,62 +109,7 @@ fun StatisticsScreen(
             }
         }
 
-        // Primary KPI Cards Grid (2x2)
-        item {
-            val overtime = overview.balance.overtimeHours
-            val isPositiveOvertime = overtime >= 0.0
-            val overtimeColor = if (isPositiveOvertime) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
-            val overtimeContainer =
-                if (isPositiveOvertime) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer
-            val account = report.vacation
-            val rounding = "Rundung: " + (report.roundingModes.singleOrNull()?.displayName ?: "je nach Zeitraum")
-
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                KpiRow {
-                    KpiCard(
-                        label = "Arbeitszeit",
-                        icon = Icons.Default.Schedule,
-                        value = TimeUtils.formatDecimalHours(overview.workedTime.roundedHours),
-                        hints = overview.calculation + "(Exakt: ${TimeUtils.formatDecimalHours(overview.workedTime.netHours)})" + rounding,
-                        valueColor = MaterialTheme.colorScheme.primary,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("kpi_worked_hours")
-                    )
-                    KpiCard(
-                        label = "Überstunden",
-                        icon = if (isPositiveOvertime) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
-                        value = (if (overtime > 0) "+" else "") + TimeUtils.formatDecimalHours(overtime),
-                        hints = listOf(overview.balance.countedUntil?.let { "Stand: ${TimeUtils.formatShortDate(it)}" } ?: "Noch kein Soll fällig"),
-                        iconTint = overtimeColor,
-                        valueColor = overtimeColor,
-                        color = overtimeContainer.copy(alpha = 0.5f),
-                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("kpi_overtime")
-                    )
-                }
-                KpiRow {
-                    KpiCard(
-                        label = "Krankheit",
-                        icon = Icons.Default.EventBusy,
-                        value = String.format(Locale.GERMAN, "%.1f Tage", overview.sickDays),
-                        hints = listOf("Lohnfortzahlung"),
-                        iconTint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("kpi_sick_days")
-                    )
-                    KpiCard(
-                        label = "Urlaub",
-                        icon = Icons.Default.Work,
-                        value = String.format(Locale.GERMAN, "%.1f Tage", overview.vacationDays),
-                        hints = listOfNotNull(
-                            "Rest: ${TimeUtils.formatDays(account.remaining.coerceAtLeast(0.0))} von ${TimeUtils.formatDays(account.total)}",
-                            account.leftoverUntil?.takeIf { account.openLeftover > 0 }?.let {
-                                "davon ${TimeUtils.formatDays(account.openLeftover)} bis ${TimeUtils.formatDayAndMonth(it)}"
-                            }
-                        ),
-                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("kpi_vacation_days")
-                    )
-                }
-            }
-        }
+        item { KeyFigures(report) }
 
         if (report.weekDays.isNotEmpty()) item { WeekDaysCard(report.weekDays) }
 
@@ -180,12 +138,142 @@ fun StatisticsScreen(
     }
 }
 
-/** Two cards of the same height. */
+/** Does not depend on the period, so it stands above its selection. */
 @Composable
-private fun KpiRow(content: @Composable RowScope.() -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        content = content
-    )
+private fun TotalOvertimeCard(total: WorkBalance.Total) {
+    AppCard(modifier = Modifier.testTag("total_overtime").semantics(mergeDescendants = true) {}, isCompact = true) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Überstunden gesamt", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                HintText("${TimeUtils.formatShortDate(total.since)} – ${TimeUtils.formatShortDate(total.until)}")
+            }
+            Text(
+                TimeUtils.formatSignedHours(total.overtimeHours),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = overtimeColor(total.overtimeHours)
+            )
+        }
+    }
 }
+
+@Composable
+private fun overtimeColor(hours: Double) =
+    if (hours >= 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
+
+/** Only the results, how the overtime is calculated is shown on demand. */
+@Composable
+private fun KeyFigures(report: PeriodReport) {
+    val overview = report.overview
+    val balance = overview.balance
+    val overtime = balance.overtimeHours
+    val account = report.vacation
+    var showCalculation by rememberSaveable { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        KpiRow { modifier ->
+            KpiCard(
+                label = "Arbeitszeit",
+                icon = Icons.Default.Schedule,
+                value = TimeUtils.formatDecimalHours(overview.workedTime.roundedHours),
+                hints = listOfNotNull(
+                    "Soll bisher: ${TimeUtils.formatDecimalHours(balance.targetHours)}".takeIf { balance.targetHours > 0 },
+                    "Abwesenheit: ${TimeUtils.formatDecimalHours(balance.creditedHours)}".takeIf { balance.creditedHours > 0 },
+                    "Rundung: ${roundingText(report.roundingModes)}"
+                ),
+                valueColor = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                modifier = modifier.testTag("kpi_worked_hours")
+            )
+            KpiCard(
+                label = "Überstunden",
+                icon = if (overtime >= 0) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
+                value = TimeUtils.formatSignedHours(overtime),
+                hints = listOf(balance.countedUntil?.let { "Stand: ${TimeUtils.formatShortDate(it)}" } ?: "Noch kein Soll fällig"),
+                iconTint = overtimeColor(overtime),
+                valueColor = overtimeColor(overtime),
+                color = (if (overtime >= 0) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer)
+                    .copy(alpha = 0.5f),
+                modifier = modifier.testTag("kpi_overtime"),
+                onClick = { showCalculation = !showCalculation },
+                trailing = {
+                    Icon(
+                        if (showCalculation) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (showCalculation) "Rechnung ausblenden" else "Rechnung einblenden",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            )
+        }
+        if (showCalculation) CalculationCard(overview)
+        KpiRow { modifier ->
+            KpiCard(
+                label = "Krankheit",
+                icon = Icons.Default.EventBusy,
+                value = daysText(overview.sickDays),
+                hints = emptyList(),
+                iconTint = MaterialTheme.colorScheme.error,
+                modifier = modifier.testTag("kpi_sick_days")
+            )
+            KpiCard(
+                label = "Urlaub",
+                icon = Icons.Default.BeachAccess,
+                value = daysText(overview.vacationDays),
+                hints = listOfNotNull(
+                    "Rest: ${TimeUtils.formatDays(account.remaining.coerceAtLeast(0.0))} von ${TimeUtils.formatDays(account.total)}",
+                    account.leftoverUntil?.takeIf { account.openLeftover > 0 }?.let {
+                        "davon ${TimeUtils.formatDays(account.openLeftover)} bis ${TimeUtils.formatDayAndMonth(it)}"
+                    }
+                ),
+                modifier = modifier.testTag("kpi_vacation_days")
+            )
+        }
+    }
+}
+
+private fun daysText(days: Double) = "${TimeUtils.formatDays(days)} ${if (days == 1.0) "Tag" else "Tage"}"
+
+private fun roundingText(modes: Set<RoundingMode>): String {
+    val mode = modes.singleOrNull() ?: return "je nach Zeitraum"
+    return if (mode == RoundingMode.EXACT) "keine" else "${mode.minutes} Min."
+}
+
+@Composable
+private fun CalculationCard(overview: Overview) {
+    AppCard(modifier = Modifier.testTag("overtime_calculation"), isCompact = true, spacing = 4.dp) {
+        val lines = overview.calculation
+        lines.forEachIndexed { index, line ->
+            val isResult = index == lines.lastIndex
+            if (isResult) HorizontalDivider()
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.semantics(mergeDescendants = true) {}
+            ) {
+                val weight = if (isResult) FontWeight.Bold else null
+                Text(line.label, style = MaterialTheme.typography.bodyMedium, fontWeight = weight, modifier = Modifier.weight(1f))
+                Text(line.value, style = MaterialTheme.typography.bodyMedium, fontWeight = weight)
+            }
+        }
+        val worked = overview.workedTime
+        if (worked.netMinutes != worked.roundedMinutes) {
+            HintText("Arbeitszeit ohne Rundung: ${TimeUtils.formatDecimalHours(worked.netHours)}")
+        }
+    }
+}
+
+/** Two cards of the same height, below each other if they are too narrow for the font size. */
+@Composable
+private fun KpiRow(cards: @Composable (Modifier) -> Unit) {
+    BoxWithConstraints {
+        if (maxWidth / LocalDensity.current.fontScale >= MIN_KPI_ROW_WIDTH) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                cards(Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { cards(Modifier) }
+        }
+    }
+}
+
+/** With the normal font size. */
+private val MIN_KPI_ROW_WIDTH = 320.dp

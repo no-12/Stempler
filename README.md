@@ -17,6 +17,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Ein- und Ausstempeln und Pausen per Knopf oder NFC. Beim Einstempeln bestimmt die App den Standort und trägt den nächsten Arbeitsort im Umkreis von 500 m ein. Die Ungenauigkeit der Ortung kommt dazu; ist sie größer als 500 m, etwa ohne Freigabe des genauen Standorts, bleibt der Ort unbekannt. Ein selbst gewählter Ort oder der feste Ort eines NFC-Chips gilt immer.
 - Als Transportmittel gilt der Standard aus den Einstellungen. Weicht es ab, ändert man es im Eintrag.
 - Arbeitsort unbekannt: Ist kein Ort in der Nähe oder der Standort nach 10 Sekunden nicht genau genug bestimmbar, bleibt der Ort offen. War beim Tippen auf „Einstempeln“ schon ein Ort erkannt, gilt dieser, falls die neue Ortung scheitert. Das steht überall als Warnung, bis man ihn nachträgt. In den Einstellungen unter „Arbeitsorte“ lässt sie sich abschalten. Orte ohne Koordinaten werden nicht erkannt.
+- Oben steht, wie viel heute noch bis zum Soll fehlt und wann es ohne weitere Pause erreicht ist.
 - Jeder Arbeitsort kann einen eigenen NFC-Chip haben, dazu gibt es einen Chip ohne festen Ort. Unbekannte Chips werden ignoriert.
 - Ausstempeln vergessen: Läuft ein Eintrag länger als 16 Stunden, beginnt der nächste Scan einen neuen Eintrag. Der alte endet mit Beginn der offenen Pause oder nach der Sollzeit und bleibt markiert, bis man das geschätzte Ende bestätigt oder korrigiert.
 
@@ -27,7 +28,8 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - „Weg weicht ab“ für Tage ohne normalen Hin- und Rückweg: nur Hinweg, nur Rückweg oder kein Weg ab Zuhause.
 
 **Übersicht** (Woche, Monat und Jahr, blättern per Pfeil oder Wischen, „Heute“ führt zurück)
-- Arbeitszeit, Überstunden, Urlaub und Krankheit, in der Woche auch jeder einzelne Tag.
+- Überstunden gesamt seit dem ersten Eintrag, unabhängig vom gewählten Zeitraum.
+- Arbeitszeit, Überstunden, Urlaub und Krankheit, in der Woche auch jeder einzelne Tag. Tippen auf „Überstunden“ zeigt die Rechnung.
 - Karte „Arbeitsorte & Steuererklärung“: Tage und Anteil je Arbeitsort mit den Angaben für die Steuer, siehe unten.
 - Bericht zum Teilen als Text.
 

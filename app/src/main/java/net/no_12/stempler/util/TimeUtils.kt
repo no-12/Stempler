@@ -63,6 +63,9 @@ object TimeUtils {
         return String.format(Locale.GERMAN, "%.2f h", hours)
     }
 
+    /** For a balance, e.g. "+1,50 h" or "-0,25 h". */
+    fun formatSignedHours(hours: Double): String = (if (hours > 0) "+" else "") + formatDecimalHours(hours)
+
     /**
      * Parses regular work days csv string (e.g. "1,2,3,4,5") into set of ISO integers.
      */

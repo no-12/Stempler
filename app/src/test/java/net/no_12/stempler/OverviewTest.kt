@@ -23,6 +23,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -43,11 +44,11 @@ import net.no_12.stempler.domain.Overview
 import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.domain.VacationAccounts
+import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.domain.WorkedTime
 import net.no_12.stempler.domain.workedTime
 import net.no_12.stempler.util.Dates
-import net.no_12.stempler.util.TimeUtils
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h640dp")
@@ -95,9 +96,8 @@ class OverviewTest {
             Zeitraum: KW 53 (28.12.26 – 03.01.27)
             Arbeitszeit: 16,00 h
             + Abwesenheit: 16,00 h
-            = Zusammen: 32,00 h
-            Soll bisher: 32,00 h
-            Überstunden: 0,00 h
+            − Soll bisher: 32,00 h
+            = Überstunden: 0,00 h
             Stand: 03.01.27
             Krankheitstage: 0
             Urlaubstage: 2
@@ -163,26 +163,59 @@ class OverviewTest {
     fun `the overtime can be calculated from the lines shown`() {
         fun lines(sessions: List<WorkSession>, absences: List<Absence>, today: String) =
             Overview.calculate(sessions, absences, schedule, "2026-12-28", "2027-01-03", today)
-                .let { it.calculation + "Überstunden: ${TimeUtils.formatDecimalHours(it.balance.overtimeHours)}" }
+                .calculation.map { "${it.label}: ${it.value}" }
 
         val monday = session(1, "2026-12-28", 9.0)
-        assertEquals(listOf("Soll bisher: 8,00 h", "Überstunden: 1,00 h"), lines(listOf(monday), emptyList(), "2026-12-29"))
+        assertEquals(listOf("Arbeitszeit: 9,00 h", "− Soll bisher: 8,00 h", "= Überstunden: 1,00 h"), lines(listOf(monday), emptyList(), "2026-12-29"))
         // Work after the counted days, here while still clocked in
         val now = System.currentTimeMillis()
         val running = WorkSession(3, "2026-12-29", now - 3_600_000L, null, locationId = 1)
         assertEquals(
-            listOf("Soll bisher: 8,00 h", "Noch nicht im Saldo: 4,00 h", "Überstunden: 1,00 h"),
+            listOf("Arbeitszeit: 13,00 h", "− Soll bisher: 8,00 h", "− Noch nicht im Saldo: 4,00 h", "= Überstunden: 1,00 h"),
             lines(listOf(monday, session(2, "2026-12-29", 3.0), running), emptyList(), "2026-12-29")
         )
         // A whole day off counts at once and changes nothing, half a day waits for the work
-        val credited = listOf("+ Abwesenheit: 8,00 h", "= Zusammen: 17,00 h", "Soll bisher: 16,00 h", "Überstunden: 1,00 h")
+        val credited = listOf("Arbeitszeit: 9,00 h", "+ Abwesenheit: 8,00 h", "− Soll bisher: 16,00 h", "= Überstunden: 1,00 h")
         assertEquals(credited, lines(listOf(monday), absences("2026-12-29"), "2026-12-29"))
         assertEquals(
-            listOf("Soll bisher: 8,00 h", "Überstunden: 1,00 h"), lines(listOf(monday), absences("2026-12-29", half = true), "2026-12-29")
+            listOf("Arbeitszeit: 9,00 h", "− Soll bisher: 8,00 h", "= Überstunden: 1,00 h"), lines(listOf(monday), absences("2026-12-29", half = true), "2026-12-29")
         )
         // Sick during the vacation still is one day, and a holiday is none
         val sickInVacation = absences("2026-12-29") + absences("2026-12-29", type = AbsenceType.KRANKHEIT)
-        assertEquals(credited, lines(listOf(monday), sickInVacation, "2026-12-30").let { it.take(2) + "Soll bisher: 16,00 h" + it.last() })
+        assertEquals(credited, lines(listOf(monday), sickInVacation, "2026-12-30"))
+    }
+
+    @Test
+    fun `the total covers all time up to the last day that is due`() {
+        fun total(sessions: List<WorkSession>, today: String) = WorkBalance.total(sessions, emptyList(), schedule, today)
+        val old = session(1, "2025-12-31", 9.0) // a Wednesday
+        assertEquals(WorkBalance.Total(1.0, "2025-12-31", "2026-01-01"), total(listOf(old), "2026-01-02"))
+        assertEquals(-7.0, total(listOf(old), "2026-01-03")!!.overtimeHours, 0.0)
+        assertNull(total(emptyList(), "2026-01-02"))
+        // Nothing is due while the first day is still running, nor for entries in the future
+        assertNull(total(listOf(old.copy(endTimeMillis = null)), "2025-12-31"))
+        assertNull(total(listOf(old), "2025-12-30"))
+    }
+
+    @Test
+    fun `the calculation of the overtime is shown on demand`() {
+        val today = "2026-12-30"
+        compose.setContent {
+            StatisticsScreen(
+                StatisticsUiState(
+                    PeriodUnit.WEEK, report(PeriodUnit.WEEK, today, today), isCurrent = true,
+                    total = WorkBalance.Total(12.5, "2025-03-01", "2026-12-29")
+                ),
+                onUnitChange = {}, onMove = {}, onToday = {}
+            )
+        }
+        compose.onNodeWithTag("total_overtime").assertTextEquals("Überstunden gesamt", "01.03.25 – 29.12.26", "+12,50 h")
+        compose.onNodeWithTag("overtime_calculation").assertDoesNotExist()
+        compose.onNodeWithTag("kpi_overtime").performClick()
+        compose.onNodeWithTag("statistics_screen").performScrollToNode(hasTestTag("overtime_calculation"))
+        compose.onNodeWithTag("overtime_calculation").assertExists()
+        compose.onNodeWithTag("kpi_overtime").performClick()
+        compose.onNodeWithTag("overtime_calculation").assertDoesNotExist()
     }
 
     @Test

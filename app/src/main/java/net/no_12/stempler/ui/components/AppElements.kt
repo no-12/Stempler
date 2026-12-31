@@ -130,7 +130,11 @@ fun PeriodSwitcher(
     }
 }
 
-/** Key figure with an explanation below it. */
+/**
+ * Key figure with an explanation below it.
+ *
+ * @param trailing shown at the end of the first line, for example to tell that the card can be tapped
+ */
 @Composable
 fun KpiCard(
     label: String,
@@ -140,15 +144,18 @@ fun KpiCard(
     modifier: Modifier = Modifier,
     iconTint: Color = MaterialTheme.colorScheme.primary,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
-    color: Color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    color: Color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable () -> Unit = {}
 ) {
-    AppCard(modifier = modifier, color = color, spacing = 6.dp) {
+    AppCard(modifier = modifier, color = color, spacing = 6.dp, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+            trailing()
         }
         Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = valueColor)
-        Column { hints.forEach { HintText(it) } }
+        if (hints.isNotEmpty()) Column { hints.forEach { HintText(it) } }
     }
 }
 

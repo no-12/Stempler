@@ -22,6 +22,7 @@ import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.data.repository.messageAt
 import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
+import net.no_12.stempler.domain.netMinutes
 import net.no_12.stempler.location.ClockIn
 import net.no_12.stempler.location.DevicePlace
 import net.no_12.stempler.location.PlaceSuggester
@@ -60,7 +61,16 @@ data class TimeTrackingUiState(
     val unknownPlaceSessions: List<WorkSession> =
         sessions.filter { it.locationId == null && it.id !in locatingIds }.sortedBy { it.startTimeMillis }
 
+    /** 0 on days off and public holidays. */
+    val targetMinutes: Int = if (schedule.isWorkDay(today)) (period.dailyTargetHours * 60).roundToInt() else 0
+
     val creditedMinutes: Int = (WorkBalance.creditedHours(today, todayAbsences, schedule) * 60).roundToInt()
+
+    /** When the target of today is reached without another pause, null if nobody is at work. */
+    val targetReachedAt: Long? = activeSession?.takeIf { it.date == today && it.currentPauseStartMillis == null }?.let { active ->
+        val otherMinutes = todaySessions.filter { it.id != active.id }.sumOf { it.netMinutes() }
+        active.startTimeMillis + (active.pauseDurationMinutes + targetMinutes - creditedMinutes - otherMinutes) * 60_000L
+    }
 }
 
 class TimeTrackingViewModel(
