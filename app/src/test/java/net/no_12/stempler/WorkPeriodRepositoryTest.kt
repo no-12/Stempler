@@ -45,13 +45,14 @@ class WorkPeriodRepositoryTest {
         assertFalse(repository.deletePeriod(periods().single()))
 
         assertTrue(repository.savePeriod(WorkPeriod(validFrom = "2026-07-01", dailyTargetHours = 6.0)))
-        assertTrue(repository.savePeriod(WorkPeriod(validFrom = "2025-01-01", dailyTargetHours = 7.0)))
+        assertTrue(repository.savePeriod(WorkPeriod(validFrom = "2025-01-01", dailyTargetHours = 7.0, isNewEmployer = true)))
         assertFalse(repository.savePeriod(WorkPeriod(validFrom = "2025-01-01", dailyTargetHours = 1.0)))
         assertEquals(listOf(null to 8.0, "2025-01-01" to 7.0, "2026-07-01" to 6.0), starts())
 
         assertTrue(repository.savePeriod(periods()[1].copy(dailyTargetHours = 7.5)))
         assertTrue(repository.deletePeriod(periods()[0]))
         assertEquals(listOf(null to 7.5, "2026-07-01" to 6.0), starts())
+        assertFalse(periods().first().isNewEmployer)
         assertTrue(repository.deletePeriod(periods()[1]))
         assertEquals(listOf(null to 7.5), starts())
     }

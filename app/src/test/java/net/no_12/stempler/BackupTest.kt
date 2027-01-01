@@ -80,7 +80,8 @@ class BackupTest {
         periods = FederalState.entries.mapIndexed { i, state ->
             WorkPeriod(
                 i + 1L, if (i == 0) null else "20${10 + i}-01-01", 7.6666666666666667, "1,3", RoundingMode.entries[i % 4], state, 28,
-                listOf(null, "02-29", "YEAR_END")[i % 3], 2L.takeIf { i % 2 == 0 }
+                listOf(null, "02-29", "YEAR_END")[i % 3], 2L.takeIf { i % 2 == 0 },
+                name = "It's $i", isNewEmployer = i % 2 == 1
             )
         },
         vacationAdjustments = listOf(VacationAdjustment(2025, -1.5), VacationAdjustment(2026, 3.0)),

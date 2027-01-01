@@ -150,6 +150,19 @@ class WorkDatabaseMigrationTest {
     }
 
     @Test
+    fun `periods get an empty name and no change of employer`() {
+        create(4, period(1, null, "1,2"), period(2, "2026-03-01", "1,2,3"))
+        val db = WorkDatabase.buildDatabase(context, name)
+        try {
+            val periods = runBlocking { db.backupDao().readAll().periods }
+            assertEquals(listOf(null, "2026-03-01"), periods.map { it.validFrom })
+            assertEquals(listOf("" to false, "" to false), periods.map { it.name to it.isNewEmployer })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun `an invalid pause of a backup stays invalid for its check`() {
         create(3, "INSERT INTO work_sessions VALUES (7, '2026-06-02', 50, NULL, 'abc', NULL, NULL, NULL, '', NULL, NULL, NULL, 0)")
         val db = WorkDatabase.buildDatabase(context, name)

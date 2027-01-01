@@ -79,6 +79,73 @@ class VacationAccountsTest {
         assertEquals(0.0, accounts(half, "2026-01-01", extra = mapOf(2025 to -10.0)).of(2026).leftover, 0.0)
     }
 
+    private fun afterChange(
+        change: String, absences: List<Absence>, today: String = "2026-12-29", expiry: String? = null, extra: Map<Int, Double> = emptyMap()
+    ): VacationAccounts {
+        val periods = listOf(WorkPeriod(1, leftoverExpiry = expiry), WorkPeriod(2, validFrom = change, leftoverExpiry = expiry, isNewEmployer = true))
+        return VacationAccounts(WorkSchedule(periods), extra, absences, 2025, today)
+    }
+
+    @Test
+    fun `nothing is carried over to a new employer`() {
+        // Five days left over, five earned until March, three of them taken
+        val absences = year2025 + vacation("2026-02-02", "2026-02-11") + vacation("2026-06-08", "2026-06-12")
+        val account = afterChange("2026-03-01", absences, extra = mapOf(2026 to 1.0)).of(2026)
+        assertEquals(5.0, account.leftover, 0.0)
+        assertEquals(0.0, account.expired, 0.0)
+        assertEquals(2.0, account.lostAtChange, 0.0)
+        assertEquals(25.0 - 5.0 + 1.0, account.remaining, 0.0)
+
+        val unused = afterChange("2026-03-01", year2025).of(2026)
+        assertEquals(5.0, unused.expired, 0.0)
+        assertEquals("2026-02-28", unused.leftoverUntil)
+        assertEquals(5.0, unused.lostAtChange, 0.0)
+        assertEquals(25.0, unused.remaining, 0.0)
+
+        // Leftover days that expire before the change are not lost twice
+        val expiring = afterChange("2026-07-01", year2025, expiry = "03-31").of(2026)
+        assertEquals(5.0 to 15.0, expiring.expired to expiring.lostAtChange)
+        assertEquals(15.0, expiring.remaining, 0.0)
+    }
+
+    @Test
+    fun `days are lost only after a future change of the employer`() {
+        val before = afterChange("2026-03-01", year2025, today = "2026-02-28")
+        assertEquals(35.0, before.of(2026).remaining, 0.0)
+        assertEquals(5.0, before.of(2026).openLeftover, 0.0)
+        assertEquals(5.0, before.of(2026).openUntilChange, 0.0)
+        assertEquals("2026-03-01", before.of(2026).employerChange)
+        assertEquals(25.0, before.of(2027).leftover, 0.0)
+        val after = afterChange("2026-03-01", year2025, today = "2026-03-01")
+        assertEquals(25.0, after.of(2026).remaining, 0.0)
+        assertEquals(0.0, after.of(2026).openUntilChange, 0.0)
+        assertEquals(25.0, after.of(2027).leftover, 0.0)
+    }
+
+    @Test
+    fun `a change at the turn of the year or of the first period, and too much vacation before`() {
+        val newYear = afterChange("2026-01-01", year2025).of(2026)
+        assertEquals(0.0 to 30.0, newYear.leftover to newYear.remaining)
+        assertEquals(0.0, newYear.lostAtChange, 0.0)
+
+        val first = WorkSchedule(listOf(WorkPeriod(1, validFrom = "2026-03-01", isNewEmployer = true)))
+        assertEquals(25.0, VacationAccounts(first, emptyMap(), emptyList(), 2026, "2026-12-29").of(2026).remaining, 0.0)
+
+        val tooMuch = afterChange("2026-03-01", year2025 + vacation("2026-02-02", "2026-02-16")).of(2026)
+        assertEquals(0.0, tooMuch.lostAtChange, 0.0)
+        assertEquals(24.0, tooMuch.remaining, 0.0)
+    }
+
+    @Test
+    fun `two changes in one year`() {
+        val periods = listOf(
+            WorkPeriod(1), WorkPeriod(2, validFrom = "2026-03-01", isNewEmployer = true), WorkPeriod(3, validFrom = "2026-07-01", isNewEmployer = true)
+        )
+        val account = VacationAccounts(WorkSchedule(periods), emptyMap(), vacation("2026-06-08", "2026-06-12"), 2026, "2026-12-29").of(2026)
+        assertEquals(10.0, account.lostAtChange, 0.0)
+        assertEquals(15.0, account.remaining, 0.0)
+    }
+
     @Test
     fun `rule at the end of the year decides`() {
         val schedule = WorkSchedule(

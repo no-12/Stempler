@@ -250,7 +250,7 @@ class WorkBalanceTest {
     fun `vacation is earned month by month`() {
         fun entitlement(vararg periods: Pair<String?, Int>, year: Int = 2026) = WorkSchedule(
             periods.map { (from, days) -> WorkPeriod(validFrom = from, yearlyVacationAllowance = days) }
-        ).vacationEntitlement(year)
+        ).vacationEntitlement("$year-01-01", "$year-12-31")
 
         assertEquals(30.0, entitlement(null to 30), 0.0)
         assertEquals(27.0, entitlement(null to 30, "2026-07-01" to 24), 0.0)

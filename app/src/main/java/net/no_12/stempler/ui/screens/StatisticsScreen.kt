@@ -33,6 +33,7 @@ import net.no_12.stempler.domain.Overview
 import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.ui.components.HintText
+import net.no_12.stempler.ui.components.changeNote
 import net.no_12.stempler.ui.components.PeriodJump
 import net.no_12.stempler.ui.components.PeriodSwitcher
 import net.no_12.stempler.ui.components.AppCard
@@ -202,7 +203,8 @@ private fun KeyFigures(report: PeriodReport) {
                     "Rest: ${TimeUtils.formatDays(account.remaining.coerceAtLeast(0.0))} von ${TimeUtils.formatDays(account.total)}",
                     account.leftoverUntil?.takeIf { account.openLeftover > 0 }?.let {
                         "davon ${TimeUtils.formatDays(account.openLeftover)} bis ${TimeUtils.formatDayAndMonth(it)}"
-                    }
+                    },
+                    account.changeNote()
                 ),
                 modifier = modifier.testTag("kpi_vacation_days")
             )

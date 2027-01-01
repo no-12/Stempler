@@ -52,7 +52,7 @@ class ProfileScreenTest {
     val compose = createComposeRule()
 
     private var profile by mutableStateOf(UserProfile())
-    private var schedule = WorkSchedule()
+    private var schedule by mutableStateOf(WorkSchedule())
     private var savedPeriod: WorkPeriod? = null
     private var deletedPeriod: WorkPeriod? = null
     private var absences = emptyList<Absence>()
@@ -180,6 +180,27 @@ class ProfileScreenTest {
         compose.onNodeWithTag("period_leftover_date").assertDoesNotExist()
         compose.onNodeWithTag("save_period").performClick()
         assertEquals(full.copy(leftoverExpiry = null), savedPeriod)
+    }
+
+    @Test
+    fun `a period can have a name and start at a new employer`() {
+        schedule = WorkSchedule(listOf(full.copy(name = "Alt GmbH", leftoverExpiry = null), part.copy(leftoverExpiry = null)))
+        firstYear = 2025
+        showProfile("WORKING_TIME")
+        scrollTo("period_1").performClick()
+        compose.onNodeWithTag("period_new_employer").assertDoesNotExist()
+        compose.onNodeWithText("Abbrechen").performClick()
+        compose.onNodeWithText("Alt GmbH, von Anfang an").assertExists()
+
+        scrollTo("period_2").performClick()
+        compose.onNodeWithTag("period_name").performScrollTo().performTextReplacement(" Neu AG ")
+        compose.onNodeWithTag("period_new_employer").performScrollTo().performClick()
+        compose.onNodeWithTag("save_period").performClick()
+        val saved = checkNotNull(savedPeriod)
+        assertEquals("Neu AG" to true, saved.name to saved.isNewEmployer)
+
+        schedule = WorkSchedule(listOf(full, saved))
+        scrollTo("vacation_breakdown").assertTextEquals("27 aus Arbeitszeit + 0 Resturlaub (30 am 31.03. verfallen) − 15 beim Arbeitgeberwechsel")
     }
 
     @Test

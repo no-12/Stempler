@@ -1,5 +1,6 @@
 package net.no_12.stempler.data.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -213,7 +214,12 @@ data class WorkPeriod(
     // "MM-dd" or LeftoverExpiry.YEAR_END, null = never
     val leftoverExpiry: String? = LeftoverExpiry.DEFAULT,
     // "Erste Tätigkeitsstätte"
-    val primaryWorkplaceId: Long? = null
+    val primaryWorkplaceId: Long? = null,
+    @ColumnInfo(defaultValue = "")
+    val name: String = "",
+    // Vacation starts from zero. Without effect on the first period
+    @ColumnInfo(defaultValue = "0")
+    val isNewEmployer: Boolean = false
 ) : Serializable
 
 object LeftoverExpiry {
