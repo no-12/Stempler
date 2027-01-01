@@ -21,9 +21,22 @@ import androidx.compose.ui.unit.dp
 import net.no_12.stempler.domain.CommuteSummary
 import net.no_12.stempler.domain.HomeOffice
 import net.no_12.stempler.domain.HomeOfficeSummary
+import net.no_12.stempler.domain.PlaceDays
 import net.no_12.stempler.domain.formatDays
 import kotlin.math.roundToInt
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
+
+/** Only the days per place, for more than a year. */
+@Composable
+fun PlaceDaysCard(places: List<PlaceDays>, unknownPlaceDays: Int) {
+    val allDays = places.sumOf { it.days } + unknownPlaceDays
+    AppCard(modifier = Modifier.testTag("place_days_card"), title = "Arbeitsorte") {
+        if (allDays == 0) HintText("Keine Arbeitstage in diesem Zeitraum.")
+        places.forEach { Column { WorkplaceRow(it.name, it.days, allDays) } }
+        if (unknownPlaceDays > 0) UnknownPlaceRow(unknownPlaceDays)
+        HintText("Arbeitswege und Angaben für die Steuer stehen in der Jahresansicht.")
+    }
+}
 
 /** @param hasPrimaryWorkplace false if none is set for the whole time */
 @Composable
@@ -58,11 +71,8 @@ fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary
         CommuteGroup(if (hasPrimaryWorkplace) "Auswärtige Arbeitsorte" else "Arbeitswege", others, allDays, showHomes)
 
         if (unknownPlaceDays > 0) {
-            Column(modifier = Modifier.testTag("unknown_place_row")) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    UnknownPlace(Modifier.weight(1f), MaterialTheme.typography.bodyMedium)
-                    Text(formatDays(unknownPlaceDays), style = MaterialTheme.typography.bodyMedium)
-                }
+            Column {
+                UnknownPlaceRow(unknownPlaceDays)
                 if (LocalShowPlaceWarnings.current) HintText("Trage den Ort im Kalender nach. Bis dahin können Arbeitswege und Homeoffice-Tage unvollständig sein.")
             }
         }
@@ -80,6 +90,14 @@ fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary
             HintText("Für die Homeoffice-Pauschale zählen höchstens ${HomeOffice.MAX_DAYS_PER_YEAR} Tage im Jahr.")
         }
         if (showInfo) TaxInfo()
+    }
+}
+
+@Composable
+private fun UnknownPlaceRow(days: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("unknown_place_row")) {
+        UnknownPlace(Modifier.weight(1f), MaterialTheme.typography.bodyMedium)
+        Text(formatDays(days), style = MaterialTheme.typography.bodyMedium)
     }
 }
 

@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.ui.asScreenState
@@ -24,10 +26,12 @@ data class StatisticsUiState(
     val report: PeriodReport,
     val isCurrent: Boolean,
     val month: YearMonth,
-    val years: IntRange
+    val years: IntRange,
+    val hasPrevious: Boolean = true,
+    val hasNext: Boolean = true
 )
 
-class StatisticsViewModel(repository: WorkRepository, private val savedState: SavedStateHandle) : ViewModel() {
+class StatisticsViewModel(private val repository: WorkRepository, private val savedState: SavedStateHandle) : ViewModel() {
 
     private val unit: StateFlow<PeriodUnit> = savedState.getStateFlow(UNIT, PeriodUnit.MONTH)
 
@@ -51,9 +55,11 @@ class StatisticsViewModel(repository: WorkRepository, private val savedState: Sa
                     unit, date, today, now, schedule, vacationAccounts, sessions, absences, locations, roadDistances
                 )
             },
-            isCurrent = unit.rangeAt(date) == unit.rangeAt(today),
+            isCurrent = unit.rangeAt(date, schedule) == unit.rangeAt(today, schedule),
             month = Dates.monthOf(date),
-            years = selectableYears(sessions, absences, today, date)
+            years = selectableYears(sessions, absences, today, date),
+            hasPrevious = unit.canMove(date, -1, schedule),
+            hasNext = unit.canMove(date, 1, schedule)
         )
     }.asScreenState(viewModelScope)
 
@@ -62,7 +68,9 @@ class StatisticsViewModel(repository: WorkRepository, private val savedState: Sa
     }
 
     fun move(step: Int) {
-        date.value = unit.value.move(date.value, step, Dates.today())
+        viewModelScope.launch {
+            date.value = unit.value.move(date.value, step, Dates.today(), repository.schedule.first())
+        }
     }
 
     fun show(month: YearMonth) {

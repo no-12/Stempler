@@ -190,7 +190,7 @@ class ProfileScreenTest {
         scrollTo("period_1").performClick()
         compose.onNodeWithTag("period_new_employer").assertDoesNotExist()
         compose.onNodeWithText("Abbrechen").performClick()
-        compose.onNodeWithText("Alt GmbH, von Anfang an").assertExists()
+        compose.onNodeWithText("Alt GmbH, bis 30.06.26").assertExists()
 
         scrollTo("period_2").performClick()
         compose.onNodeWithTag("period_name").performScrollTo().performTextReplacement(" Neu AG ")
