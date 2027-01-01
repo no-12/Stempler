@@ -98,7 +98,7 @@ Die Regeln können sich ändern. Vor dem Übertragen bitte die Zahlen und die ak
 
 ## Bauen
 
-Voraussetzungen: JDK 17 oder neuer und das Android SDK (Plattform 36.1).
+Voraussetzungen: JDK 17 oder neuer und das Android SDK (Plattform 37.2).
 
 Der Debug-Build ist mit `debug.keystore` im Projektordner signiert. Die Datei ist nicht eingecheckt. Außerhalb von AI Studio einmalig anlegen:
 
@@ -119,7 +119,7 @@ Der Release-Build ist verkleinert (R8). Er braucht einen eigenen Schlüssel, sie
 
 Bei jedem Push baut GitHub Actions die App, führt Tests und Lint aus und verkleinert den Code wie im Release. Dabei wird auch geprüft, ob die Schemadateien der Datenbank eingecheckt sind.
 
-Dependabot sucht jeden Tag nach neuen Versionen der Bibliotheken, des Build-Systems und der Actions und legt dafür Pull Requests an. Für sie schaltet `dependabot.yml` das Auto-Merge von GitHub ein: Ist die CI grün, werden sie gemergt, auch größere Versionssprünge. Ist sie rot, bleiben sie offen. Dafür muss in den Einstellungen des Repos „Allow auto-merge“ an sein und ein aktives Ruleset für `main` den Check `build` verlangen. Nach so einem Merge läuft die CI auf `main` nicht noch einmal. In die App auf dem Handy kommt ein Update erst mit dem nächsten Release. Gradle selbst aktualisiert man mit `./gradlew wrapper --gradle-version <Version>`.
+Dependabot sucht jeden Tag nach neuen Versionen der Bibliotheken, des Build-Systems und der Actions und legt dafür Pull Requests an. Für sie schaltet `dependabot.yml` das Auto-Merge von GitHub ein: Ist die CI grün, werden sie gemergt, auch größere Versionssprünge. Ist sie rot, bleiben sie offen. Dafür muss in den Einstellungen des Repos „Allow auto-merge“ an sein und ein aktives Ruleset für `main` den Check `build` verlangen. Nach so einem Merge läuft die CI auf `main` nicht noch einmal. In die App auf dem Handy kommt ein Update erst mit dem nächsten Release. Auch Gradle selbst aktualisiert Dependabot mit. Verlangt ein Update ein neueres Android SDK, bleibt der Pull Request rot, bis man `compileSdk` in `app/build.gradle.kts` von Hand erhöht.
 
 Eine App lässt sich nur aktualisieren, wenn der Schlüssel gleich bleibt. Mit einem neuen `debug.keystore` muss eine vorhandene Installation vorher deinstalliert werden, dabei gehen die Daten verloren.
 

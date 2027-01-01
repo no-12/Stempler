@@ -304,7 +304,7 @@ fun SwitchRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth()
-            .toggleable(isChecked, isEnabled, Role.Switch, onChange)
+            .toggleable(isChecked, isEnabled, Role.Switch, onValueChange = onChange)
             .testTag(testTag)
     ) {
         Column(modifier = Modifier.weight(1f)) {

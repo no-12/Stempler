@@ -93,6 +93,7 @@ fun MainApp(
                     NavigationBarItem(
                         selected = currentScreen == screen,
                         onClick = { currentScreen = screen },
+                        colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface),
                         icon = { Icon(screen.icon, contentDescription = null) },
                         label = {
                             val title = stringResource(screen.title)
