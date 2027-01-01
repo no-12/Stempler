@@ -33,7 +33,6 @@ import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.domain.Overview
 import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
-import net.no_12.stempler.ui.components.HintText
 import net.no_12.stempler.ui.components.changeNote
 import net.no_12.stempler.ui.components.PeriodJump
 import net.no_12.stempler.ui.components.PeriodSwitcher

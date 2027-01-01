@@ -1,5 +1,6 @@
 package net.no_12.stempler
 
+import net.no_12.stempler.domain.AbsenceInput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,6 +29,21 @@ class VacationAccountsTest {
         extra: List<VacationAdjustment> = emptyList(),
         firstYear: Int? = 2025
     ) = VacationAccounts(WorkSchedule(listOf(WorkPeriod(leftoverExpiry = expiry))), extra, absences, firstYear, today)
+
+    @Test
+    fun `the preview of an absence is what it changes`() {
+        val accounts = accounts(absences = vacation("2026-12-21", "2026-12-22"), today = "2026-12-10")
+        fun preview(from: String, to: String, type: AbsenceType = AbsenceType.URLAUB, half: Boolean = false) =
+            accounts.preview(AbsenceInput(from, to, type, half, "")).map { Triple(it.year, it.days, it.remaining) }
+        // Monday is taken already, Friday a holiday
+        assertEquals(listOf(Triple(2026, 2.0, 26.0)), preview("2026-12-22", "2026-12-27"))
+        assertEquals(listOf(Triple(2026, 0.5, 27.5)), preview("2026-12-23", "2026-12-23", half = true))
+        val (old, new) = preview("2026-12-28", "2027-01-05")
+        assertEquals(Triple(2026, 4.0, 24.0), old)
+        assertEquals(2027 to 2.0, new.first to new.second)
+        assertEquals(emptyList<Any>(), preview("2026-12-26", "2026-12-27"))
+        assertEquals(emptyList<Any>(), preview("2026-12-23", "2026-12-23", AbsenceType.KRANKHEIT))
+    }
 
     @Test
     fun `leftover days are used first and expire after the day`() {

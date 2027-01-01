@@ -41,7 +41,6 @@ import net.no_12.stempler.ui.components.AddAbsenceDialog
 import net.no_12.stempler.ui.components.compactDayHeight
 import net.no_12.stempler.ui.components.dayHeight
 import net.no_12.stempler.ui.components.CardSelection
-import net.no_12.stempler.ui.components.DeleteSelectionDialog
 import net.no_12.stempler.ui.components.EntrySelection
 import net.no_12.stempler.ui.components.SelectionBar
 import net.no_12.stempler.ui.components.EntryEditDialogs
@@ -172,7 +171,8 @@ fun HistoryScreen(
             onSave = {
                 onAddAbsence(it)
                 newAbsenceDate = null
-            }
+            },
+            vacationAccounts = state.vacationAccounts
         )
     }
 }
@@ -218,7 +218,6 @@ internal fun HistoryContent(
     // Null unless entries are being selected
     var markedEntries by rememberSaveable { mutableStateOf<EntrySelection?>(null) }
     val selection = remember(markedEntries, sessions, absences) { markedEntries?.existing(sessions, absences) }
-    var confirmDeletion by rememberSaveable { mutableStateOf(false) }
     if (selection != null) BackHandler { markedEntries = null }
 
     var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
@@ -298,7 +297,10 @@ internal fun HistoryContent(
     val selectionBar = @Composable { selection: EntrySelection ->
         SelectionBar(
             selection,
-            onDelete = { confirmDeletion = true },
+            onDelete = {
+                markedEntries = null
+                onDeleteEntries(selection)
+            },
             onCancel = { markedEntries = null },
             modifier = Modifier.height(FILTER_HEIGHT)
         )
@@ -385,18 +387,6 @@ internal fun HistoryContent(
             onAddSession = { onAddSession(selectedDate) },
             onAddAbsence = { onAddAbsence(selectedDate) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
-        )
-    }
-
-    if (confirmDeletion && selection != null) {
-        DeleteSelectionDialog(
-            selection,
-            onConfirm = {
-                confirmDeletion = false
-                markedEntries = null
-                onDeleteEntries(selection)
-            },
-            onDismiss = { confirmDeletion = false }
         )
     }
 }

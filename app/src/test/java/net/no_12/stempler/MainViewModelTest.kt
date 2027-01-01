@@ -90,13 +90,13 @@ class MainViewModelTest {
 
         scanAfter(5)
         waitUntil { messages.size == 2 }
-        assertEquals("NFC-Chip erkannt: 04:5B\nEingestempelt, Arbeitsort unbekannt: Standort nicht freigegeben", messages.last())
+        assertEquals("Eingestempelt, Arbeitsort unbekannt: Standort nicht freigegeben", messages.last())
 
         // A tag on the phone is reported every two seconds
         repeat(3) { scanAfter(2) }
         scanAfter(4)
         waitUntil { messages.size == 3 }
-        assertEquals("NFC-Chip erkannt: 04:5B\nAusgestempelt und Feierabend!", messages.last())
+        assertEquals("Ausgestempelt und Feierabend!", messages.last())
         assertEquals(1, runBlocking { repository.allSessions.first() }.size)
     }
 }

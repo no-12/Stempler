@@ -123,10 +123,6 @@ fun TimeTrackingScreen(
             )
         }
 
-        item {
-            TodaySummaryCard(state, workedToday)
-        }
-
         items(state.uncheckedSessions, key = { "unchecked_${it.id}" }) { session ->
             EstimatedEndCard(
                 session = session,
@@ -143,6 +139,10 @@ fun TimeTrackingScreen(
 
         if (activeSession != null && activeSession.isForgotten(now)) {
             item { ForgottenWorkCard(activeSession, onEnd = onEndForgottenWork) }
+        }
+
+        item {
+            TodaySummaryCard(state, workedToday)
         }
 
         if (state.sessions.isEmpty() && todaySessions.isEmpty() && state.todayAbsences.isEmpty()) {

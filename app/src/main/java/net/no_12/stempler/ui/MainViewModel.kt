@@ -89,7 +89,7 @@ class MainViewModel(
             is TagScanResult.Stopped -> "Ausgestempelt und Feierabend!" + result.work.movedMessages()
         }
         notifier.show(
-            "NFC-Chip erkannt: $tagUid\n$message",
+            message,
             undo = (result as? TagScanResult.Stopped)?.let { { repository.undoStop(it.work) } }
         )
     }

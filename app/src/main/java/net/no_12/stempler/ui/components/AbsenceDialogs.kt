@@ -1,5 +1,7 @@
 package net.no_12.stempler.ui.components
 
+import net.no_12.stempler.domain.VacationPreview
+import net.no_12.stempler.domain.VacationAccounts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,7 +20,8 @@ import net.no_12.stempler.util.TimeUtils
 fun AddAbsenceDialog(
     initialDate: String,
     onDismiss: () -> Unit,
-    onSave: (AbsenceInput) -> Unit
+    onSave: (AbsenceInput) -> Unit,
+    vacationAccounts: VacationAccounts? = null
 ) {
     var startDate by rememberSaveable { mutableStateOf(initialDate) }
     var endDate by rememberSaveable { mutableStateOf<String?>(null) }
@@ -26,6 +29,8 @@ fun AddAbsenceDialog(
     var isHalfDay by rememberSaveable { mutableStateOf(false) }
     var notes by rememberSaveable { mutableStateOf("") }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val input = AbsenceInput(from = startDate, to = endDate ?: startDate, type = type, isHalfDay = isHalfDay, notes = notes)
 
     AppDialog(
         title = "Abwesenheit eintragen",
@@ -37,15 +42,7 @@ fun AddAbsenceDialog(
                 errorMessage = "Enddatum darf nicht vor Startdatum liegen"
                 return@AppDialog
             }
-            onSave(
-                AbsenceInput(
-                    from = startDate,
-                    to = lastDate,
-                    type = type,
-                    isHalfDay = isHalfDay,
-                    notes = notes
-                )
-            )
+            onSave(input)
         },
         confirmTestTag = "save_absence_button",
         dismissTestTag = "cancel_absence_button",
@@ -70,10 +67,26 @@ fun AddAbsenceDialog(
             modifier = Modifier.fillMaxWidth().testTag("absence_end_date_input")
         )
 
+        if (vacationAccounts != null && type == AbsenceType.URLAUB) {
+            VacationPreview(remember(vacationAccounts, input.copy(notes = "")) { vacationAccounts.preview(input) })
+        }
+
         HalfDayAndNotes(type, isHalfDay, onHalfDayChange = { isHalfDay = it }, notes, onNotesChange = { notes = it })
 
         if (errorMessage != null) {
             ErrorText(errorMessage!!)
+        }
+    }
+}
+
+@Composable
+private fun VacationPreview(years: List<VacationPreview>) {
+    Column(Modifier.testTag("vacation_preview")) {
+        if (years.isEmpty()) HintText("Kein Urlaubstag: Dort ist frei oder schon etwas eingetragen")
+        years.forEach {
+            val days = "${TimeUtils.formatDays(it.days)} ${if (it.days == 1.0) "Urlaubstag" else "Urlaubstage"}"
+            if (it.remaining >= 0) HintText("$days, danach noch ${TimeUtils.formatDays(it.remaining)} für ${it.year}")
+            else ErrorText("$days, damit ${TimeUtils.formatDays(-it.remaining)} zu viel für ${it.year}")
         }
     }
 }

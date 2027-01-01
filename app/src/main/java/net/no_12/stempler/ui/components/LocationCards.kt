@@ -56,7 +56,7 @@ fun LocationsCard(
 
     SettingsListCard(
         title = "Arbeitsorte",
-        hint = "Zum Bearbeiten auf einen Arbeitsort tippen.",
+        hint = null,
         onAdd = { editing = WorkLocation(name = "") },
         testTag = "locations_card",
         addTestTag = "add_location_button"

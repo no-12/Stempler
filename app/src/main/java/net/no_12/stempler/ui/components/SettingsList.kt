@@ -3,7 +3,6 @@ package net.no_12.stempler.ui.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
@@ -18,7 +17,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SettingsListCard(
     title: String,
-    hint: String,
+    hint: String?,
     onAdd: () -> Unit,
     testTag: String,
     addTestTag: String,
@@ -39,7 +38,7 @@ fun SettingsListCard(
             }
         }
     ) {
-        HintText(hint)
+        hint?.let { HintText(it) }
         content()
     }
 }
@@ -53,11 +52,7 @@ fun SettingsPageCard(title: String, icon: ImageVector, summary: String, onOpen: 
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 HintText(summary)
             }
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            OpenIcon()
         }
     }
 }
@@ -103,6 +98,7 @@ fun SettingsRow(
                 warning?.let { ErrorText(it) }
             }
             action?.invoke()
+            OpenIcon()
         }
     }
 }

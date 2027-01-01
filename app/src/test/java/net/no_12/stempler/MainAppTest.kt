@@ -225,14 +225,12 @@ class MainAppTest {
         waitFor("session_card_1")
         compose.onNodeWithTag("session_card_1").performScrollTo().performClick()
         compose.onNodeWithTag("delete_entry").performClick()
-        compose.onNodeWithTag("confirm_delete_button").performClick()
         compose.waitUntil(20_000) { compose.onAllNodesWithTag("session_card_1").fetchSemanticsNodes().isEmpty() }
         compose.waitUntil(20_000) { compose.onAllNodesWithText("Rückgängig").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Rückgängig").performClick()
         waitFor("session_card_1")
         compose.onNodeWithTag("session_card_1").performScrollTo().performClick()
         compose.onNodeWithTag("delete_entry").performClick()
-        compose.onNodeWithTag("confirm_delete_button").performClick()
         compose.waitUntil(20_000) { compose.onAllNodesWithTag("session_card_1").fetchSemanticsNodes().isEmpty() }
 
         open("stats")

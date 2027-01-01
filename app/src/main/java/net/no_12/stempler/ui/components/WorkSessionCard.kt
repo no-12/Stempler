@@ -32,7 +32,8 @@ fun WorkSessionCard(
         isCompact = true,
         spacing = 4.dp,
         onClick = { onEdit(session) },
-        selection = selection
+        selection = selection,
+        showOpenIcon = true
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (session.locationId == null && !isLocating) {

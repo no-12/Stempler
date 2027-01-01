@@ -35,6 +35,8 @@ data class VacationAccount(
     val remaining: Double get() = WorkBalance.withoutRoundingNoise(total - taken)
 }
 
+data class VacationPreview(val year: Int, val days: Double, val remaining: Double)
+
 /**
  * Leftover days are used up first. Too much vacation is deducted from the next year and never expires.
  * Nothing is carried over from before [firstYear] or from one employer to the next. Extra days count only in years of their period.
@@ -69,6 +71,15 @@ class VacationAccounts(
             firstYear,
             today = end
         ).of(year).remaining
+    }
+
+    /** What [input] would change, by year. Empty if it takes no vacation. */
+    fun preview(input: AbsenceInput): List<VacationPreview> {
+        val added = input.toAbsences(schedule, absences)
+        if (input.type != AbsenceType.URLAUB || added.isEmpty()) return emptyList()
+        val years = Dates.yearOf(added.first().date)..Dates.yearOf(added.last().date)
+        val after = VacationAccounts(schedule, adjustments, absences + added, minOf(firstYear ?: years.first, years.first), today)
+        return years.map { VacationPreview(it, after.of(it).taken - of(it).taken, after.of(it).remaining) }.filter { it.days > 0 }
     }
 
     private fun calculate(year: Int): VacationAccount {

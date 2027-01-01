@@ -1,5 +1,9 @@
 package net.no_12.stempler
 
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import android.content.Intent
 import android.nfc.NfcAdapter
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -63,9 +67,11 @@ class NfcStartTest {
         }
         startByTag().use {
             waitForText("Bitte das Ende vom 01.06.26 prüfen")
-            waitForText("Geschätztes Ende")
+            compose.onNodeWithTag("time_tracking_screen").performScrollToNode(hasTestTag("estimated_end_card_1"))
+            compose.onNodeWithText("Geschätztes Ende", substring = true).assertExists()
             compose.onNodeWithTag("confirm_estimated_end_1").performScrollTo().performClick()
             compose.waitUntil(20_000) { compose.onAllNodesWithTag("estimated_end_card_1").fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithTag("time_tracking_screen").performScrollToIndex(0)
             waitForText("Arbeit läuft: Arbeitsort unbekannt")
         }
     }
