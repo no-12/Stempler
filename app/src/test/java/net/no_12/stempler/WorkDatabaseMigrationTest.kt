@@ -150,7 +150,7 @@ class WorkDatabaseMigrationTest {
     }
 
     @Test
-    fun `periods get an empty name, no change of employer and no end`() {
+    fun `periods get an empty name, no change of employer, no end and no payout`() {
         create(4, period(1, null, "1,2"), period(2, "2026-03-01", "1,2,3"))
         val db = WorkDatabase.buildDatabase(context, name)
         try {
@@ -158,6 +158,7 @@ class WorkDatabaseMigrationTest {
             assertEquals(listOf(null, "2026-03-01"), periods.map { it.validFrom })
             assertEquals(listOf("" to false, "" to false), periods.map { it.name to it.isNewEmployer })
             assertEquals(listOf(null, null), periods.map { it.validUntil })
+            assertEquals(listOf(0.0, 0.0), periods.map { it.paidOutHours })
         } finally {
             db.close()
         }

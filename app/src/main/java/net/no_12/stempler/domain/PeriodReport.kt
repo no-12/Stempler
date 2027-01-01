@@ -93,7 +93,8 @@ data class PeriodReport(
                     profile != null && profile.name.isNotBlank() -> schedule.rangeLabel(profile)
                     else -> null
                 },
-                overview = Overview.calculate(sessions, absences, schedule, from, to, today, now),
+                overview = Overview.calculate(sessions, absences, schedule, from, to, today, now)
+                    .copy(paidOutHours = profile?.paidOutHours ?: 0.0),
                 vacation = vacationAccounts.of(Dates.yearOf(date)),
                 vacationAtEnd = profile?.takeIf { range.second < today }?.let(vacationAccounts::remainingAtEnd),
                 roundingModes = schedule.roundingModes(from, to),

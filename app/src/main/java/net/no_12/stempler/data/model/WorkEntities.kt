@@ -192,6 +192,8 @@ data class UserProfile(
     val registeredTagUid: String = ""
 )
 
+const val MAX_PAID_OUT_HOURS = 10_000.0
+
 /** Applies until [validUntil], at most until the next period starts. [validFrom] null = since ever. */
 @Entity(
     tableName = "work_periods",
@@ -221,7 +223,10 @@ data class WorkPeriod(
     @ColumnInfo(defaultValue = "0")
     val isNewEmployer: Boolean = false,
     // Last day, null = until the next period
-    val validUntil: String? = null
+    val validUntil: String? = null,
+    // Overtime paid out by the employer
+    @ColumnInfo(defaultValue = "0")
+    val paidOutHours: Double = 0.0
 ) : Serializable
 
 object LeftoverExpiry {

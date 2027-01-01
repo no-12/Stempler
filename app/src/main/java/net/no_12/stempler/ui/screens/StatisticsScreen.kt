@@ -151,7 +151,7 @@ private fun overtimeColor(hours: Double) =
 private fun KeyFigures(report: PeriodReport) {
     val overview = report.overview
     val balance = overview.balance
-    val overtime = balance.overtimeHours
+    val overtime = overview.overtimeHours
     val account = report.vacation
     var showCalculation by rememberSaveable { mutableStateOf(false) }
 
@@ -174,7 +174,10 @@ private fun KeyFigures(report: PeriodReport) {
                 label = "Überstunden",
                 icon = if (overtime >= 0) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
                 value = TimeUtils.formatSignedHours(overtime),
-                hints = listOf(balance.countedUntil?.let { "Stand: ${TimeUtils.formatShortDate(it)}" } ?: "Noch kein Soll fällig"),
+                hints = listOfNotNull(
+                    balance.countedUntil?.let { "Stand: ${TimeUtils.formatShortDate(it)}" } ?: "Noch kein Soll fällig",
+                    "Ausgezahlt: ${TimeUtils.formatDecimalHours(overview.paidOutHours)}".takeIf { overview.paidOutHours > 0 }
+                ),
                 iconTint = overtimeColor(overtime),
                 valueColor = overtimeColor(overtime),
                 color = (if (overtime >= 0) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer)
