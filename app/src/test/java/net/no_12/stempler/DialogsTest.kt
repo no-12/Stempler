@@ -23,7 +23,10 @@ import net.no_12.stempler.ui.components.ManualSessionDialog
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.CommuteTrips
 import net.no_12.stempler.data.model.WorkLocation
+import net.no_12.stempler.data.model.Absence
+import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.ui.components.AddAbsenceDialog
+import net.no_12.stempler.ui.components.EditAbsenceDialog
 import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.ui.components.EditSessionDialog
@@ -96,6 +99,18 @@ class DialogsTest {
         compose.onNodeWithTag("confirm_date_picker").performClick()
         compose.onNodeWithTag("save_absence_button").performClick()
         assertEquals("2026-12-21" to "2026-12-23", saved.last().let { it.from to it.to })
+    }
+
+    @Test
+    fun `half a day off becomes a whole day of sickness`() {
+        val vacation = Absence(1, "2026-12-21", AbsenceType.URLAUB, isHalfDay = true)
+        var saved: Absence? = null
+        compose.setContent { EditAbsenceDialog(vacation, emptyList(), onDismiss = {}, onDelete = {}, onSave = { saved = it }) }
+        compose.onNodeWithTag("absence_half_day_checkbox").assertExists()
+        compose.onNodeWithTag("absence_type_KRANKHEIT").performScrollTo().performClick()
+        compose.onNodeWithTag("absence_half_day_checkbox").assertDoesNotExist()
+        compose.onNodeWithTag("save_absence_button").performClick()
+        assertEquals(vacation.copy(type = AbsenceType.KRANKHEIT, isHalfDay = false), saved)
     }
 
     @Test

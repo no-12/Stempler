@@ -69,7 +69,7 @@ fun AddAbsenceDialog(
             modifier = Modifier.fillMaxWidth().testTag("absence_end_date_input")
         )
 
-        HalfDayAndNotes(isHalfDay, onHalfDayChange = { isHalfDay = it }, notes, onNotesChange = { notes = it })
+        HalfDayAndNotes(type, isHalfDay, onHalfDayChange = { isHalfDay = it }, notes, onNotesChange = { notes = it })
 
         if (errorMessage != null) {
             ErrorText(errorMessage!!)
@@ -92,7 +92,7 @@ fun EditAbsenceDialog(
         title = "Abwesenheit bearbeiten",
         onDismiss = onDismiss,
         confirmText = "Speichern",
-        onConfirm = { onSave(draft) },
+        onConfirm = { onSave(draft.copy(isHalfDay = draft.isHalfDay && draft.type.canBeHalfDay)) },
         confirmEnabled = !isTypeTaken,
         confirmTestTag = "save_absence_button",
         dismissTestTag = "cancel_absence_button",
@@ -106,7 +106,7 @@ fun EditAbsenceDialog(
         AbsenceTypeChips(draft.type, onSelect = { draft = draft.copy(type = it) })
         if (isTypeTaken) ErrorText("${draft.type.displayName} ist an diesem Tag schon eingetragen")
         HalfDayAndNotes(
-            draft.isHalfDay, onHalfDayChange = { draft = draft.copy(isHalfDay = it) },
+            draft.type, draft.isHalfDay, onHalfDayChange = { draft = draft.copy(isHalfDay = it) },
             draft.notes, onNotesChange = { draft = draft.copy(notes = it) }
         )
     }
@@ -129,15 +129,23 @@ private fun AbsenceTypeChips(selected: AbsenceType, onSelect: (AbsenceType) -> U
 }
 
 @Composable
-private fun HalfDayAndNotes(isHalfDay: Boolean, onHalfDayChange: (Boolean) -> Unit, notes: String, onNotesChange: (String) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Checkbox(
-            checked = isHalfDay,
-            onCheckedChange = onHalfDayChange,
-            modifier = Modifier.testTag("absence_half_day_checkbox")
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text("Halber Tag (0,5 Tage)")
+private fun HalfDayAndNotes(
+    type: AbsenceType,
+    isHalfDay: Boolean,
+    onHalfDayChange: (Boolean) -> Unit,
+    notes: String,
+    onNotesChange: (String) -> Unit
+) {
+    if (type.canBeHalfDay) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Checkbox(
+                checked = isHalfDay,
+                onCheckedChange = onHalfDayChange,
+                modifier = Modifier.testTag("absence_half_day_checkbox")
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Halber Tag (0,5 Tage)")
+        }
     }
     OutlinedTextField(
         value = notes,

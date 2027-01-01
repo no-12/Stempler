@@ -138,9 +138,9 @@ fun WorkLocation.commuteDistance(home: WorkLocation, roads: List<RoadDistance>):
 fun WorkLocation.distanceKmTo(other: WorkLocation): Double? =
     TimeUtils.calculateDistanceKm(latitude, longitude, other.latitude, other.longitude)
 
-enum class AbsenceType(val displayName: String) {
+enum class AbsenceType(val displayName: String, val canBeHalfDay: Boolean = true) {
     URLAUB("Urlaub"),
-    KRANKHEIT("Krankheit"),
+    KRANKHEIT("Krankheit", canBeHalfDay = false),
     SONDERURLAUB("Sonderurlaub")
 }
 

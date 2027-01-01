@@ -24,4 +24,10 @@ class AbsenceInputTest {
         assertEquals(listOf("2026-06-03", "2026-06-05", "2026-06-09"), input.toAbsences(bavaria, existing).map { it.date })
         assertEquals(emptyList<Absence>(), input.copy(from = "2026-06-06", to = "2026-06-07").toAbsences(bavaria, emptyList()))
     }
+
+    @Test
+    fun `sickness always takes the whole day`() {
+        val input = AbsenceInput("2026-06-08", "2026-06-08", AbsenceType.KRANKHEIT, isHalfDay = true, notes = "")
+        assertEquals(listOf(false), input.toAbsences(WorkSchedule(), emptyList()).map { it.isHalfDay })
+    }
 }
