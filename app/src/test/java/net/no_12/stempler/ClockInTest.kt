@@ -249,8 +249,6 @@ class ClockInTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(5))
         DevicePosition.wasAt(DevicePosition.OFFICE, ageSeconds = 60, provider = LocationManager.GPS_PROVIDER)
         DevicePosition.moveTo(DevicePosition.OFFICE, accuracy = 1500f)
-        viewModel.startWork(null)
-        waitForTimeout()
-        assertEquals("Eingestempelt: Büro (🚗 Auto)", messages.single())
+        start("Eingestempelt: Büro (🚗 Auto)")
     }
 }
