@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
@@ -204,6 +205,25 @@ class OverviewTest {
         compose.onNodeWithTag("overtime_calculation").assertExists()
         compose.onNodeWithTag("kpi_overtime").performClick()
         compose.onNodeWithTag("overtime_calculation").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the calculation of the vacation is shown on demand`() {
+        val today = "2026-12-30"
+        compose.setContent {
+            StatisticsScreen(
+                state(PeriodUnit.MONTH, today, today),
+                onUnitChange = {}, onMove = {}, onJump = {}, onToday = {}
+            )
+        }
+        val screen = compose.onNodeWithTag("statistics_screen")
+        screen.performScrollToNode(hasTestTag("kpi_vacation_days"))
+        compose.onNodeWithTag("vacation_calculation").assertDoesNotExist()
+        compose.onNodeWithTag("kpi_vacation_days").performScrollTo().performClick()
+        compose.onNodeWithTag("vacation_calculation").assertExists()
+        compose.onNodeWithText("Urlaubstage 2026").assertExists()
+        compose.onNodeWithTag("kpi_vacation_days").performScrollTo().performClick()
+        compose.onNodeWithTag("vacation_calculation").assertDoesNotExist()
     }
 
     @Test

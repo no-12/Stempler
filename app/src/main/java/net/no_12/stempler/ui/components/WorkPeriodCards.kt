@@ -12,7 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import net.no_12.stempler.data.model.FederalState
@@ -21,10 +20,8 @@ import net.no_12.stempler.data.model.MAX_PAID_OUT_HOURS
 import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
-import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
-import net.no_12.stempler.domain.VacationAccount
 import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.util.parseDecimal
@@ -515,53 +512,6 @@ private fun ExtraDaysFields(texts: Map<Int, String>, years: IntRange, onChange: 
     if (texts.isNotEmpty()) {
         HintText("Z. B. 2 oder -1,5. Nicht genommener Urlaub wird automatisch übertragen, nur Resturlaub aus der Zeit vor deinem ersten Eintrag gehört hierher.")
     }
-}
-
-@Composable
-fun VacationCard(accounts: VacationAccounts, initialYear: Int) {
-    var year by rememberSaveable { mutableIntStateOf(initialYear) }
-    val account = accounts.of(year)
-
-    AppCard(
-        modifier = Modifier.testTag("vacation_card"),
-        title = "Urlaubsanspruch",
-        actions = { PeriodSwitcher("$year", PeriodUnit.YEAR, { year += it }, testTag = "vacation_year", fill = false) },
-        spacing = 4.dp
-    ) {
-        Text(
-            "${TimeUtils.formatDays(account.total)} Tage",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.testTag("vacation_total")
-        )
-        HintText(account.breakdown(), modifier = Modifier.testTag("vacation_breakdown"))
-        HintText("Korrigieren kannst du den Urlaub oben im Zeitraum unter „Weitere Angaben“.")
-    }
-}
-
-private fun VacationAccount.breakdown(): String = buildString {
-    append("${TimeUtils.formatDays(fromPeriods)} aus Arbeitszeit")
-    if (leftover > 0) {
-        append(" + ${TimeUtils.formatDays(leftover - expired)} Resturlaub")
-        val notes = listOfNotNull(
-            "voraussichtlich".takeIf { isPreliminary },
-            leftoverUntil?.let {
-                val day = TimeUtils.formatDayAndMonth(it)
-                if (expired > 0) "${TimeUtils.formatDays(expired)} am $day verfallen" else "bis $day"
-            }
-        )
-        if (notes.isNotEmpty()) append(notes.joinToString(", ", " (", ")"))
-    }
-    if (leftover < 0) append(" − ${TimeUtils.formatDays(-leftover)} im Vorjahr zu viel genommen")
-    if (lostAtChange < 0) append(" + ${TimeUtils.formatDays(-lostAtChange)} Ausgleich beim Arbeitgeberwechsel")
-    if (lostAtChange > 0) append(" − ${TimeUtils.formatDays(lostAtChange)} beim Arbeitgeberwechsel")
-    if (extra != 0.0) append(" ${if (extra > 0) "+" else "−"} ${TimeUtils.formatDays(Math.abs(extra))} Zusatztage")
-    changeNote()?.let { append(", $it") }
-}
-
-/** Null unless days are lost at a future change of employer. */
-fun VacationAccount.changeNote(): String? = employerChange?.takeIf { openUntilChange > 0 }?.let {
-    "davon ${TimeUtils.formatDays(openUntilChange)} nur vor dem Arbeitgeberwechsel am ${TimeUtils.formatDayAndMonth(it)}"
 }
 
 private fun formatSigned(days: Double) = (if (days > 0) "+" else "") + TimeUtils.formatForInput(days)

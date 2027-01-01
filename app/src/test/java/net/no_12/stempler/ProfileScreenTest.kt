@@ -178,14 +178,11 @@ class ProfileScreenTest {
     }
 
     @Test
-    fun `leftover vacation is explained and its rule can be changed`() {
+    fun `the rule for leftover vacation can be changed`() {
         schedule = WorkSchedule(listOf(full))
         absences = absences("2025-06-02", "2025-06-06") + absences("2026-02-02", "2026-02-06")
         firstYear = 2025
         showProfile("WORKING_TIME")
-        scrollTo("vacation_breakdown").assertTextEquals("30 aus Arbeitszeit + 5 Resturlaub (20 am 31.03. verfallen)")
-        compose.onNodeWithTag("vacation_year_next").performClick()
-        compose.onNodeWithTag("vacation_breakdown").assertTextEquals("30 aus Arbeitszeit + 30 Resturlaub (voraussichtlich, bis 31.03.)")
 
         scrollTo("period_1").performClick()
         compose.onNodeWithTag("period_leftover").performScrollTo().performClick()
@@ -215,7 +212,6 @@ class ProfileScreenTest {
         assertEquals("Neu AG" to true, saved.name to saved.isNewEmployer)
 
         schedule = WorkSchedule(listOf(full, saved))
-        scrollTo("vacation_breakdown").assertTextEquals("27 aus Arbeitszeit + 0 Resturlaub (30 am 31.03. verfallen) − 15 beim Arbeitgeberwechsel")
     }
 
     @Test
@@ -293,9 +289,6 @@ class ProfileScreenTest {
     fun `vacation is corrected in the period for its years`() {
         schedule = WorkSchedule(listOf(full, part))
         showProfile("WORKING_TIME")
-        scrollTo("vacation_total").assertTextEquals("27 Tage")
-        scrollTo("vacation_year_next").performClick()
-        compose.onNodeWithTag("vacation_total").assertTextEquals("24 Tage")
 
         scrollTo("period_2").performClick()
         showMore()
@@ -309,8 +302,6 @@ class ProfileScreenTest {
         compose.onNodeWithTag("save_period").performClick()
         assertEquals(part, savedPeriod)
         assertEquals(listOf(VacationAdjustment(2, 2027, 2.5)), adjustments)
-        scrollTo("vacation_total").assertTextEquals("26,5 Tage")
-        compose.onNodeWithTag("vacation_breakdown").assertTextEquals("24 aus Arbeitszeit + 2,5 Zusatztage")
 
         scrollTo("delete_period_2").performClick()
         compose.onNodeWithText("Eingetragene Urlaubskorrekturen gehen verloren.", substring = true).assertExists()
@@ -320,15 +311,6 @@ class ProfileScreenTest {
         compose.onNodeWithTag("remove_extra_2027").performScrollTo().performClick()
         compose.onNodeWithTag("save_period").performClick()
         assertEquals(emptyList<VacationAdjustment>(), adjustments)
-    }
-
-    @Test
-    fun `too much vacation is explained in the next year`() {
-        schedule = WorkSchedule(listOf(full))
-        firstYear = 2025
-        adjustments = listOf(VacationAdjustment(1, 2025, -40.0))
-        showProfile("WORKING_TIME")
-        scrollTo("vacation_breakdown").assertTextEquals("30 aus Arbeitszeit − 10 im Vorjahr zu viel genommen")
     }
 
     @Test

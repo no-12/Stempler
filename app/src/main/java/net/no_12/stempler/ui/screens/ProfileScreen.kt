@@ -34,12 +34,10 @@ import net.no_12.stempler.ui.TagTarget
 import net.no_12.stempler.ui.components.LocationTagReader
 import net.no_12.stempler.ui.components.LocationsCard
 import net.no_12.stempler.ui.components.SettingsPageCard
-import net.no_12.stempler.ui.components.VacationCard
 import net.no_12.stempler.ui.components.WorkPeriodsCard
 import net.no_12.stempler.ui.components.shortSummary
 import net.no_12.stempler.ui.theme.Appearance
 import net.no_12.stempler.ui.theme.ThemeMode
-import net.no_12.stempler.util.Dates
 
 @Composable
 fun ProfileTab(page: MutableState<SettingsPage?>, viewModel: ProfileViewModel = viewModel()) {
@@ -130,10 +128,6 @@ fun ProfileScreen(
                         onSave = onSavePeriod,
                         onDelete = onDeletePeriod
                     )
-                }
-
-                item {
-                    VacationCard(accounts = vacationAccounts, initialYear = Dates.yearOf(today))
                 }
             }
 

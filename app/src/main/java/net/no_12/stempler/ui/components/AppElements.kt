@@ -110,7 +110,6 @@ fun PeriodSwitcher(
     testTag: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    fill: Boolean = true,
     onToday: (() -> Unit)? = null,
     isTodayEnabled: Boolean = true,
     jump: PeriodJump? = null,
@@ -121,7 +120,7 @@ fun PeriodSwitcher(
         IconButton(onClick = { onMove(-1) }, enabled = canMove(-1), modifier = Modifier.size(40.dp).testTag("${testTag}_previous")) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = unit.previous)
         }
-        Column(modifier = Modifier.weight(1f, fill), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier

@@ -5,9 +5,7 @@ import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.TimeUtils
 
-data class CalculationLine(val label: String, val hours: Double) {
-    val value: String get() = TimeUtils.formatDuration(hours)
-}
+data class CalculationLine(val label: String, val value: String)
 
 /** @property paidOutHours only for a whole employment. Weeks, months and years show the overtime as it was worked. */
 data class Overview(
@@ -24,12 +22,12 @@ data class Overview(
 
     val calculation: List<CalculationLine>
         get() = buildList {
-            add(CalculationLine("Arbeitszeit", workedTime.roundedHours))
-            if (balance.creditedHours > 0) add(CalculationLine("+ Abwesenheit", balance.creditedHours))
-            add(CalculationLine("− Soll bisher", balance.targetHours))
-            if (openHours > 0.001) add(CalculationLine("− Noch nicht im Saldo", openHours))
-            if (paidOutHours > 0) add(CalculationLine("− Ausgezahlt", paidOutHours))
-            add(CalculationLine("= Überstunden", overtimeHours))
+            add(CalculationLine("Arbeitszeit", TimeUtils.formatDuration(workedTime.roundedHours)))
+            if (balance.creditedHours > 0) add(CalculationLine("+ Abwesenheit", TimeUtils.formatDuration(balance.creditedHours)))
+            add(CalculationLine("− Soll bisher", TimeUtils.formatDuration(balance.targetHours)))
+            if (openHours > 0.001) add(CalculationLine("− Noch nicht im Saldo", TimeUtils.formatDuration(openHours)))
+            if (paidOutHours > 0) add(CalculationLine("− Ausgezahlt", TimeUtils.formatDuration(paidOutHours)))
+            add(CalculationLine("= Überstunden", TimeUtils.formatDuration(overtimeHours)))
         }
 
     companion object {

@@ -1,5 +1,7 @@
 package net.no_12.stempler.domain
 
+import kotlin.math.abs
+import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.LeftoverExpiry
@@ -19,6 +21,7 @@ import net.no_12.stempler.util.Dates
  * @property isPreliminary the year before is not over
  */
 data class VacationAccount(
+    val year: Int,
     val fromPeriods: Double,
     val extra: Double,
     val leftover: Double,
@@ -33,6 +36,23 @@ data class VacationAccount(
 ) {
     val total: Double get() = fromPeriods + extra + leftover - expired - lostAtChange
     val remaining: Double get() = WorkBalance.withoutRoundingNoise(total - taken)
+
+    /** Ends with [remaining]. */
+    val calculation: List<CalculationLine>
+        get() = buildList {
+            fun addDays(label: String, days: Double) {
+                add(CalculationLine(label, TimeUtils.formatDays(days)))
+            }
+            addDays("Aus Arbeitszeit", fromPeriods)
+            if (leftover > 0) addDays("+ Resturlaub ${year - 1}" + if (isPreliminary) " (voraussichtlich)" else "", leftover)
+            if (leftover < 0) addDays("− ${year - 1} zu viel genommen", -leftover)
+            if (expired > 0) addDays("− Verfallen" + leftoverUntil?.let { " am ${TimeUtils.formatDayAndMonth(it)}" }.orEmpty(), expired)
+            if (extra != 0.0) addDays("${if (extra > 0) "+" else "−"} Urlaubskorrektur", abs(extra))
+            if (lostAtChange > 0) addDays("− Verloren beim Arbeitgeberwechsel", lostAtChange)
+            if (lostAtChange < 0) addDays("+ Ausgleich beim Arbeitgeberwechsel", -lostAtChange)
+            addDays("− Genommen oder geplant", taken)
+            if (remaining < 0) addDays("= Zu viel genommen", -remaining) else addDays("= Rest", remaining)
+        }
 }
 
 data class VacationPreview(val year: Int, val days: Double, val remaining: Double)
@@ -61,7 +81,7 @@ class VacationAccounts(
         schedule.periodsIn(from, to).sumOf { extraDaysOf(it)[Dates.yearOf(from)] ?: 0.0 }
 
     /** What was left on the last day of a period that is over. */
-    fun remainingAtEnd(period: WorkPeriod): Double {
+    fun accountAtEnd(period: WorkPeriod): VacationAccount {
         val end = schedule.rangeOf(period).second
         val year = Dates.yearOf(end)
         return VacationAccounts(
@@ -70,7 +90,7 @@ class VacationAccounts(
             absences.filter { it.date <= end },
             firstYear,
             today = end
-        ).of(year).remaining
+        ).of(year)
     }
 
     /** What [input] would change, by year. Empty if it takes no vacation. */
@@ -97,6 +117,7 @@ class VacationAccounts(
         val unused = unusedBefore(changes, from, takenInTime)
         val (past, future) = unused.entries.partition { it.key <= today }
         return VacationAccount(
+            year = year,
             fromPeriods = schedule.vacationEntitlement(from, to),
             extra = extraDays(from, to),
             leftover = leftover,
