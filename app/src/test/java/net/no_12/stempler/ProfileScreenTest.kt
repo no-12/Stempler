@@ -1,5 +1,6 @@
 package net.no_12.stempler
 
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -125,6 +126,13 @@ class ProfileScreenTest {
     private val full = WorkPeriod(id = 1)
     private val part = WorkPeriod(id = 2, validFrom = "2026-07-01", dailyTargetHours = 6.0, yearlyVacationAllowance = 24)
 
+    /** Open from the start if something is entered there. */
+    private fun showMore() {
+        if (compose.onAllNodesWithTag("period_paid_out").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("period_more").performScrollTo().performClick()
+        }
+    }
+
     @Test
     fun `reading a tag ends in the background`() {
         showProfile("PLACES")
@@ -193,11 +201,13 @@ class ProfileScreenTest {
         firstYear = 2025
         showProfile("WORKING_TIME")
         scrollTo("period_1").performClick()
+        showMore()
         compose.onNodeWithTag("period_new_employer").assertDoesNotExist()
         compose.onNodeWithText("Abbrechen").performClick()
         compose.onNodeWithText("Alt GmbH, bis 30.06.26").assertExists()
 
         scrollTo("period_2").performClick()
+        showMore()
         compose.onNodeWithTag("period_name").performScrollTo().performTextReplacement(" Neu AG ")
         compose.onNodeWithTag("period_new_employer").performScrollTo().performClick()
         compose.onNodeWithTag("save_period").performClick()
@@ -219,6 +229,7 @@ class ProfileScreenTest {
         compose.onNodeWithText("Abbrechen").performClick()
 
         scrollTo("period_1").performClick()
+        showMore()
         compose.onNodeWithTag("period_clear_end").performScrollTo().performClick()
         compose.onNodeWithTag("period_clear_end").assertDoesNotExist()
         // Suggests today, when the second period has already started
@@ -229,6 +240,7 @@ class ProfileScreenTest {
         compose.onNodeWithText("Abbrechen").performClick()
 
         scrollTo("period_2").performClick()
+        showMore()
         compose.onNodeWithTag("period_valid_until").performScrollTo().performClick()
         compose.onNodeWithTag("confirm_date_picker").performClick()
         compose.onNodeWithTag("save_period").performClick()
@@ -240,6 +252,7 @@ class ProfileScreenTest {
         schedule = WorkSchedule(listOf(full, part))
         showProfile("WORKING_TIME")
         scrollTo("period_2").performClick()
+        showMore()
         compose.onNodeWithTag("period_paid_out").performScrollTo().performTextReplacement("-5")
         compose.onNodeWithTag("save_period").assertIsNotEnabled()
         compose.onNodeWithTag("period_paid_out").performScrollTo().performTextReplacement("12,5")
@@ -251,10 +264,12 @@ class ProfileScreenTest {
         scrollTo("period_2")
         compose.onNodeWithText("Ausgezahlt: 12h 30m", substring = true).assertExists()
         scrollTo("add_period_button").performClick()
+        showMore()
         compose.onNodeWithTag("period_paid_out").performScrollTo().assert(hasText("12,5").not())
         compose.onNodeWithText("Abbrechen").performClick()
 
         scrollTo("period_2").performClick()
+        showMore()
         compose.onNodeWithTag("period_paid_out").performScrollTo().performTextReplacement("")
         compose.onNodeWithTag("save_period").performClick()
         assertEquals(part, savedPeriod)
@@ -283,6 +298,7 @@ class ProfileScreenTest {
         compose.onNodeWithTag("vacation_total").assertTextEquals("24 Tage")
 
         scrollTo("period_2").performClick()
+        showMore()
         compose.onNodeWithTag("period_add_extra").performScrollTo().performClick()
         listOf(2025, 2028).forEach { compose.onNodeWithTag("extra_year_$it").assertDoesNotExist() }
         compose.onNodeWithTag("extra_year_2026").assertExists()
