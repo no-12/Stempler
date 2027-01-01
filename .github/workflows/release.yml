@@ -11,6 +11,7 @@ jobs:
   bundle:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    environment: release # holds the secrets for the upload key
     env:
       KEYSTORE_PATH: ${{ github.workspace }}/../upload.jks
       VERSION_CODE: ${{ github.run_number }}
