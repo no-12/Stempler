@@ -189,5 +189,5 @@ object WorkBalance {
     }
 
     /** Adding up targets like 7.7 hours must not show as "-0,00". */
-    private fun withoutRoundingNoise(hours: Double): Double = Math.round(hours * 1e6) / 1e6
+    internal fun withoutRoundingNoise(hours: Double): Double = Math.round(hours * 1e6) / 1e6
 }

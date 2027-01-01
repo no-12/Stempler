@@ -7,6 +7,7 @@ import net.no_12.stempler.data.model.BackupData
 import net.no_12.stempler.data.model.CommuteTrips
 import net.no_12.stempler.data.model.FederalState
 import net.no_12.stempler.data.model.LeftoverExpiry
+import net.no_12.stempler.data.model.MAX_PAID_OUT_HOURS
 import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.WorkSession
@@ -65,6 +66,7 @@ internal fun BackupData.check() {
             if (!isPlausible(it)) invalid("work_periods", period.id, "ungültiges Datum")
             if (it < period.validFrom.orEmpty()) invalid("work_periods", period.id, "Ende liegt vor dem Beginn")
         }
+        if (period.paidOutHours !in 0.0..MAX_PAID_OUT_HOURS) invalid("work_periods", period.id, "ungültige ausgezahlte Überstunden")
         val expiry = period.leftoverExpiry
         // A leap year, so that February 29th is accepted
         if (expiry != null && expiry != LeftoverExpiry.YEAR_END && !Dates.isValid("2024-$expiry")) {

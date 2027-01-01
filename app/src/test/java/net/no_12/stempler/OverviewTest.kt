@@ -242,14 +242,18 @@ class OverviewTest {
     fun `a profile sums up everything from its start to its end`() {
         val locations = listOf(WorkLocation(1, "Office"), WorkLocation(2, "Home", isHome = true))
         val sessions = sessions + session(7, "2026-12-30", 1.0).copy(locationId = 2)
-        fun profile(date: String) = PeriodReport.create(
-            PeriodUnit.PROFILE, date, "2027-01-10", 0, profiles, VacationAccounts(profiles, emptyMap(), absences, 2026, "2027-01-10"),
+        val profiles = WorkSchedule(profiles.periods.map { if (it.name.isEmpty()) it.copy(paidOutHours = 3.5) else it })
+        fun create(unit: PeriodUnit, date: String) = PeriodReport.create(
+            unit, date, "2027-01-10", 0, profiles, VacationAccounts(profiles, emptyMap(), absences, 2026, "2027-01-10"),
             sessions, absences, locations, emptyList()
         )
+        fun profile(date: String) = create(PeriodUnit.PROFILE, date)
         val old = profile("2026-12-28")
         assertEquals("Bis 28.12.26" to null, old.title to old.subtitle)
         assertEquals(14.0, old.overview.workedTime.roundedHours, 0.0)
-        assertEquals(6.0, old.overview.balance.overtimeHours, 0.0)
+        assertEquals(2.5, old.overview.overtimeHours, 0.0)
+        assertEquals(listOf("− Ausgezahlt: 3,50 h", "= Überstunden: 2,50 h"), old.overview.calculation.takeLast(2).map { "${it.label}: ${it.value}" })
+        assertEquals(0.0, create(PeriodUnit.YEAR, "2026-12-28").overview.paidOutHours, 0.0)
         assertEquals(24.0, old.vacationAtEnd!!, 0.0)
         assertEquals(listOf("Office" to 2), old.placeDays!!.map { it.name to it.days })
 
@@ -257,6 +261,7 @@ class OverviewTest {
         assertEquals("Neu AG" to "Ab 29.12.26", new.title to new.subtitle)
         assertEquals(2.0, new.overview.vacationDays, 0.0)
         assertEquals(null, new.vacationAtEnd)
+        assertEquals(0.0, new.overview.paidOutHours, 0.0)
         assertEquals(listOf("Office" to 3, "Homeoffice" to 1), new.placeDays!!.map { it.name to it.days })
         assertTrue("\nArbeitsorte:\n• Office: 3 Tage\n• Homeoffice: 1 Tag\n" in new.text)
         assertTrue("Straßenstrecke" !in new.text)

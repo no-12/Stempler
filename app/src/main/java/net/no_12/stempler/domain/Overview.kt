@@ -9,12 +9,16 @@ data class CalculationLine(val label: String, val hours: Double) {
     val value: String get() = TimeUtils.formatDecimalHours(hours)
 }
 
+/** @property paidOutHours only for a profile. Weeks, months and years show the overtime as it was worked. */
 data class Overview(
     val workedTime: WorkedTime,
     val balance: WorkBalance.Balance,
     val sickDays: Double,
-    val vacationDays: Double
+    val vacationDays: Double,
+    val paidOutHours: Double = 0.0
 ) {
+    val overtimeHours: Double get() = WorkBalance.withoutRoundingNoise(balance.overtimeHours - paidOutHours)
+
     /** Not in the balance yet, e.g. while still clocked in. */
     private val openHours get() = workedTime.roundedHours - balance.workedHours
 
@@ -24,7 +28,8 @@ data class Overview(
             if (balance.creditedHours > 0) add(CalculationLine("+ Abwesenheit", balance.creditedHours))
             add(CalculationLine("− Soll bisher", balance.targetHours))
             if (openHours > 0.001) add(CalculationLine("− Noch nicht im Saldo", openHours))
-            add(CalculationLine("= Überstunden", balance.overtimeHours))
+            if (paidOutHours > 0) add(CalculationLine("− Ausgezahlt", paidOutHours))
+            add(CalculationLine("= Überstunden", overtimeHours))
         }
 
     companion object {

@@ -82,7 +82,8 @@ class BackupTest {
                 i + 1L, if (i == 0) null else "20${10 + i}-01-01", 7.6666666666666667, "1,3", RoundingMode.entries[i % 4], state, 28,
                 listOf(null, "02-29", "YEAR_END")[i % 3], 2L.takeIf { i % 2 == 0 },
                 name = "It's $i", isNewEmployer = i % 2 == 1,
-                validUntil = "20${10 + i}-08-31".takeIf { i % 3 == 0 }
+                validUntil = "20${10 + i}-08-31".takeIf { i % 3 == 0 },
+                paidOutHours = if (i == 0) 40.25 else 0.0
             )
         },
         vacationAdjustments = listOf(VacationAdjustment(2025, -1.5), VacationAdjustment(2026, 3.0)),
@@ -174,6 +175,7 @@ class BackupTest {
         check("work_periods, Nummer 2: ungültiger Verfall", "'02-29'", "'31.03.'")
         check("work_periods, Nummer 4: ungültiges Datum", "'2013-08-31'", "'2013-08-32'")
         check("work_periods, Nummer 4: Ende liegt vor dem Beginn", "'2013-08-31'", "'2012-08-31'")
+        check("work_periods, Nummer 1: ungültige ausgezahlte Überstunden", "40.25", "-40.25")
         check("work_periods, Nummer 1: ungültige Wochentage", "'1,3'", "'Mo,Mi'")
         check("vacation_adjustments, Nummer 2025: ungültiger Wert in days", "(2025, -1.5)", "(2025, 'viel')")
         check("der Ort dazu fehlt", "(5, 2, 23.45)", "(5, 9, 23.45)")

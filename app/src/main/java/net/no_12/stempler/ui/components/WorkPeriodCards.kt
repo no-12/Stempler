@@ -12,6 +12,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import net.no_12.stempler.data.model.FederalState
 import net.no_12.stempler.data.model.LeftoverExpiry
+import net.no_12.stempler.data.model.MAX_PAID_OUT_HOURS
 import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
@@ -84,7 +85,7 @@ fun WorkPeriodsCard(
     SettingsListCard(
         title = "Arbeitszeit",
         hint = "Ändert sich etwas, lege einen neuen Zeitraum an. Frühere Tage rechnen dann weiter mit den alten Werten. Zum Korrigieren auf einen Zeitraum tippen.",
-        onAdd = { editing = schedule.periods.last().copy(id = 0, validFrom = today, name = "", isNewEmployer = false, validUntil = null) },
+        onAdd = { editing = schedule.periods.last().copy(id = 0, validFrom = today, name = "", isNewEmployer = false, validUntil = null, paidOutHours = 0.0) },
         testTag = "work_periods_card",
         addTestTag = "add_period_button"
     ) {
@@ -95,7 +96,8 @@ fun WorkPeriodsCard(
                 summary = period.summary(),
                 details = period.details() +
                     " • Neuer Arbeitgeber".takeIf { period.isNewEmployer && period != schedule.periods.first() }.orEmpty() +
-                    locations.firstOrNull { it.id == period.primaryWorkplaceId }?.let { " • Erste Tätigkeitsstätte: ${it.label}" }.orEmpty(),
+                    locations.firstOrNull { it.id == period.primaryWorkplaceId }?.let { " • Erste Tätigkeitsstätte: ${it.label}" }.orEmpty() +
+                    if (period.paidOutHours > 0) " • Ausgezahlt: ${TimeUtils.formatDecimalHours(period.paidOutHours)}" else "",
                 onEdit = { editing = period },
                 testTag = "period_${period.id}",
                 action = {
@@ -128,9 +130,10 @@ fun WorkPeriodsCard(
             before.validUntil == null -> "Für diese Tage gelten dann die Werte des Zeitraums davor."
             else -> "Nach dem ${TimeUtils.formatShortDate(before.validUntil)} gibt es dann kein Soll und keinen Urlaub, bis ein neuer Zeitraum beginnt."
         }
+        val lost = if (period.paidOutHours > 0) "Die ausgezahlten Überstunden gehen verloren. " else ""
         DeleteSettingDialog(
             title = "Zeitraum löschen?",
-            text = "$consequence Überstunden und Urlaub werden neu berechnet.",
+            text = "$consequence ${lost}Überstunden und Urlaub werden neu berechnet.",
             onConfirm = {
                 onDelete(period)
                 deleting = null
@@ -162,7 +165,9 @@ fun WorkPeriodDialog(
     var leftoverExpiry by rememberSaveable { mutableStateOf(period.leftoverExpiry) }
     var primaryWorkplaceId by rememberSaveable { mutableStateOf(period.primaryWorkplaceId) }
     var vacation by rememberSaveable { mutableStateOf(period.yearlyVacationAllowance.toString()) }
+    var paidOut by rememberSaveable { mutableStateOf(if (period.paidOutHours == 0.0) "" else TimeUtils.formatForInput(period.paidOutHours)) }
 
+    val parsedPaidOut = if (paidOut.isBlank()) 0.0 else parseDecimal(paidOut)?.takeIf { it in 0.0..MAX_PAID_OUT_HOURS }
     val parsedHours = parseDecimal(hours)?.takeIf { it > 0 && it <= 24 }
     val parsedVacation = vacation.trim().toIntOrNull()?.takeIf { it in 0..366 }
     // Only the first period can have no start
@@ -188,7 +193,7 @@ fun WorkPeriodDialog(
         onDismiss = onDismiss,
         confirmText = "Speichern",
         onConfirm = {
-            if (parsedHours == null || parsedVacation == null) return@AppDialog
+            if (parsedHours == null || parsedVacation == null || parsedPaidOut == null) return@AppDialog
             onSave(
                 period.copy(
                     validFrom = validFrom,
@@ -201,11 +206,13 @@ fun WorkPeriodDialog(
                     primaryWorkplaceId = primaryWorkplaceId,
                     name = name.trim(),
                     isNewEmployer = isNewEmployer && !isFirst,
-                    validUntil = validUntil
+                    validUntil = validUntil,
+                    paidOutHours = parsedPaidOut
                 )
             )
         },
-        confirmEnabled = dateError == null && endError == null && parsedHours != null && parsedVacation != null && workDays.isNotEmpty(),
+        confirmEnabled = dateError == null && endError == null && parsedHours != null && parsedVacation != null &&
+            parsedPaidOut != null && workDays.isNotEmpty(),
         confirmTestTag = "save_period"
     ) {
         OutlinedTextField(
@@ -282,6 +289,22 @@ fun WorkPeriodDialog(
             onSelect = { rounding = it },
             testTag = "period_rounding",
             optionTestTag = { "rounding_${it.name}" }
+        )
+
+        OutlinedTextField(
+            value = paidOut,
+            onValueChange = { paidOut = it },
+            label = { Text("Ausgezahlte Überstunden (optional)") },
+            singleLine = true,
+            isError = parsedPaidOut == null,
+            supportingText = {
+                Text(
+                    if (parsedPaidOut == null) "Bitte eine Zahl eingeben, z. B. 40 oder 12,5"
+                    else "Alle Stunden zusammen. Sie werden in der Übersicht unter „Profil“ abgezogen."
+                )
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth().testTag("period_paid_out")
         )
 
         // May be archived meanwhile

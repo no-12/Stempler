@@ -9,6 +9,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -228,6 +230,31 @@ class ProfileScreenTest {
         compose.onNodeWithTag("confirm_date_picker").performClick()
         compose.onNodeWithTag("save_period").performClick()
         assertEquals(part.copy(validUntil = "2026-12-29"), savedPeriod)
+    }
+
+    @Test
+    fun `overtime paid out is entered in the period`() {
+        schedule = WorkSchedule(listOf(full, part))
+        showProfile("WORKING_TIME")
+        scrollTo("period_2").performClick()
+        compose.onNodeWithTag("period_paid_out").performScrollTo().performTextReplacement("-5")
+        compose.onNodeWithTag("save_period").assertIsNotEnabled()
+        compose.onNodeWithTag("period_paid_out").performScrollTo().performTextReplacement("12,5")
+        compose.onNodeWithTag("save_period").performClick()
+        val saved = part.copy(paidOutHours = 12.5)
+        assertEquals(saved, savedPeriod)
+
+        schedule = WorkSchedule(listOf(full, saved))
+        scrollTo("period_2")
+        compose.onNodeWithText("Ausgezahlt: 12,50 h", substring = true).assertExists()
+        scrollTo("add_period_button").performClick()
+        compose.onNodeWithTag("period_paid_out").performScrollTo().assert(hasText("12,5").not())
+        compose.onNodeWithText("Abbrechen").performClick()
+
+        scrollTo("period_2").performClick()
+        compose.onNodeWithTag("period_paid_out").performScrollTo().performTextReplacement("")
+        compose.onNodeWithTag("save_period").performClick()
+        assertEquals(part, savedPeriod)
     }
 
     @Test
