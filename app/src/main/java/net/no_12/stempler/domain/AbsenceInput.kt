@@ -15,6 +15,6 @@ data class AbsenceInput(
         val taken = existing.filter { it.type == type }.map { it.date }.toSet()
         return Dates.daysBetween(from, to)
             .filter { schedule.isWorkDay(it) && it !in taken }
-            .map { Absence(date = it, type = type, isHalfDay = isHalfDay, notes = notes) }
+            .map { Absence(date = it, type = type, isHalfDay = isHalfDay && type.canBeHalfDay, notes = notes) }
     }
 }
