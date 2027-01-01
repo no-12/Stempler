@@ -3,7 +3,9 @@ updates:
   - package-ecosystem: gradle
     directory: /
     schedule:
-      interval: monthly
+      interval: cron # "daily" leaves out the weekend
+      cronjob: "0 4 * * *"
+      timezone: Europe/Berlin
     commit-message:
       prefix: build
     groups:
@@ -21,7 +23,9 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
+      interval: cron # "daily" leaves out the weekend
+      cronjob: "0 4 * * *"
+      timezone: Europe/Berlin
     commit-message:
       prefix: ci
     groups:
