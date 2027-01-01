@@ -10,10 +10,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import java.util.Locale
+import net.no_12.stempler.R
 import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,7 +55,7 @@ fun EndDateField(
     date = endDate ?: startDate,
     onDateChange = { date -> onEndDateChange(date.takeIf { it != startDate }) },
     modifier = modifier,
-    displayText = if (endDate == null) "Wie Startdatum" else TimeUtils.formatShortDate(endDate)
+    displayText = if (endDate == null) stringResource(R.string.same_as_start) else TimeUtils.formatShortDate(endDate)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,7 +76,7 @@ fun TimeField(
         AppDialog(
             title = label,
             onDismiss = { showPicker = false },
-            confirmText = "OK",
+            confirmText = stringResource(R.string.ok),
             onConfirm = {
                 onTimeChange(String.format(Locale.ROOT, "%02d:%02d", state.hour, state.minute))
                 showPicker = false
@@ -108,7 +110,7 @@ private fun PickerField(
         Box(
             Modifier
                 .matchParentSize()
-                .clickable(onClickLabel = "$label ändern", role = Role.Button, onClick = onClick)
+                .clickable(onClickLabel = stringResource(R.string.change_named, label), role = Role.Button, onClick = onClick)
         )
     }
 }
@@ -119,7 +121,7 @@ fun <T> DropdownField(
     label: String,
     options: List<T>,
     selected: T,
-    optionLabel: (T) -> String,
+    optionLabel: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     testTag: String,
     optionTestTag: (T) -> String,

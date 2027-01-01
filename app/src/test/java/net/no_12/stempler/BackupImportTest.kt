@@ -111,7 +111,7 @@ class BackupImportTest {
         compose.runOnUiThread { viewModel.open(uri) }
         waitFor("confirm_import")
         compose.onNodeWithTag("confirm_import").performClick()
-        compose.waitUntil(20_000) { dates() == listOf("2026-06-01", "2026-06-02") }
+        compose.waitUntil(20_000) { dates() == listOf("2026-06-01", "2026-06-02") && !viewModel.uiState.value.isBusy }
 
         File(uri.path!!).writeText("Hallo")
         compose.runOnUiThread { viewModel.open(uri) }

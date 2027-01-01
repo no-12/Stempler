@@ -13,7 +13,6 @@ import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.location.LocationHelper
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.ui.Notifier
@@ -37,7 +36,7 @@ class SettingsViewModelTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, WorkDatabase::class.java).build()
-    private val repository = WorkRepository(db)
+    private val repository = testRepository(db)
     private val scope = CoroutineScope(Dispatchers.Main)
     private val notifier = Notifier(context)
     private val viewModel = SettingsViewModel(
@@ -119,6 +118,6 @@ class SettingsViewModelTest {
     fun `without NFC reading a tag says why it does not work`() {
         val problem = viewModel.startReadingTag(TagTarget.EditedLocation)
         assertNotNull(problem)
-        assertMessage(problem!!) { viewModel.startReadingTag(TagTarget.AnyPlace) }
+        assertMessage(problem!!.string) { viewModel.startReadingTag(TagTarget.AnyPlace) }
     }
 }

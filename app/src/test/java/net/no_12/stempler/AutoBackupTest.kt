@@ -7,6 +7,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
+import java.io.File
+import java.io.IOException
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -14,6 +19,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import net.no_12.stempler.data.backup.AutoBackup
+import net.no_12.stempler.data.backup.AutoBackupFailure
+import net.no_12.stempler.data.backup.AutoBackupSettings
+import net.no_12.stempler.data.backup.AutoBackupState
+import net.no_12.stempler.data.backup.BackupCopy
+import net.no_12.stempler.data.backup.BackupFile
+import net.no_12.stempler.data.backup.BackupFolder
+import net.no_12.stempler.data.backup.BackupWorker
+import net.no_12.stempler.data.backup.SecretStore
+import net.no_12.stempler.data.local.WorkDatabase
+import net.no_12.stempler.domain.SessionInput
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,22 +40,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import net.no_12.stempler.data.backup.AutoBackup
-import net.no_12.stempler.data.backup.AutoBackupSettings
-import net.no_12.stempler.data.backup.AutoBackupState
-import net.no_12.stempler.data.backup.BackupCopy
-import net.no_12.stempler.data.backup.BackupFile
-import net.no_12.stempler.data.backup.BackupFolder
-import net.no_12.stempler.data.backup.BackupWorker
-import net.no_12.stempler.data.backup.SecretStore
-import net.no_12.stempler.data.local.WorkDatabase
-import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.domain.SessionInput
-import java.io.File
-import java.io.IOException
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -54,7 +54,7 @@ class AutoBackupTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, WorkDatabase::class.java).build()
-    private val repository = WorkRepository(db)
+    private val repository = testRepository(db)
     private val files = BackupFile(context)
     private val folder = TestFolder(File(context.cacheDir, "Sicherung"))
     private val secrets = TestSecrets()
@@ -154,7 +154,7 @@ class AutoBackupTest {
         FolderProvider.isFull = true
         assertFalse(autoBackup.run())
         assertEquals(before, folder.names)
-        assertTrue(state.failure!!, "Speicher" in state.failure!!)
+        assertEquals(AutoBackupFailure.NOT_WRITTEN, state.failure)
         assertFalse(state.isOverdue(now()))
         day = day.plusDays(2)
         assertTrue(state.isOverdue(now()))
@@ -166,7 +166,7 @@ class AutoBackupTest {
 
         folder.directory.deleteRecursively()
         assertFalse(autoBackup.run())
-        assertTrue(state.failure!!, "Ordner" in state.failure!!)
+        assertEquals(AutoBackupFailure.FOLDER_UNREACHABLE, state.failure)
     }
 
     @Test
@@ -181,7 +181,7 @@ class AutoBackupTest {
         day = day.plusDays(1)
         changeData()
         assertFalse(autoBackup.run())
-        assertTrue(state.failure!!, "Passwort" in state.failure!!)
+        assertEquals(AutoBackupFailure.PASSWORD_UNREADABLE, state.failure)
         assertEquals(1, folder.names.size)
 
         secrets.isKeyLost = false
@@ -225,12 +225,14 @@ class AutoBackupTest {
     @Test
     fun `a damaged settings file does not keep the app from starting`() {
         val settings = AutoBackupSettings(context)
-        val state = AutoBackupState(true, "content://a", "x", listOf(BackupCopy("content://b", "2026-06-01")), 30, "h", 1, 2, "f")
+        val state = AutoBackupState(true, "content://a", "x", listOf(BackupCopy("content://b", "2026-06-01")), 30, "h", 1, 2, AutoBackupFailure.TOO_LARGE)
         settings.update { state }
         assertEquals(state, AutoBackupSettings(context).state.value)
         val file = File(context.noBackupFilesDir, "auto_backup.json")
         file.writeText(file.readText().replace("\"maxCopies\":30,", ""))
         assertEquals(state.copy(maxCopies = 7), AutoBackupSettings(context).state.value)
+        file.writeText(file.readText().replace("TOO_LARGE", "Die Datei ist zu groß."))
+        assertEquals(AutoBackupFailure.NOT_WRITTEN, AutoBackupSettings(context).state.value.failure)
         file.writeText("{")
         assertEquals(AutoBackupState(), AutoBackupSettings(context).state.value)
     }
@@ -257,7 +259,7 @@ class AutoBackupTest {
         autoBackup.enable(folder.uri, null)
         FolderProvider.isBroken = true
         assertFalse(autoBackup.run())
-        assertTrue(state.failure!!, "nicht geschrieben" in state.failure!!)
+        assertEquals(AutoBackupFailure.NOT_WRITTEN, state.failure)
         assertEquals(emptyList<String>(), folder.names)
     }
 

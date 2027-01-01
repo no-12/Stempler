@@ -3,6 +3,7 @@ package net.no_12.stempler
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import net.no_12.stempler.data.backup.InvalidBackupException
@@ -14,6 +15,7 @@ import net.no_12.stempler.data.model.CommuteTrips
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkSession
+import net.no_12.stempler.ui.text
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -22,7 +24,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -188,7 +189,7 @@ class WorkDatabaseMigrationTest {
         val db = WorkDatabase.buildDatabase(context, name)
         try {
             val error = assertThrows(InvalidBackupException::class.java) { runBlocking(Dispatchers.IO) { checkRawValues(db) } }
-            assertEquals("work_sessions, Nummer 7: ungültiger Wert in pauseDurationSeconds.", error.message)
+            assertEquals("work_sessions, Nummer 7: ungültiger Wert in pauseDurationSeconds.", error.problem.text.string)
         } finally {
             db.close()
         }

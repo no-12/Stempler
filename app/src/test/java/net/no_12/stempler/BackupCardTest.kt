@@ -16,7 +16,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import net.no_12.stempler.data.backup.AutoBackupFailure
+import net.no_12.stempler.data.backup.AutoBackupState
 import net.no_12.stempler.data.backup.BackupCopy
+import net.no_12.stempler.ui.components.AutoBackupActions
+import net.no_12.stempler.ui.components.BackupCard
+import net.no_12.stempler.ui.screens.BackupUiState
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -24,10 +29,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import net.no_12.stempler.data.backup.AutoBackupState
-import net.no_12.stempler.ui.components.AutoBackupActions
-import net.no_12.stempler.ui.components.BackupCard
-import net.no_12.stempler.ui.screens.BackupUiState
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "de-w320dp-h470dp") // text fields in dialogs never settle otherwise
@@ -82,12 +83,12 @@ class BackupCardTest {
 
         state = BackupUiState(
             autoBackup = AutoBackupState(
-                isEnabled = true, folder = "content://a/tree/primary%3ADokumente%2FStempler", failure = "Der Ordner ist weg."
+                isEnabled = true, folder = "content://a/tree/primary%3ADokumente%2FStempler", failure = AutoBackupFailure.FOLDER_UNREACHABLE
             )
         )
         compose.onNodeWithTag("auto_backup_status").assertTextContains("Zuletzt gesichert: noch nie", substring = true)
         compose.onNodeWithTag("auto_backup_status").assertTextContains("Ordner: Dokumente/Stempler", substring = true)
-        compose.onNodeWithTag("auto_backup_failure").assertTextContains("Der Ordner ist weg.", substring = true)
+        compose.onNodeWithTag("auto_backup_failure").assertTextContains("Der Ordner ist nicht erreichbar.", substring = true)
         clickInCard("back_up_now")
         clickInCard("change_backup_folder")
         clickInCard("change_backup_password")

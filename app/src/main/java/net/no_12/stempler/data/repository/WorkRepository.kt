@@ -7,12 +7,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
-import net.no_12.stempler.data.model.Transport
-import net.no_12.stempler.data.local.WorkDatabase
+import net.no_12.stempler.data.StoredTexts
 import net.no_12.stempler.data.backup.SqlDump
+import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.BackupData
 import net.no_12.stempler.data.model.RoadDistance
+import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.UserProfile
 import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkLocation
@@ -55,7 +56,9 @@ sealed interface TagScanResult {
     data object UnknownTag : TagScanResult
 }
 
-class WorkRepository(private val db: WorkDatabase) {
+enum class DeletedLocation { REMOVED, ARCHIVED, KEPT_AS_HOME, KEPT_AS_LAST }
+
+class WorkRepository(private val db: WorkDatabase, private val texts: StoredTexts) {
     private val sessionDao = db.workSessionDao()
     private val absenceDao = db.absenceDao()
     private val profileDao = db.userProfileDao()
@@ -91,8 +94,8 @@ class WorkRepository(private val db: WorkDatabase) {
         if (periodDao.getPeriods().isEmpty()) periodDao.savePeriod(WorkPeriod())
 
         if (locationDao.getAllLocationsList().none { !it.isArchived }) {
-            locationDao.saveLocation(WorkLocation(name = "Zuhause", isHome = true))
-            locationDao.saveLocation(WorkLocation(name = "Büro"))
+            locationDao.saveLocation(WorkLocation(name = texts.home, isHome = true))
+            locationDao.saveLocation(WorkLocation(name = texts.office))
         }
 
         profileDao.getProfile() ?: UserProfile().also { profileDao.insertOrUpdateProfile(it) }
@@ -100,7 +103,7 @@ class WorkRepository(private val db: WorkDatabase) {
 
     suspend fun exportDump(): String {
         ensureDefaultLocationsAndProfile()
-        return SqlDump.write(db, Dates.today())
+        return SqlDump.write(db, Dates.today(), texts)
     }
 
     suspend fun replaceAll(data: BackupData) = db.withTransaction {
@@ -187,10 +190,20 @@ class WorkRepository(private val db: WorkDatabase) {
         return copy(homeId = if (isAtHome) null else homeId ?: locations.currentHome()?.id)
     }
 
-    suspend fun deleteLocation(location: WorkLocation): Boolean = db.withTransaction {
-        val isUsed = sessionDao.isLocationUsed(location.id)
-        if (isUsed) locationDao.archive(location.id) else locationDao.deleteLocation(location)
-        isUsed
+    /** Distances need the home, so it can only be replaced. A used location is archived, because its entries keep it. */
+    suspend fun deleteLocation(location: WorkLocation): DeletedLocation = db.withTransaction {
+        when {
+            location.isHome -> DeletedLocation.KEPT_AS_HOME
+            getActiveLocations().none { it.id != location.id } -> DeletedLocation.KEPT_AS_LAST
+            sessionDao.isLocationUsed(location.id) -> {
+                locationDao.archive(location.id)
+                DeletedLocation.ARCHIVED
+            }
+            else -> {
+                locationDao.deleteLocation(location)
+                DeletedLocation.REMOVED
+            }
+        }
     }
 
     /** Returns null if a session is already running. An entry that covers the current time ends now. */

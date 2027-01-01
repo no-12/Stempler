@@ -1,18 +1,21 @@
 package net.no_12.stempler
 
-import org.xmlpull.v1.XmlPullParser
-import android.nfc.tech.NfcV
-import android.nfc.tech.NfcF
-import android.nfc.tech.NfcB
-import android.nfc.tech.NfcA
-import android.content.pm.PackageManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.nfc.NfcAdapter
+import android.nfc.tech.NfcA
+import android.nfc.tech.NfcB
+import android.nfc.tech.NfcF
+import android.nfc.tech.NfcV
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import net.no_12.stempler.data.local.WorkDatabase
+import net.no_12.stempler.data.model.UserProfile
+import net.no_12.stempler.nfc.NfcScanComponent
+import net.no_12.stempler.nfc.scannedTagUid
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -23,18 +26,14 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import net.no_12.stempler.data.local.WorkDatabase
-import net.no_12.stempler.data.model.UserProfile
-import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.nfc.NfcScanComponent
-import net.no_12.stempler.nfc.scannedTagUid
+import org.xmlpull.v1.XmlPullParser
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class NfcScanActivityTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val repository by lazy { WorkRepository(WorkDatabase.getDatabase(context)) }
+    private val repository by lazy { testRepository(WorkDatabase.getDatabase(context)) }
 
     @get:Rule
     val freshDatabase = FreshDatabaseRule()

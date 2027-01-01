@@ -5,6 +5,7 @@ import android.nfc.NfcAdapter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import net.no_12.stempler.R
 
 sealed interface TagTarget {
     data object AnyPlace : TagTarget
@@ -19,11 +20,11 @@ class TagReader(private val context: Context) {
     private val _reading = MutableStateFlow(TagReading())
     val reading: StateFlow<TagReading> = _reading.asStateFlow()
 
-    fun start(target: TagTarget): String? {
+    fun start(target: TagTarget): UiText? {
         val adapter = NfcAdapter.getDefaultAdapter(context)
         return when {
-            adapter == null -> "Dieses Gerät unterstützt kein NFC"
-            !adapter.isEnabled -> "Bitte zuerst NFC in den Android-Einstellungen einschalten"
+            adapter == null -> textOf(R.string.nfc_missing)
+            !adapter.isEnabled -> textOf(R.string.nfc_off)
             else -> {
                 _reading.value = _reading.value.copy(target = target)
                 null

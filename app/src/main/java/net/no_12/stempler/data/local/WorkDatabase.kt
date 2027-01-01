@@ -6,9 +6,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
-import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.RoadDistance
+import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.UserProfile
 import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkLocation
@@ -18,10 +18,10 @@ import net.no_12.stempler.data.model.WorkSession
 /** Room stores all other enums by their name. */
 class Converters {
     @TypeConverter
-    fun fromTransport(transport: Transport?): String? = transport?.displayName
+    fun fromTransport(transport: Transport?): String? = transport?.storedName
 
     @TypeConverter
-    fun toTransport(value: String?): Transport? = Transport.entries.firstOrNull { it.displayName == value }
+    fun toTransport(value: String?): Transport? = Transport.entries.firstOrNull { it.storedName == value }
 }
 
 /** Every new version needs a migration, see "Datenbank ändern" in README.md. */

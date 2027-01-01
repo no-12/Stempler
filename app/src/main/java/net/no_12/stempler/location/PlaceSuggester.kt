@@ -16,11 +16,8 @@ import net.no_12.stempler.location.LocationHelper.Companion.isPrecise
 sealed interface DevicePlace {
     data class Known(val location: WorkLocation) : DevicePlace
 
-    enum class Unknown(val reason: String) : DevicePlace {
-        NOT_NEARBY("Kein Arbeitsort in der Nähe"),
-        NO_POSITION("Standort nicht bestimmbar"),
-        IMPRECISE("Standort zu ungenau"),
-        NO_PERMISSION("Standort nicht freigegeben");
+    enum class Unknown : DevicePlace {
+        NOT_NEARBY, NO_POSITION, IMPRECISE, NO_PERMISSION;
 
         val isUndetermined: Boolean get() = this == NO_POSITION || this == IMPRECISE
     }

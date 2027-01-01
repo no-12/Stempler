@@ -17,9 +17,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import net.no_12.stempler.R
 import net.no_12.stempler.data.backup.BackupCrypto
 
 // Deliberately not saveable: Android would write typed passwords to the disk.
@@ -47,19 +49,19 @@ fun ChoosePasswordDialog(
         hasChanges = password.isNotEmpty()
     ) {
         Text(text)
-        SwitchRow("Mit Passwort schützen", isProtected, { isProtected = it }, testTag = "use_password")
+        SwitchRow(stringResource(R.string.password_use), isProtected, { isProtected = it }, testTag = "use_password")
         if (isProtected) {
             PasswordField(
-                password, { password = it }, "Passwort", "new_password",
-                error = "Mindestens ${BackupCrypto.MIN_PASSWORD_LENGTH} Zeichen".takeIf { password.isNotEmpty() && isTooShort }
+                password, { password = it }, stringResource(R.string.password), "new_password",
+                error = stringResource(R.string.password_too_short, BackupCrypto.MIN_PASSWORD_LENGTH).takeIf { password.isNotEmpty() && isTooShort }
             )
             PasswordField(
-                repetition, { repetition = it }, "Passwort wiederholen", "repeat_password",
-                error = "Stimmt nicht überein".takeIf { repetition.isNotEmpty() && repetition != password }
+                repetition, { repetition = it }, stringResource(R.string.password_repeat), "repeat_password",
+                error = stringResource(R.string.password_mismatch).takeIf { repetition.isNotEmpty() && repetition != password }
             )
-            ErrorText("Bewahre das Passwort sicher auf. Ohne es ist die Datei verloren, niemand kann sie wiederherstellen.")
+            ErrorText(stringResource(R.string.password_warning))
         } else {
-            HintText("Jeder mit Zugriff auf die Datei kann sie lesen, auch Krankheitstage, Notizen und Standorte.")
+            HintText(stringResource(R.string.password_none_hint))
         }
     }
 }
@@ -68,16 +70,16 @@ fun ChoosePasswordDialog(
 fun EnterPasswordDialog(isWrong: Boolean, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var password by remember { mutableStateOf("") }
     AppDialog(
-        title = "Datei ist verschlüsselt",
+        title = stringResource(R.string.encrypted_title),
         onDismiss = onDismiss,
-        confirmText = "Öffnen",
+        confirmText = stringResource(R.string.open),
         onConfirm = { onConfirm(password) },
         confirmEnabled = password.isNotEmpty(),
         confirmTestTag = "confirm_password"
     ) {
         PasswordField(
-            password, { password = it }, "Passwort", "password",
-            error = "Passwort falsch oder Datei beschädigt".takeIf { isWrong && password.isEmpty() }
+            password, { password = it }, stringResource(R.string.password), "password",
+            error = stringResource(R.string.password_wrong).takeIf { isWrong && password.isEmpty() }
         )
     }
 }
@@ -98,7 +100,7 @@ private fun PasswordField(value: String, onValueChange: (String) -> Unit, label:
             IconButton(onClick = { isVisible = !isVisible }) {
                 Icon(
                     if (isVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                    contentDescription = if (isVisible) "Passwort verbergen" else "Passwort anzeigen"
+                    contentDescription = if (isVisible) stringResource(R.string.password_hide) else stringResource(R.string.password_show)
                 )
             }
         },

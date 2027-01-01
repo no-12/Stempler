@@ -7,6 +7,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import net.no_12.stempler.data.local.WorkDatabase
+import net.no_12.stempler.data.model.Transport
+import net.no_12.stempler.data.model.WorkPeriod
+import net.no_12.stempler.data.model.WorkSession
+import net.no_12.stempler.data.repository.TagScanResult
+import net.no_12.stempler.domain.findOverlap
+import net.no_12.stempler.ui.movedMessages
+import net.no_12.stempler.ui.shortenedMessages
+import net.no_12.stempler.util.localDateTime
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,16 +26,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import net.no_12.stempler.data.model.WorkPeriod
-import net.no_12.stempler.data.model.Transport
-import net.no_12.stempler.data.local.WorkDatabase
-import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.data.repository.TagScanResult
-import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.ui.movedMessages
-import net.no_12.stempler.ui.shortenedMessages
-import net.no_12.stempler.domain.findOverlap
-import net.no_12.stempler.util.localDateTime
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -36,7 +35,7 @@ class TagScanTest {
         ApplicationProvider.getApplicationContext<Context>(),
         WorkDatabase::class.java
     ).build()
-    private val repository = WorkRepository(db)
+    private val repository = testRepository(db)
 
     @After
     fun tearDown() = db.close()
@@ -146,12 +145,12 @@ class TagScanTest {
         assertEquals(20 * 60, shortened.pauseDurationSeconds)
         assertEquals(setOf(before, later), others.map { it.id }.toSet())
         assertTrue(sessions().containsAll(others))
-        assertTrue(started.shortenedMessages().startsWith("\nEintrag ab "))
+        assertTrue(started.shortenedMessages().single().string.startsWith("Eintrag ab "))
 
         repository.stopWork()
         val next = repository.startWork(locationId("Büro"))!!
         assertTrue(next.shortened.isEmpty())
-        assertEquals("", next.shortenedMessages())
+        assertEquals(emptyList<Any>(), next.shortenedMessages())
     }
 
     @Test
@@ -367,8 +366,8 @@ class TagScanTest {
         assertEquals(listOf(end, end, 0, "n-300"), stored(within).let { listOf(it.startTimeMillis, it.endTimeMillis, it.pauseDurationSeconds, it.notes) })
         assertEquals(end to beyond.endTimeMillis, stored(beyond).let { it.startTimeMillis to it.endTimeMillis })
         assertTrue(sessions().all { it.findOverlap(sessions(), end) == null })
-        val messages = stopped.movedMessages().lines()
-        assertTrue("$messages", messages[1].endsWith("zählt nicht mehr, du warst eingestempelt") && " beginnt jetzt um " in messages[2])
+        val messages = stopped.movedMessages().map { it.string }
+        assertTrue("$messages", messages[0].endsWith("zählt nicht mehr, du warst eingestempelt") && " beginnt jetzt um " in messages[1])
 
         assertTrue(repository.undoStop(stopped))
         assertEquals(all.toSet(), sessions().toSet())

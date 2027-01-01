@@ -5,6 +5,13 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import net.no_12.stempler.data.local.WorkDatabase
+import net.no_12.stempler.data.model.AbsenceType
+import net.no_12.stempler.data.model.VacationAdjustment
+import net.no_12.stempler.data.model.WorkLocation
+import net.no_12.stempler.data.model.WorkPeriod
+import net.no_12.stempler.data.model.WorkSession
+import net.no_12.stempler.domain.AbsenceInput
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,14 +20,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import net.no_12.stempler.domain.AbsenceInput
-import net.no_12.stempler.data.model.AbsenceType
-import net.no_12.stempler.data.local.WorkDatabase
-import net.no_12.stempler.data.model.WorkLocation
-import net.no_12.stempler.data.model.VacationAdjustment
-import net.no_12.stempler.data.model.WorkPeriod
-import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.data.repository.WorkRepository
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -30,7 +29,7 @@ class WorkPeriodRepositoryTest {
         ApplicationProvider.getApplicationContext<Context>(),
         WorkDatabase::class.java
     ).build()
-    private val repository = WorkRepository(db)
+    private val repository = testRepository(db)
 
     @After
     fun tearDown() = db.close()

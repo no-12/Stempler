@@ -11,8 +11,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import net.no_12.stempler.R
 
 @Composable
 fun SettingsListCard(
@@ -34,7 +36,7 @@ fun SettingsListCard(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Neu")
+                Text(stringResource(R.string.new_item))
             }
         }
     ) {
@@ -120,7 +122,7 @@ fun DeleteSettingDialog(title: String, text: String, onConfirm: () -> Unit, onDi
     AppDialog(
         title = title,
         onDismiss = onDismiss,
-        confirmText = "Löschen",
+        confirmText = stringResource(R.string.delete),
         onConfirm = onConfirm,
         isDestructive = true,
         confirmTestTag = confirmTestTag

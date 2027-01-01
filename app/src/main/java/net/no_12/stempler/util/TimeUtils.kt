@@ -11,10 +11,6 @@ import kotlin.math.roundToInt
 
 object TimeUtils {
 
-    // java.time abbreviates differently depending on the Android version ("Mo.")
-    private val DAYS_OF_WEEK = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
-    private val MONTHS = listOf("Jan", "Feb", "März", "Apr", "Mai", "Juni", "Juli", "Aug", "Sep", "Okt", "Nov", "Dez")
-
     private val time = formatter("HH:mm")
     private val date = formatter("dd.MM.yyyy")
     private val shortDate = formatter("dd.MM.yy")
@@ -44,10 +40,6 @@ object TimeUtils {
 
     fun formatMonth(month: YearMonth): String = this.month.format(month)
 
-    fun formatMonthName(month: YearMonth): String = MONTHS[month.monthValue - 1]
-
-    fun formatDayOfWeek(date: String): String = DAYS_OF_WEEK[LocalDate.parse(date).dayOfWeek.value - 1]
-
     fun formatDuration(totalMinutes: Int): String {
         val hours = totalMinutes / 60
         val mins = totalMinutes % 60
@@ -69,11 +61,6 @@ object TimeUtils {
     /** E.g. "27,5" */
     fun formatNumber(value: Double): String = formatDecimal(value, maxDecimals = 2)
 
-    /** E.g. "1 Tag" or "27,5 Tage" */
-    fun formatDays(days: Double): String = "${formatNumber(days)} ${if (days == 1.0) "Tag" else "Tage"}"
-
-    fun formatDays(days: Int): String = formatDays(days.toDouble())
-
     /** Not rounded, so that saving an untouched field keeps the value. */
     fun formatForInput(value: Double): String = formatDecimal(value, maxDecimals = 12)
 
@@ -84,14 +71,6 @@ object TimeUtils {
         return csv.split(",")
             .mapNotNull { it.trim().toIntOrNull() }
             .toSet()
-    }
-
-    fun formatWorkDaysSummary(daysSet: Set<Int>): String {
-        val days = daysSet.filter { it in 1..7 }.sorted()
-        fun name(day: Int) = DAYS_OF_WEEK[day - 1]
-        val isRange = days.size > 2 && days.last() - days.first() == days.size - 1
-        return if (isRange) "${name(days.first())}–${name(days.last())}"
-        else days.joinToString(", ") { name(it) }
     }
 }
 

@@ -1,22 +1,28 @@
 package net.no_12.stempler.domain
 
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.temporal.TemporalAdjusters
+import java.util.concurrent.ConcurrentHashMap
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.FederalState
 import net.no_12.stempler.data.model.FederalState.*
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.Dates
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.YearMonth
-import java.time.temporal.TemporalAdjusters
-import java.util.concurrent.ConcurrentHashMap
+
+enum class Holiday {
+    NEW_YEAR, EPIPHANY, WOMENS_DAY, GOOD_FRIDAY, EASTER_SUNDAY, EASTER_MONDAY, LABOUR_DAY, LIBERATION_DAY, ASCENSION, WHIT_SUNDAY,
+    WHIT_MONDAY, CORPUS_CHRISTI, UPRISING_DAY, ASSUMPTION, CHILDRENS_DAY, GERMAN_UNITY, REFORMATION, ALL_SAINTS, REPENTANCE,
+    CHRISTMAS_DAY, SECOND_CHRISTMAS_DAY
+}
 
 data class CalendarDay(
     val date: String,
     val dayOfWeek: Int, // 1 = Monday .. 7 = Sunday
     val isRegularWorkDay: Boolean, // also on public holidays
-    val holiday: String?,
+    val holiday: Holiday?,
     val absences: List<Absence>,
     val workedMinutes: Int?,
     val isPlaceUnknown: Boolean
@@ -93,12 +99,12 @@ object WorkBalance {
         absenceDays(listOf(absence) + others.filter { it.type != absence.type }, absence.type, schedule, absence.date, absence.date)
 
     /** Without holidays that only apply to some municipalities. */
-    fun publicHolidays(year: Int, state: FederalState? = null): Map<String, String> =
+    fun publicHolidays(year: Int, state: FederalState? = null): Map<String, Holiday> =
         holidayCache.getOrPut(year to state) { calculatePublicHolidays(year, state) }
 
-    private val holidayCache = ConcurrentHashMap<Pair<Int, FederalState?>, Map<String, String>>()
+    private val holidayCache = ConcurrentHashMap<Pair<Int, FederalState?>, Map<String, Holiday>>()
 
-    private fun calculatePublicHolidays(year: Int, state: FederalState?): Map<String, String> {
+    private fun calculatePublicHolidays(year: Int, state: FederalState?): Map<String, Holiday> {
         // Gregorian Easter algorithm (Meeus/Jones/Butcher)
         val a = year % 19
         val b = year / 100
@@ -115,34 +121,34 @@ object WorkBalance {
         fun easterPlus(days: Long) = easter.plusDays(days).toString()
 
         return buildMap {
-            put(date(1, 1), "Neujahr")
-            put(easterPlus(-2), "Karfreitag")
-            put(easterPlus(1), "Ostermontag")
-            put(date(5, 1), "Tag der Arbeit")
-            put(easterPlus(39), "Christi Himmelfahrt")
-            put(easterPlus(50), "Pfingstmontag")
-            put(date(10, 3), "Tag der Deutschen Einheit")
-            put(date(12, 25), "1. Weihnachtstag")
-            put(date(12, 26), "2. Weihnachtstag")
+            put(date(1, 1), Holiday.NEW_YEAR)
+            put(easterPlus(-2), Holiday.GOOD_FRIDAY)
+            put(easterPlus(1), Holiday.EASTER_MONDAY)
+            put(date(5, 1), Holiday.LABOUR_DAY)
+            put(easterPlus(39), Holiday.ASCENSION)
+            put(easterPlus(50), Holiday.WHIT_MONDAY)
+            put(date(10, 3), Holiday.GERMAN_UNITY)
+            put(date(12, 25), Holiday.CHRISTMAS_DAY)
+            put(date(12, 26), Holiday.SECOND_CHRISTMAS_DAY)
 
-            if (state in setOf(BW, BY, ST)) put(date(1, 6), "Heilige Drei Könige")
-            if ((state == BE && year >= 2019) || (state == MV && year >= 2023)) put(date(3, 8), "Internationaler Frauentag")
+            if (state in setOf(BW, BY, ST)) put(date(1, 6), Holiday.EPIPHANY)
+            if ((state == BE && year >= 2019) || (state == MV && year >= 2023)) put(date(3, 8), Holiday.WOMENS_DAY)
             if (state == BB) {
-                put(easterPlus(0), "Ostersonntag")
-                put(easterPlus(49), "Pfingstsonntag")
+                put(easterPlus(0), Holiday.EASTER_SUNDAY)
+                put(easterPlus(49), Holiday.WHIT_SUNDAY)
             }
-            if (state in setOf(BW, BY, HE, NW, RP, SL)) put(easterPlus(60), "Fronleichnam")
-            if (state == SL) put(date(8, 15), "Mariä Himmelfahrt")
-            if (state == TH && year >= 2019) put(date(9, 20), "Weltkindertag")
+            if (state in setOf(BW, BY, HE, NW, RP, SL)) put(easterPlus(60), Holiday.CORPUS_CHRISTI)
+            if (state == SL) put(date(8, 15), Holiday.ASSUMPTION)
+            if (state == TH && year >= 2019) put(date(9, 20), Holiday.CHILDRENS_DAY)
             if (
                 state in setOf(BB, MV, SN, ST, TH) || (state in setOf(HB, HH, NI, SH) && year >= 2018) ||
                 year == 2017 // everywhere, for the 500th anniversary
-            ) put(date(10, 31), "Reformationstag")
-            if (state in setOf(BW, BY, NW, RP, SL)) put(date(11, 1), "Allerheiligen")
-            if (state == SN) put(repentanceDay(year), "Buß- und Bettag")
+            ) put(date(10, 31), Holiday.REFORMATION)
+            if (state in setOf(BW, BY, NW, RP, SL)) put(date(11, 1), Holiday.ALL_SAINTS)
+            if (state == SN) put(repentanceDay(year), Holiday.REPENTANCE)
 
-            if (state == BE && year == 2025) put(date(5, 8), "Tag der Befreiung")
-            if (state == BE && year == 2028) put(date(6, 17), "Jahrestag des Volksaufstands")
+            if (state == BE && year == 2025) put(date(5, 8), Holiday.LIBERATION_DAY)
+            if (state == BE && year == 2028) put(date(6, 17), Holiday.UPRISING_DAY)
         }
     }
 

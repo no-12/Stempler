@@ -2,14 +2,16 @@ package net.no_12.stempler.data.backup
 
 import android.content.Context
 import android.util.AtomicFile
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
-import java.io.File
-import java.io.IOException
+
+enum class AutoBackupFailure { FOLDER_UNREACHABLE, PASSWORD_UNREADABLE, TOO_LARGE, NOT_WRITTEN, NOT_READ }
 
 data class BackupCopy(val uri: String, val date: String)
 
@@ -26,7 +28,7 @@ data class AutoBackupState(
     val contentHash: String? = null,
     val enabledAt: Long = 0,
     val lastSuccess: Long? = null,
-    val failure: String? = null
+    val failure: AutoBackupFailure? = null
 ) {
     fun isOverdue(now: Long): Boolean =
         isEnabled && failure != null && now - (lastSuccess ?: enabledAt) >= OVERDUE_AFTER_MILLIS
@@ -78,7 +80,7 @@ class AutoBackupSettings(context: Context) {
         .put("contentHash", state.contentHash)
         .put("enabledAt", state.enabledAt)
         .put("lastSuccess", state.lastSuccess)
-        .put("failure", state.failure)
+        .put("failure", state.failure?.name)
 
     private fun fromJson(json: JSONObject): AutoBackupState {
         fun text(key: String): String? = if (json.isNull(key)) null else json.getString(key)
@@ -92,7 +94,10 @@ class AutoBackupSettings(context: Context) {
             contentHash = text("contentHash"),
             enabledAt = json.getLong("enabledAt"),
             lastSuccess = if (json.isNull("lastSuccess")) null else json.getLong("lastSuccess"),
-            failure = text("failure")
+            failure = text("failure")?.let { name ->
+                // Older files contain a message instead. The next run replaces it.
+                AutoBackupFailure.entries.firstOrNull { it.name == name } ?: AutoBackupFailure.NOT_WRITTEN
+            }
         )
     }
 }

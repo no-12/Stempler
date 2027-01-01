@@ -2,14 +2,38 @@ package net.no_12.stempler.data.backup
 
 import android.database.Cursor
 import androidx.room.withTransaction
+import net.no_12.stempler.data.StoredTexts
 import net.no_12.stempler.data.local.DATABASE_VERSION
 import net.no_12.stempler.data.local.WorkDatabase
-import net.no_12.stempler.data.model.UNKNOWN_PLACE
-import net.no_12.stempler.data.model.WorkLocation
-import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.util.TimeUtils
 
-class InvalidBackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
+sealed interface BackupProblem {
+    data object NotABackup : BackupProblem
+    data object Incomplete : BackupProblem
+    data object Damaged : BackupProblem
+    data object Unreadable : BackupProblem
+    data object TooLarge : BackupProblem
+    data object NewerVersion : BackupProblem
+    data object WrongStructure : BackupProblem
+    data object SeveralRunningSessions : BackupProblem
+    data object SamePeriodStart : BackupProblem
+    data object SeveralHomes : BackupProblem
+    data object SameLocationName : BackupProblem
+    data class InEntry(val table: String, val id: String, val problem: EntryProblem) : BackupProblem
+}
+
+sealed interface EntryProblem {
+    data class InvalidValue(val column: String) : EntryProblem
+    data class UnknownValue(val column: String) : EntryProblem
+    data object InvalidDate : EntryProblem
+    data object EndBeforeStart : EntryProblem
+    data object InvalidPaidOutHours : EntryProblem
+    data object InvalidExpiry : EntryProblem
+    data object InvalidWorkDays : EntryProblem
+    data object MissingPeriod : EntryProblem
+    data object MissingLocation : EntryProblem
+}
+
+class InvalidBackupException(val problem: BackupProblem, cause: Throwable? = null) : Exception("$problem", cause)
 
 class SqlDump private constructor(val version: Int, val statements: List<String>) {
 
@@ -37,11 +61,11 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
         /** A backslash, followed by another one or the code of a character. Any other backslash is an error. */
         private val UNISTR_ESCAPE = Regex("\\\\(?:\\\\|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|\\+([0-9a-fA-F]{6})|([0-9a-fA-F]{4}))?")
 
-        suspend fun write(db: WorkDatabase, date: String): String = db.withTransaction {
+        suspend fun write(db: WorkDatabase, date: String, texts: StoredTexts): String = db.withTransaction {
             val data = db.backupDao().readAll()
-            val comments = data.sessions.associate { it.id to describe(it, data.locations) }
+            val comments = data.sessions.associate { it.id to texts.describe(it, data.locations) }
             buildString {
-                append(header(date))
+                append(texts.dumpHeader(date))
                 append("PRAGMA user_version = $DATABASE_VERSION;\nBEGIN TRANSACTION;\n")
                 TABLES.forEach { table ->
                     append("\n")
@@ -60,36 +84,6 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
                 }
                 append("\nCOMMIT;\n")
             }
-        }
-
-        private fun header(date: String) = """
-            -- Stempler: alle Daten, exportiert am ${TimeUtils.formatDateDisplay(date)}
-            -- Zum Wiederherstellen in der App: Einstellungen > Datensicherung > Importieren
-            --
-            -- work_locations        Arbeitsorte und Zuhause (isHome = 1)
-            -- road_distances        Straßenstrecke zwischen Zuhause und Arbeitsort in km
-            -- work_periods          Vereinbarte Arbeitszeit, Urlaub und Bundesland ab einem Datum (validFrom), auf Wunsch bis validUntil. paidOutHours: ausgezahlte Überstunden.
-            --                       Mit isNewEmployer = 1 beginnt der Resturlaub an diesem Tag bei null.
-            -- work_sessions         Arbeitszeiten. Zeiten (...Millis) in Millisekunden seit 1.1.1970 UTC,
-            --                       hinter jedem Eintrag steht die Ortszeit. Ohne locationId ist der Ort unbekannt.
-            -- absences              Urlaub, Krankheit und Sonderurlaub
-            -- vacation_adjustments  Zusätzliche Urlaubstage je Zeitraum und Jahr
-            -- user_profile          Einstellungen für neue Einträge
-            -- Wochentage: 1 = Montag bis 7 = Sonntag. Ja/Nein: 1/0.
-
-        """.trimIndent()
-
-        private fun describe(session: WorkSession, locations: List<WorkLocation>): String {
-            fun time(millis: Long) = "${TimeUtils.formatDate(millis)} ${TimeUtils.formatTime(millis)}"
-            val end = session.endTimeMillis
-            val endText = when {
-                end == null -> "läuft"
-                TimeUtils.formatDate(end) == TimeUtils.formatDate(session.startTimeMillis) -> "bis ${TimeUtils.formatTime(end)}"
-                else -> "bis ${time(end)}"
-            }
-            val place = locations.firstOrNull { it.id == session.locationId }?.label ?: UNKNOWN_PLACE
-            // A line break would end the comment
-            return "${time(session.startTimeMillis)} $endText, $place".replace(Regex("[\\r\\n]+"), " ")
         }
 
         private fun literal(row: Cursor, column: Int): String = when (row.getType(column)) {
@@ -111,11 +105,11 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
                     BEGIN.matches(statement) -> isOpen = true
                     COMMIT.matches(statement) -> isOpen = false
                     else -> version = VERSION.matchEntire(statement)?.groupValues?.get(1)?.toInt()
-                        ?: throw InvalidBackupException("Das ist keine Sicherung von Stempler.")
+                        ?: throw InvalidBackupException(BackupProblem.NotABackup)
                 }
             }
-            if (isOpen) throw InvalidBackupException("Die Sicherung ist unvollständig.")
-            if (accepted.isEmpty()) throw InvalidBackupException("Das ist keine Sicherung von Stempler.")
+            if (isOpen) throw InvalidBackupException(BackupProblem.Incomplete)
+            if (accepted.isEmpty()) throw InvalidBackupException(BackupProblem.NotABackup)
             // Dumps of other programs lack the version
             return SqlDump(version ?: DATABASE_VERSION, accepted)
         }
@@ -123,7 +117,7 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
         private fun literalEnd(text: String, start: Int): Int {
             var end = text.indexOf('\'', start)
             while (end >= 0 && text.getOrNull(end + 1) == '\'') end = text.indexOf('\'', end + 2)
-            if (end < 0) throw InvalidBackupException("Die Sicherung ist unvollständig.")
+            if (end < 0) throw InvalidBackupException(BackupProblem.Incomplete)
             return end
         }
 
@@ -132,7 +126,7 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
             val code = match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.toLongOrNull(16)
             when {
                 match.value == "\\\\" -> "\\"
-                code == null || code !in 1..Character.MAX_CODE_POINT -> throw InvalidBackupException("Die Sicherung ist beschädigt.")
+                code == null || code !in 1..Character.MAX_CODE_POINT -> throw InvalidBackupException(BackupProblem.Damaged)
                 else -> String(Character.toChars(code.toInt())).replace("'", "''")
             }
         }
@@ -148,14 +142,14 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
                     text.startsWith("unistr('", i, ignoreCase = true) -> {
                         val start = i + "unistr('".length
                         val end = literalEnd(text, start)
-                        if (text.getOrNull(end + 1) != ')') throw InvalidBackupException("Die Sicherung ist beschädigt.")
+                        if (text.getOrNull(end + 1) != ')') throw InvalidBackupException(BackupProblem.Damaged)
                         current.append('\'').append(decodeUnistr(text.substring(start, end))).append('\'')
                         i = end + 2
                     }
                     c == '\'' || c == '"' || c == '`' -> {
                         // A doubled quote stands for itself and is read as the end and a new start
                         val end = text.indexOf(c, i + 1)
-                        if (end < 0) throw InvalidBackupException("Die Sicherung ist unvollständig.")
+                        if (end < 0) throw InvalidBackupException(BackupProblem.Incomplete)
                         current.append(text, i, end + 1)
                         i = end + 1
                     }
@@ -174,7 +168,7 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
             }
             if (current.isNotBlank()) {
                 throw InvalidBackupException(
-                    if (statements.isEmpty()) "Das ist keine Sicherung von Stempler." else "Die Sicherung ist unvollständig."
+                    if (statements.isEmpty()) BackupProblem.NotABackup else BackupProblem.Incomplete
                 )
             }
             return statements.filter { it.isNotEmpty() }

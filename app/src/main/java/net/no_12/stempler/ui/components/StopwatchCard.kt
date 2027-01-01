@@ -1,7 +1,5 @@
 package net.no_12.stempler.ui.components
 
-import net.no_12.stempler.ui.SettingsPage
-import net.no_12.stempler.ui.LocalOpenSettings
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,18 +19,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import net.no_12.stempler.data.model.UNKNOWN_PLACE
+import java.util.Locale
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.location.DevicePlace
+import net.no_12.stempler.ui.LocalOpenSettings
+import net.no_12.stempler.ui.SettingsPage
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.nameWith
+import net.no_12.stempler.ui.reason
 import net.no_12.stempler.ui.screens.TimeTrackingUiState
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.TimeUtils
-import java.util.Locale
 
 /** @param chosenLocationId wins over the position, null to use the position */
 @Composable
@@ -117,13 +121,13 @@ private fun StatusBadge(session: WorkSession?, locations: List<WorkLocation>, is
                 modifier = Modifier.size(16.dp)
             )
             val statusPlace = locations.firstOrNull { it.id == session?.locationId }
-                ?.nameWith(session?.transportation)
-                ?: if (isLocating) LOCATING_TEXT else UNKNOWN_PLACE
+                ?.nameWith(session?.transportation)?.asString()
+                ?: stringResource(if (isLocating) R.string.locating else R.string.unknown_place)
             Text(
                 text = when {
-                    isRunning -> "Arbeit läuft: $statusPlace"
-                    isPaused -> "Pause läuft"
-                    else -> "Nicht eingestempelt"
+                    isRunning -> stringResource(R.string.status_running, statusPlace)
+                    isPaused -> stringResource(R.string.status_paused)
+                    else -> stringResource(R.string.status_off)
                 },
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
@@ -176,7 +180,7 @@ private fun PlaceChoice(
                 UnknownPlace(
                     Modifier.align(Alignment.CenterVertically),
                     MaterialTheme.typography.bodySmall,
-                    text = (suggestion as DevicePlace.Unknown).reason
+                    text = (suggestion as DevicePlace.Unknown).reason.asString()
                 )
             } else {
                 Icon(
@@ -187,9 +191,9 @@ private fun PlaceChoice(
                 )
                 Text(
                     modifier = Modifier.align(Alignment.CenterVertically),
-                    text = chosenLocation?.let { "Gewählt: ${it.name}" }
-                        ?: foundLocation?.let { "Per Standort erkannt: ${it.name}" }
-                        ?: if (isPlaceMissing) "Arbeitsort wählen" else LOCATING_TEXT,
+                    text = chosenLocation?.let { stringResource(R.string.place_chosen, it.name) }
+                        ?: foundLocation?.let { stringResource(R.string.place_detected, it.name) }
+                        ?: if (isPlaceMissing) stringResource(R.string.place_choose) else stringResource(R.string.locating),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium
@@ -197,10 +201,10 @@ private fun PlaceChoice(
             }
             if (isPlaceMissing && !isDetectionSetUp) {
                 TextButton(onClick = { openSettings(SettingsPage.PLACES) }, modifier = Modifier.testTag("detection_hint")) {
-                    Text("Automatisch erkennen")
+                    Text(stringResource(R.string.detect_automatically))
                 }
             } else if (needsPermission) {
-                TextButton(onClick = onRefreshLocation, modifier = Modifier.testTag("allow_location_button")) { Text("Freigeben") }
+                TextButton(onClick = onRefreshLocation, modifier = Modifier.testTag("allow_location_button")) { Text(stringResource(R.string.allow)) }
             } else if (isDetectionSetUp) IconButton(
                 onClick = {
                     onChoose(null)
@@ -210,7 +214,7 @@ private fun PlaceChoice(
             ) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
-                    contentDescription = "Standort aktualisieren",
+                    contentDescription = stringResource(R.string.refresh_position),
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -240,12 +244,12 @@ private fun PlaceChoice(
 private fun SessionDetails(session: WorkSession) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
         Text(
-            text = "Start: ${TimeUtils.formatTime(session.startTimeMillis)}",
+            text = stringResource(R.string.timer_start, TimeUtils.formatTime(session.startTimeMillis)),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            text = "Pause: ${TimeUtils.formatPause(session.pauseDurationSeconds)} min",
+            text = stringResource(R.string.timer_pause, TimeUtils.formatPause(session.pauseDurationSeconds)),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -265,7 +269,7 @@ private fun StartButton(onClick: () -> Unit) {
     ) {
         Icon(Icons.Default.PlayArrow, contentDescription = null)
         Spacer(modifier = Modifier.width(8.dp))
-        Text("EINSTEMPELN", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.clock_in), fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -288,7 +292,7 @@ private fun RunningButtons(isPaused: Boolean, onPause: () -> Unit, onResume: () 
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Weiter")
+                Text(stringResource(R.string.resume))
             }
         } else {
             OutlinedButton(
@@ -301,7 +305,7 @@ private fun RunningButtons(isPaused: Boolean, onPause: () -> Unit, onResume: () 
             ) {
                 Icon(Icons.Default.Pause, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Pause")
+                Text(stringResource(R.string.pause))
             }
         }
 
@@ -315,7 +319,7 @@ private fun RunningButtons(isPaused: Boolean, onPause: () -> Unit, onResume: () 
         ) {
             Icon(Icons.Default.Stop, contentDescription = null)
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Feierabend")
+            Text(stringResource(R.string.clock_out))
         }
     }
 }

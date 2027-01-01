@@ -2,6 +2,10 @@ package net.no_12.stempler.data.backup
 
 import android.database.SQLException
 import android.net.Uri
+import java.io.IOException
+import java.security.MessageDigest
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
@@ -10,10 +14,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.util.localDateTime
-import java.io.IOException
-import java.security.MessageDigest
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Keeps the last [AutoBackupState.maxCopies] different states, at most one per day. */
 class AutoBackup(
@@ -25,7 +25,7 @@ class AutoBackup(
     private val setScheduled: (Boolean) -> Unit,
     private val now: () -> Long = System::currentTimeMillis
 ) {
-    private class Failure(message: String) : Exception(message)
+    private class FailureException(val failure: AutoBackupFailure) : Exception()
 
     val state: StateFlow<AutoBackupState> = settings.state
 
@@ -89,12 +89,12 @@ class AutoBackup(
             val failure = try {
                 writeCopy(before, Uri.parse(before.folder))
                 null
-            } catch (e: Failure) {
-                e.message
+            } catch (e: FailureException) {
+                e.failure
             } catch (e: IOException) {
-                WRITE_FAILURE
+                AutoBackupFailure.NOT_WRITTEN
             } catch (e: SQLException) {
-                "Die Daten konnten nicht gelesen werden."
+                AutoBackupFailure.NOT_READ
             }
             try {
                 settings.update { if (failure == null) it.copy(lastSuccess = now(), failure = null) else it.copy(failure = failure) }
@@ -106,7 +106,7 @@ class AutoBackup(
     }
 
     private suspend fun writeCopy(state: AutoBackupState, folder: Uri) {
-        val content = folderAccess.list(folder) ?: throw Failure("Der Ordner ist nicht erreichbar. Bitte wähle ihn neu.")
+        val content = folderAccess.list(folder) ?: throw FailureException(AutoBackupFailure.FOLDER_UNREACHABLE)
         val dump = repository.exportDump()
         val hash = hashOf(dump)
         val existing = state.copies.filterNot { content.isMissing(Uri.parse(it.uri)) }
@@ -119,7 +119,7 @@ class AutoBackup(
             state.protectedPassword?.let(secrets::reveal)
         } catch (e: IOException) {
             // Never fall back to a readable copy
-            throw Failure("Das Passwort ist nicht mehr lesbar. Bitte lege es neu fest.")
+            throw FailureException(AutoBackupFailure.PASSWORD_UNREADABLE)
         }
         val time = localDateTime(now())
         val date = time.toLocalDate().toString()
@@ -137,9 +137,9 @@ class AutoBackup(
                 }
             }
         } catch (e: IOException) {
-            throw Failure(WRITE_FAILURE)
+            throw FailureException(AutoBackupFailure.NOT_WRITTEN)
         } catch (e: InvalidBackupException) {
-            throw Failure("Die Datei ist zu groß.")
+            throw FailureException(AutoBackupFailure.TOO_LARGE)
         }
 
         deleteSurplus(copies)
@@ -170,6 +170,5 @@ class AutoBackup(
     companion object {
         private val FILE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", Locale.ROOT)
         val MAX_COPIES_RANGE = 1..365
-        private const val WRITE_FAILURE = "Die Datei konnte nicht geschrieben werden. Ist genug Speicher frei?"
     }
 }

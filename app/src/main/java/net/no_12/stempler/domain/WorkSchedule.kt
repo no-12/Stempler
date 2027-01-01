@@ -1,10 +1,16 @@
 package net.no_12.stempler.domain
 
+import java.time.YearMonth
 import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
-import java.time.YearMonth
+
+/**
+ * @property name null without one, or if the periods have different names
+ * @property from null if there is no start, the same for [until]
+ */
+data class Employment(val name: String?, val from: String?, val until: String?)
 
 data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeriod())) {
 
@@ -46,17 +52,15 @@ data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeri
 
     fun rangeOf(periods: List<WorkPeriod>): Pair<String, String> = rangeOf(periods.first()).first to rangeOf(periods.last()).second
 
-    fun rangeLabel(period: WorkPeriod): String = rangeLabel(listOf(period))
+    fun startAndEndOf(period: WorkPeriod): Pair<String?, String?> = startAndEndOf(listOf(period))
 
-    fun rangeLabel(periods: List<WorkPeriod>): String {
-        val from = periods.first().validFrom?.let(TimeUtils::formatShortDate)
-        val until = rangeOf(periods).second.takeIf { it != LAST_DAY }?.let(TimeUtils::formatShortDate)
-        return when {
-            from != null && until != null -> "$from – $until"
-            from != null -> "Ab $from"
-            until != null -> "Bis $until"
-            else -> "Von Anfang an"
-        }
+    /** Null if there is no start or end. */
+    private fun startAndEndOf(periods: List<WorkPeriod>): Pair<String?, String?> =
+        periods.first().validFrom to rangeOf(periods).second.takeIf { it != LAST_DAY }
+
+    fun employment(periods: List<WorkPeriod>): Employment {
+        val (from, until) = startAndEndOf(periods)
+        return Employment(periods.map { it.name }.distinct().singleOrNull()?.ifBlank { null }, from, until)
     }
 
     fun roundingAt(day: String): RoundingMode = settingsAt(day).roundingMode
@@ -68,7 +72,7 @@ data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeri
     private fun settingsIn(from: String, to: String): List<WorkPeriod> =
         listOf(settingsAt(from)) + periods.filter { it.validFrom.orEmpty() in from..to }
 
-    fun holidayAt(day: String): String? =
+    fun holidayAt(day: String): Holiday? =
         WorkBalance.publicHolidays(Dates.yearOf(day), settingsAt(day).federalState)[day]
 
     fun isRegularWorkDay(day: String): Boolean =

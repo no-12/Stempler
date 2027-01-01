@@ -4,16 +4,16 @@ import android.content.Context
 import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.no_12.stempler.data.local.DATABASE_VERSION
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.model.BackupData
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.IOException
-import java.io.InputStream
 
 /** @property isWrong false if the password is missing */
 class PasswordException(val isWrong: Boolean) : Exception()
@@ -81,7 +81,7 @@ class BackupFile(private val context: Context) {
         if (!BackupCrypto.isEncrypted(bytes)) return try {
             bytes.decodeToString(throwOnInvalidSequence = true)
         } catch (e: CharacterCodingException) {
-            throw InvalidBackupException("Die Datei ist nicht lesbar. Wurde sie bearbeitet, speichere sie als UTF-8.", e)
+            throw InvalidBackupException(BackupProblem.Unreadable, e)
         }
         if (password == null) throw PasswordException(isWrong = false)
         return try {
@@ -98,13 +98,13 @@ class BackupFile(private val context: Context) {
             val count = read(buffer)
             if (count < 0) return bytes.toByteArray()
             bytes.write(buffer, 0, count)
-            if (bytes.size() > MAX_BYTES) throw InvalidBackupException("Die Datei ist zu groß für eine Sicherung.")
+            if (bytes.size() > MAX_BYTES) throw InvalidBackupException(BackupProblem.TooLarge)
         }
     }
 
     private suspend fun load(dump: SqlDump): BackupData {
         if (dump.version > DATABASE_VERSION) {
-            throw InvalidBackupException("Die Sicherung stammt aus einer neueren Version der App.")
+            throw InvalidBackupException(BackupProblem.NewerVersion)
         }
         val file = File.createTempFile("import", ".db", context.cacheDir)
         try {
@@ -123,11 +123,11 @@ class BackupFile(private val context: Context) {
                 db.close()
             }
         } catch (e: SQLException) {
-            throw InvalidBackupException("Die Sicherung ist beschädigt.", e)
+            throw InvalidBackupException(BackupProblem.Damaged, e)
         } catch (e: CancellationException) { // is an IllegalStateException as well
             throw e
         } catch (e: IllegalStateException) { // Room: the structure does not match
-            throw InvalidBackupException("Der Aufbau der Sicherung passt nicht zur App.", e)
+            throw InvalidBackupException(BackupProblem.WrongStructure, e)
         } finally {
             SQLiteDatabase.deleteDatabase(file)
         }

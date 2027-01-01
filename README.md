@@ -121,6 +121,12 @@ Bei jedem Push baut GitHub Actions die App, führt Tests und Lint aus und verkle
 
 Eine App lässt sich nur aktualisieren, wenn der Schlüssel gleich bleibt. Mit einem neuen `debug.keystore` muss eine vorhandene Installation vorher deinstalliert werden, dabei gehen die Daten verloren.
 
+## Texte
+
+Alle Texte für den Nutzer stehen in `app/src/main/res/values/strings.xml`. Berechnungen und Datenbank liefern nur Werte, die Texte dazu wählt `ui` (`UiText`, `ModelTexts.kt`, `ReportTexts.kt`, `BackupTexts.kt`).
+
+Für eine weitere Sprache reicht eine übersetzte `strings.xml`. Zahlen und Daten formatiert `TimeUtils` bisher immer deutsch.
+
 ## Datenbank ändern
 
 Jede Änderung an den Entities in `data/model` braucht:

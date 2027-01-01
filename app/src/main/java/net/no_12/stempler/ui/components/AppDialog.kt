@@ -1,9 +1,5 @@
 package net.no_12.stempler.ui.components
 
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import android.view.WindowManager
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,15 +9,21 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import net.no_12.stempler.R
 
 // All dialogs use this file, so that their buttons always stay visible.
 
@@ -38,16 +40,16 @@ fun hasChanged(vararg values: Any?): Boolean {
 private fun rememberGuardedDismiss(hasChanges: Boolean, onDismiss: () -> Unit): () -> Unit {
     var isAsking by rememberSaveable { mutableStateOf(false) }
     if (isAsking) AppDialog(
-        title = "Änderungen verwerfen?",
+        title = stringResource(R.string.discard_title),
         onDismiss = { isAsking = false },
-        confirmText = "Verwerfen",
+        confirmText = stringResource(R.string.discard),
         onConfirm = onDismiss,
         isDestructive = true,
         confirmTestTag = "discard_changes",
-        dismissText = "Weiter bearbeiten",
+        dismissText = stringResource(R.string.keep_editing),
         dismissTestTag = "keep_editing"
     ) {
-        Text("Deine Eingaben sind noch nicht gespeichert.")
+        Text(stringResource(R.string.discard_text))
     }
     return { if (hasChanges) isAsking = true else onDismiss() }
 }
@@ -65,7 +67,7 @@ fun AppDialog(
     confirmEnabled: Boolean = true,
     isDestructive: Boolean = false,
     confirmTestTag: String = "confirm_dialog",
-    dismissText: String = "Abbrechen",
+    dismissText: String = stringResource(R.string.cancel),
     dismissTestTag: String = "dismiss_dialog",
     onDelete: (() -> Unit)? = null,
     hasChanges: Boolean = false,
@@ -77,7 +79,7 @@ fun AppDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f))
                 if (onDelete != null) IconButton(onClick = onDelete, modifier = Modifier.testTag("delete_entry")) {
-                    Icon(Icons.Default.Delete, contentDescription = "Löschen", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error)
                 }
             }
         },
@@ -150,7 +152,7 @@ fun FullSizeDialogContent(
                 content()
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                DismissButton("Abbrechen", onDismiss, dismissTestTag)
+                DismissButton(stringResource(R.string.cancel), onDismiss, dismissTestTag)
                 ConfirmButton(confirmText, onConfirm, confirmEnabled, isDestructive = false, confirmTestTag)
             }
         }
@@ -162,8 +164,8 @@ fun FullSizeDialogContent(
 fun AppDatePickerDialog(state: DatePickerState, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     DatePickerDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { ConfirmButton("OK", onConfirm, enabled = true, isDestructive = false, "confirm_date_picker") },
-        dismissButton = { DismissButton("Abbrechen", onDismiss, "dismiss_date_picker") },
+        confirmButton = { ConfirmButton(stringResource(R.string.ok), onConfirm, enabled = true, isDestructive = false, "confirm_date_picker") },
+        dismissButton = { DismissButton(stringResource(R.string.cancel), onDismiss, "dismiss_date_picker") },
         modifier = Modifier.fillMaxWidth().wrapContentWidth(),
         properties = DialogProperties()
     ) {

@@ -3,6 +3,7 @@ package net.no_12.stempler
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -14,7 +15,6 @@ import net.no_12.stempler.data.backup.BackupFile
 import net.no_12.stempler.data.backup.BackupFolder
 import net.no_12.stempler.data.backup.SecretStore
 import net.no_12.stempler.data.local.WorkDatabase
-import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.location.LocationHelper
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.ui.Notifier
@@ -28,7 +28,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
 
 /** Export and import are covered by [BackupImportTest]. */
 @RunWith(RobolectricTestRunner::class)
@@ -37,7 +36,7 @@ class BackupViewModelTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, WorkDatabase::class.java).build()
-    private val repository = WorkRepository(db)
+    private val repository = testRepository(db)
     private val scope = CoroutineScope(Dispatchers.Main)
     private val notifier = Notifier(context)
     private val secrets = object : SecretStore {

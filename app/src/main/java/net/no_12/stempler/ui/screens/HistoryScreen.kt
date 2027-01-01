@@ -1,6 +1,7 @@
 package net.no_12.stempler.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.horizontalScroll
@@ -29,38 +30,43 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.ui.components.AbsenceCard
-import net.no_12.stempler.ui.components.AddAbsenceDialog
-import net.no_12.stempler.ui.components.compactDayHeight
-import net.no_12.stempler.ui.components.dayHeight
-import net.no_12.stempler.ui.components.CardSelection
-import net.no_12.stempler.ui.components.EntrySelection
-import net.no_12.stempler.ui.components.SelectionBar
-import net.no_12.stempler.ui.components.EntryActions
-import net.no_12.stempler.ui.components.EntryEditDialogs
-import net.no_12.stempler.ui.components.rememberEntryEditState
-import net.no_12.stempler.ui.components.ManualSessionDialog
-import net.no_12.stempler.ui.components.MonthCalendarCard
-import net.no_12.stempler.ui.components.WorkSessionCard
-import net.no_12.stempler.ui.components.collapsingHeight
-import net.no_12.stempler.util.Dates
-import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.domain.selectableYears
 import net.no_12.stempler.domain.workedTime
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.components.AbsenceCard
+import net.no_12.stempler.ui.components.AddAbsenceDialog
+import net.no_12.stempler.ui.components.CardSelection
+import net.no_12.stempler.ui.components.EntryActions
+import net.no_12.stempler.ui.components.EntryEditDialogs
+import net.no_12.stempler.ui.components.EntrySelection
+import net.no_12.stempler.ui.components.ManualSessionDialog
+import net.no_12.stempler.ui.components.MonthCalendarCard
+import net.no_12.stempler.ui.components.SelectionBar
+import net.no_12.stempler.ui.components.WorkSessionCard
+import net.no_12.stempler.ui.components.collapsingHeight
+import net.no_12.stempler.ui.components.compactDayHeight
+import net.no_12.stempler.ui.components.dayHeight
+import net.no_12.stempler.ui.components.rememberEntryEditState
+import net.no_12.stempler.ui.dayOfWeekName
+import net.no_12.stempler.ui.label
+import net.no_12.stempler.util.Dates
+import net.no_12.stempler.util.TimeUtils
 
-private enum class HistoryFilter(val label: String) {
-    ALL("Alle"),
-    WORK("Arbeitszeiten"),
-    ABSENCES("Abwesenheiten")
+private enum class HistoryFilter(@param:StringRes val label: Int) {
+    ALL(R.string.filter_all),
+    WORK(R.string.filter_sessions),
+    ABSENCES(R.string.filter_absences)
 }
 
 private class HistoryDay(
@@ -426,13 +432,13 @@ private fun FilterRow(
                 FilterChip(
                     selected = filter == selected,
                     onClick = { onSelect(filter) },
-                    label = { Text(filter.label) },
+                    label = { Text(stringResource(filter.label)) },
                     modifier = Modifier.testTag("history_filter_${filter.name}")
                 )
             }
         }
         IconButton(onClick = onStartSelection, modifier = Modifier.testTag("start_selection")) {
-            Icon(Icons.Default.Checklist, contentDescription = "Einträge auswählen")
+            Icon(Icons.Default.Checklist, contentDescription = stringResource(R.string.select_entries))
         }
     }
 }
@@ -449,10 +455,10 @@ private fun DayHeader(
             val workedTime = day.sessions.workedTime(schedule, now)
             add(TimeUtils.formatDuration(workedTime.netMinutes))
             if (workedTime.roundedMinutes != workedTime.netMinutes) {
-                add("gerundet ${TimeUtils.formatDuration(workedTime.roundedMinutes)}")
+                add(stringResource(R.string.rounded_in_list, TimeUtils.formatDuration(workedTime.roundedMinutes)))
             }
         }
-        schedule.holidayAt(day.date)?.let { add(it) }
+        schedule.holidayAt(day.date)?.let { add(it.label.asString()) }
     }
 
     val isHighlighted = isSelected || day.hasEntries || summary.isNotEmpty()
@@ -480,8 +486,9 @@ private fun DayHeader(
     }
 }
 
+@Composable
 private fun dayLabel(date: String) =
-    "${TimeUtils.formatDayOfWeek(date)}, ${TimeUtils.formatDateDisplay(date)}"
+    "${dayOfWeekName(date).asString()}, ${TimeUtils.formatDateDisplay(date)}"
 
 @Composable
 private fun AddEntryMenu(
@@ -493,7 +500,7 @@ private fun AddEntryMenu(
     var showMenu by remember { mutableStateOf(false) }
     Box(modifier) {
         ExtendedFloatingActionButton(
-            text = { Text("Eintragen") },
+            text = { Text(stringResource(R.string.add_entry)) },
             icon = { Icon(Icons.Default.Add, contentDescription = null) },
             onClick = { showMenu = true },
             containerColor = MaterialTheme.colorScheme.primary,
@@ -507,7 +514,7 @@ private fun AddEntryMenu(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).testTag("add_entry_date")
             )
             DropdownMenuItem(
-                text = { Text("Arbeitszeit") },
+                text = { Text(stringResource(R.string.working_time)) },
                 leadingIcon = { Icon(Icons.Default.Timer, contentDescription = null) },
                 onClick = {
                     showMenu = false
@@ -516,7 +523,7 @@ private fun AddEntryMenu(
                 modifier = Modifier.testTag("add_session_item")
             )
             DropdownMenuItem(
-                text = { Text("Urlaub, Krankheit, Sonderurlaub") },
+                text = { Text(stringResource(R.string.absence_types)) },
                 leadingIcon = { Icon(Icons.Default.BeachAccess, contentDescription = null) },
                 onClick = {
                     showMenu = false

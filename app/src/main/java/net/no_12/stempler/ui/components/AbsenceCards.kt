@@ -11,7 +11,9 @@ import androidx.compose.ui.unit.dp
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
-import net.no_12.stempler.util.TimeUtils
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.daysText
+import net.no_12.stempler.ui.label
 
 @Composable
 fun AbsenceCard(
@@ -37,11 +39,11 @@ fun AbsenceCard(
                     containerColor = absence.type.mark().color(),
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ) {
-                    Text(absence.type.displayName, fontWeight = FontWeight.Bold)
+                    Text(absence.type.label.asString(), fontWeight = FontWeight.Bold)
                 }
             }
             Text(
-                text = TimeUtils.formatDays(effectiveDays),
+                text = daysText(effectiveDays).asString(),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )

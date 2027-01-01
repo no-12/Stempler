@@ -1,12 +1,14 @@
 package net.no_12.stempler.domain
 
+import java.io.Serializable
+import java.time.LocalDate
+import java.time.LocalTime
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.util.localDateTime
 import net.no_12.stempler.util.toMillis
-import java.io.Serializable
-import java.time.LocalDate
-import java.time.LocalTime
+
+enum class SessionError { INVALID_PAUSE, START_IN_FUTURE, END_BEFORE_START, PAUSE_TOO_LONG }
 
 /** Dates are "yyyy-MM-dd", times "HH:mm". [endTime] null = still running, [endDate] null = same day. */
 data class SessionInput(
@@ -17,18 +19,18 @@ data class SessionInput(
     val pauseMinutes: String
 ) : Serializable {
     /**
-     * Returns a message for the user, or null if valid.
+     * Null if valid.
      *
      * @param stored input before editing, accepted even if both times lie within the same minute
      */
-    fun validate(stored: SessionInput? = null, now: Long = System.currentTimeMillis()): String? {
-        val pause = parsePause() ?: return "Pause bitte in ganzen Minuten angeben (z. B. 30)"
+    fun validate(stored: SessionInput? = null, now: Long = System.currentTimeMillis()): SessionError? {
+        val pause = parsePause() ?: return SessionError.INVALID_PAUSE
         val end = endMillis()
         val durationMinutes = ((end ?: now) - startMillis()) / 60_000L
         return when {
-            end == null && startMillis() > now && !hasSameStart(stored) -> "Der Start darf nicht in der Zukunft liegen"
-            end != null && durationMinutes <= 0 && !(hasSameStart(stored) && hasSameEnd(stored)) -> "Das Ende muss nach dem Start liegen. Bei Nachtschichten bitte das Enddatum anpassen."
-            pause > durationMinutes.coerceAtLeast(0) -> "Die Pause ist länger als die Arbeitszeit"
+            end == null && startMillis() > now && !hasSameStart(stored) -> SessionError.START_IN_FUTURE
+            end != null && durationMinutes <= 0 && !(hasSameStart(stored) && hasSameEnd(stored)) -> SessionError.END_BEFORE_START
+            pause > durationMinutes.coerceAtLeast(0) -> SessionError.PAUSE_TOO_LONG
             else -> null
         }
     }

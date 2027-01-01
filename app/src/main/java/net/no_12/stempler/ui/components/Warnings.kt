@@ -1,7 +1,5 @@
 package net.no_12.stempler.ui.components
 
-import net.no_12.stempler.ui.SettingsPage
-import net.no_12.stempler.ui.LocalOpenSettings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,12 +16,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import net.no_12.stempler.data.model.UNKNOWN_PLACE
+import net.no_12.stempler.R
+import net.no_12.stempler.data.backup.AutoBackupFailure
 import net.no_12.stempler.data.model.WorkSession
+import net.no_12.stempler.ui.LocalOpenSettings
+import net.no_12.stempler.ui.SettingsPage
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.text
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.TimeUtils
 
@@ -51,7 +55,7 @@ fun WarningIcon(size: Dp, modifier: Modifier = Modifier) = Icon(
 fun UnknownPlace(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.titleSmall,
-    text: String = UNKNOWN_PLACE
+    text: String = stringResource(R.string.unknown_place)
 ) {
     val isWarning = LocalShowPlaceWarnings.current
     Row(
@@ -70,22 +74,22 @@ fun UnknownPlace(
 }
 
 @Composable
-fun BackupWarningCard(failure: String) {
+fun BackupWarningCard(failure: AutoBackupFailure) {
     val openSettings = LocalOpenSettings.current
-    WarningCard(testTag = "backup_warning_card", title = "Seit Tagen keine Sicherung", text = failure) {
-        Button(onClick = { openSettings(SettingsPage.BACKUP) }, modifier = Modifier.testTag("open_backup")) { Text("Zur Datensicherung") }
+    WarningCard(testTag = "backup_warning_card", title = stringResource(R.string.backup_warning_title), text = failure.text.asString()) {
+        Button(onClick = { openSettings(SettingsPage.BACKUP) }, modifier = Modifier.testTag("open_backup")) { Text(stringResource(R.string.open_backup)) }
     }
 }
 
 @Composable
 fun UnknownPlaceCard(sessions: List<WorkSession>, onChoose: (WorkSession) -> Unit) {
     val oldest = sessions.first()
-    val since = "${TimeUtils.formatDateAndTime(oldest.startTimeMillis)} Uhr"
+    val since = stringResource(R.string.clock_time, TimeUtils.formatDateAndTime(oldest.startTimeMillis))
     WarningCard(
         testTag = "unknown_place_card",
-        title = UNKNOWN_PLACE,
-        text = if (sessions.size == 1) "Eintrag vom $since" else "${sessions.size} Einträge ohne Arbeitsort, der älteste vom $since"
+        title = stringResource(R.string.unknown_place),
+        text = if (sessions.size == 1) stringResource(R.string.unknown_place_one, since) else stringResource(R.string.unknown_place_many, sessions.size, since)
     ) {
-        Button(onClick = { onChoose(oldest) }, modifier = Modifier.testTag("choose_unknown_place")) { Text("Ort wählen") }
+        Button(onClick = { onChoose(oldest) }, modifier = Modifier.testTag("choose_unknown_place")) { Text(stringResource(R.string.choose_place)) }
     }
 }

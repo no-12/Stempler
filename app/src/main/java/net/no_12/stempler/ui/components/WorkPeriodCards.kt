@@ -6,42 +6,57 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.LeftoverExpiry
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.WorkSchedule
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.label
+import net.no_12.stempler.ui.rangeText
+import net.no_12.stempler.ui.textOf
+import net.no_12.stempler.ui.workDaysText
 import net.no_12.stempler.util.TimeUtils
 
-private fun WorkSchedule.titleOf(period: WorkPeriod) = rangeLabel(period).let { range ->
-    if (period.name.isBlank()) range else "${period.name}, ${range.replaceFirstChar { it.lowercase() }}"
+@Composable
+private fun WorkSchedule.titleOf(period: WorkPeriod): String {
+    val (from, until) = startAndEndOf(period)
+    val range = rangeText(from, until).asString()
+    return if (period.name.isBlank()) range else "${period.name}, ${range.replaceFirstChar { it.lowercase() }}"
 }
 
+@Composable
 private fun WorkPeriod.leftoverText() = when (leftoverExpiry) {
-    null -> "Rest verfällt nie"
-    LeftoverExpiry.YEAR_END -> "Rest verfällt am Jahresende"
-    else -> "Rest bis ${LeftoverExpiry.format(leftoverExpiry)}"
+    null -> stringResource(R.string.leftover_never)
+    LeftoverExpiry.YEAR_END -> stringResource(R.string.leftover_year_end)
+    else -> stringResource(R.string.leftover_until, LeftoverExpiry.format(leftoverExpiry))
 }
 
+@Composable
 private fun WorkPeriod.summary() =
-    "${TimeUtils.formatNumber(dailyTargetHours)} Std. / Tag, ${TimeUtils.formatWorkDaysSummary(TimeUtils.parseWorkDaysCsv(regularWorkDaysCsv))}"
+    stringResource(R.string.period_summary, TimeUtils.formatNumber(dailyTargetHours), workDaysText(TimeUtils.parseWorkDaysCsv(regularWorkDaysCsv)).asString())
 
-private fun WorkPeriod.details() =
-    "$yearlyVacationAllowance Urlaubstage / Jahr, ${leftoverText()} • ${roundingMode.displayName} • " +
-        (federalState?.displayName ?: "bundesweite Feiertage")
+@Composable
+private fun WorkPeriod.details() = stringResource(
+    R.string.period_details, yearlyVacationAllowance, leftoverText(), roundingMode.label.asString(),
+    (federalState?.label ?: textOf(R.string.holidays_nationwide)).asString()
+)
 
-fun WorkPeriod.shortSummary() = "${summary()} • $yearlyVacationAllowance Urlaubstage"
+@Composable
+fun WorkPeriod.shortSummary() = stringResource(R.string.period_short_summary, summary(), yearlyVacationAllowance)
 
 @Composable
 fun FirstSetupCard(schedule: WorkSchedule, locations: List<WorkLocation>, today: String, onSave: (WorkPeriod) -> Unit) {
     var isEditing by rememberSaveable { mutableStateOf(false) }
     val period = schedule.settingsAt(today)
-    AppCard(modifier = Modifier.testTag("first_setup_card"), title = "Passt deine Arbeitszeit?", spacing = 8.dp) {
+    AppCard(modifier = Modifier.testTag("first_setup_card"), title = stringResource(R.string.setup_title), spacing = 8.dp) {
         Text(period.summary(), style = MaterialTheme.typography.bodyMedium)
         HintText(period.details())
-        HintText("Damit rechnet die App. Ändern kannst du es jederzeit in den Einstellungen.")
-        OutlinedButton(onClick = { isEditing = true }, modifier = Modifier.testTag("first_setup_edit")) { Text("Anpassen") }
+        HintText(stringResource(R.string.setup_hint))
+        OutlinedButton(onClick = { isEditing = true }, modifier = Modifier.testTag("first_setup_edit")) { Text(stringResource(R.string.adjust)) }
     }
     if (isEditing) {
         WorkPeriodDialog(
@@ -72,8 +87,8 @@ fun WorkPeriodsCard(
     val current = schedule.periodAt(today)
 
     SettingsListCard(
-        title = "Arbeitszeit",
-        hint = "Ändert sich etwas, lege einen neuen Zeitraum an. Frühere Tage rechnen dann weiter mit den alten Werten.",
+        title = stringResource(R.string.working_time),
+        hint = stringResource(R.string.periods_hint),
         onAdd = { editing = schedule.periods.last().copy(id = 0, validFrom = today, name = "", isNewEmployer = false, validUntil = null, paidOutHours = 0.0) },
         testTag = "work_periods_card",
         addTestTag = "add_period_button"
@@ -81,17 +96,21 @@ fun WorkPeriodsCard(
         schedule.periods.asReversed().forEach { period ->
             SettingsRow(
                 title = schedule.titleOf(period),
-                badge = "Aktuell".takeIf { period == current },
+                badge = stringResource(R.string.current).takeIf { period == current },
                 summary = period.summary(),
-                details = period.details() +
-                    " • Neuer Arbeitgeber".takeIf { period.isNewEmployer && period != schedule.periods.first() }.orEmpty() +
-                    locations.firstOrNull { it.id == period.primaryWorkplaceId }?.let { " • Erste Tätigkeitsstätte: ${it.label}" }.orEmpty() +
-                    if (period.paidOutHours > 0) " • Ausgezahlt: ${TimeUtils.formatDuration(period.paidOutHours)}" else "",
+                details = listOfNotNull(
+                    period.details(),
+                    if (period.isNewEmployer && period != schedule.periods.first()) stringResource(R.string.new_employer) else null,
+                    locations.firstOrNull { it.id == period.primaryWorkplaceId }?.let {
+                        stringResource(R.string.labelled, stringResource(R.string.primary_workplace), it.label.asString())
+                    },
+                    if (period.paidOutHours > 0) stringResource(R.string.stats_paid_out, TimeUtils.formatDuration(period.paidOutHours)) else null
+                ).joinToString(" • "),
                 onEdit = { editing = period },
                 testTag = "period_${period.id}",
                 action = {
                     if (schedule.periods.size > 1) {
-                        DeleteButton("Zeitraum löschen", { deleting = period }, "delete_period_${period.id}")
+                        DeleteButton(stringResource(R.string.period_delete), { deleting = period }, "delete_period_${period.id}")
                     }
                 }
             )
@@ -117,17 +136,21 @@ fun WorkPeriodsCard(
     deleting?.let { period ->
         val before = schedule.periods.getOrNull(schedule.periods.indexOf(period) - 1)
         val consequence = when {
-            before == null -> "Für diese Tage gelten dann die Werte des Zeitraums danach."
-            before.validUntil == null -> "Für diese Tage gelten dann die Werte des Zeitraums davor."
-            else -> "Nach dem ${TimeUtils.formatShortDate(before.validUntil)} gibt es dann kein Soll und keinen Urlaub, bis ein neuer Zeitraum beginnt."
+            before == null -> stringResource(R.string.period_delete_next)
+            before.validUntil == null -> stringResource(R.string.period_delete_previous)
+            else -> stringResource(R.string.period_delete_gap, TimeUtils.formatShortDate(before.validUntil))
         }
-        val lost = listOfNotNull(
-            "ausgezahlte Überstunden".takeIf { period.paidOutHours > 0 },
-            "Urlaubskorrekturen".takeIf { vacationAccounts.extraDaysOf(period).isNotEmpty() }
-        ).takeIf { it.isNotEmpty() }?.joinToString(" und ", "Eingetragene ", " gehen verloren. ").orEmpty()
+        val losesHours = period.paidOutHours > 0
+        val losesCorrections = vacationAccounts.extraDaysOf(period).isNotEmpty()
+        val lost = when {
+            losesHours && losesCorrections -> stringResource(R.string.period_delete_loses_both)
+            losesHours -> stringResource(R.string.period_delete_loses_hours)
+            losesCorrections -> stringResource(R.string.period_delete_loses_corrections)
+            else -> null
+        }
         DeleteSettingDialog(
-            title = "Zeitraum löschen?",
-            text = "$consequence ${lost}Überstunden und Urlaub werden neu berechnet.",
+            title = stringResource(R.string.period_delete_title),
+            text = listOfNotNull(consequence, lost, stringResource(R.string.period_delete_recalculated)).joinToString(" "),
             onConfirm = {
                 onDelete(period)
                 deleting = null

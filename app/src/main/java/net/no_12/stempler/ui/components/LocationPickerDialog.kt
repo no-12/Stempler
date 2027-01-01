@@ -1,6 +1,5 @@
 package net.no_12.stempler.ui.components
 
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +19,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,25 +37,31 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.io.IOException
+import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import net.no_12.stempler.data.model.Coordinates
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.CommuteDistance
+import net.no_12.stempler.data.model.Coordinates
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.location.AddressSearch
 import net.no_12.stempler.location.FoundAddress
 import net.no_12.stempler.location.MapCamera
 import net.no_12.stempler.location.MapTiles
 import net.no_12.stempler.location.TileKey
+import net.no_12.stempler.ui.UiText
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.text
+import net.no_12.stempler.ui.textOf
 import net.no_12.stempler.util.parseDecimal
-import java.io.IOException
-import java.util.Locale
-import kotlin.math.roundToInt
 
 private const val PLACE_ZOOM = 16.5
 
@@ -103,7 +109,7 @@ internal fun LocationPicker(
     var longitudeText by rememberSaveable { mutableStateOf(savedPosition?.longitude.toCoordinateText()) }
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf(emptyList<FoundAddress>()) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<UiText?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var isBusy by remember { mutableStateOf(false) }
 
@@ -154,10 +160,10 @@ internal fun LocationPicker(
                     showPlace(found.single().position)
                 } else {
                     results = found
-                    if (found.isEmpty()) message = "Keine Adresse gefunden"
+                    if (found.isEmpty()) message = textOf(R.string.address_not_found)
                 }
             } catch (e: IOException) {
-                message = "Adresssuche nicht erreichbar"
+                message = textOf(R.string.address_search_failed)
             }
         }
     }
@@ -165,12 +171,12 @@ internal fun LocationPicker(
     fun locate() = start {
         val position = onLocateDevice()
         if (position != null) showPlace(position)
-        else message = "Standort konnte nicht ermittelt werden (Ortung prüfen)"
+        else message = textOf(R.string.position_failed)
     }
 
     val requestPosition = rememberWithLocationPermission(
         onGranted = ::locate,
-        onDenied = { message = "Ohne Berechtigung ist der Standort nicht bekannt" }
+        onDenied = { message = textOf(R.string.position_no_permission) }
     )
 
     fun onCoordinatesTyped() {
@@ -182,9 +188,9 @@ internal fun LocationPicker(
     }
 
     FullSizeDialogContent(
-        title = "Standort festlegen",
+        title = stringResource(R.string.position_set),
         onDismiss = onDismiss,
-        confirmText = "Übernehmen",
+        confirmText = stringResource(R.string.apply),
         onConfirm = { pin?.let(onSave) },
         confirmEnabled = pin != null,
         confirmTestTag = "save_position",
@@ -194,7 +200,7 @@ internal fun LocationPicker(
         val distance = pin?.takeIf { !location.isHome }?.let { position -> homeCoordinates?.let(position::distanceKmTo) }
         val details = listOfNotNull(
             location.name.trim().ifEmpty { null },
-            distance?.let { "${CommuteDistance(it, isRoad = false).text} von Zuhause" }
+            distance?.let { stringResource(R.string.distance_from_home, CommuteDistance(it, isRoad = false).text.asString()) }
         )
         if (details.isNotEmpty()) {
             HintText(details.joinToString(" • "))
@@ -203,14 +209,14 @@ internal fun LocationPicker(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Adresse oder Ort suchen") },
+            placeholder = { Text(stringResource(R.string.address_hint)) },
             singleLine = true,
             trailingIcon = {
                 if (isBusy) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 } else {
                     IconButton(onClick = ::search, modifier = Modifier.testTag("search_address")) {
-                        Icon(Icons.Default.Search, contentDescription = "Suchen")
+                        Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search))
                     }
                 }
             },
@@ -219,7 +225,7 @@ internal fun LocationPicker(
             modifier = Modifier.fillMaxWidth().testTag("address_input")
         )
         message?.let {
-            ErrorText(it, modifier = Modifier.testTag("picker_message"))
+            ErrorText(it.asString(), modifier = Modifier.testTag("picker_message"))
         }
 
         Box(
@@ -235,9 +241,9 @@ internal fun LocationPicker(
                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MapButton(Icons.Default.MyLocation, "Mein Standort", requestPosition, "map_my_location")
-                MapButton(Icons.Default.Add, "Vergrößern", { camera = camera.zoomedBy(2.0) }, "map_zoom_in")
-                MapButton(Icons.Default.Remove, "Verkleinern", { camera = camera.zoomedBy(0.5) }, "map_zoom_out")
+                MapButton(Icons.Default.MyLocation, stringResource(R.string.map_my_position), requestPosition, "map_my_location")
+                MapButton(Icons.Default.Add, stringResource(R.string.map_zoom_in), { camera = camera.zoomedBy(2.0) }, "map_zoom_in")
+                MapButton(Icons.Default.Remove, stringResource(R.string.map_zoom_out), { camera = camera.zoomedBy(0.5) }, "map_zoom_out")
             }
 
             if (pin == null) {
@@ -247,7 +253,7 @@ internal fun LocationPicker(
                     tonalElevation = 4.dp
                 ) {
                     Text(
-                        text = "Zum Festlegen auf die Karte tippen",
+                        text = stringResource(R.string.map_hint),
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
@@ -275,11 +281,11 @@ internal fun LocationPicker(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CoordinateField("Breitengrad", latitudeText, MapCamera.MAX_LATITUDE, "map_lat_input", Modifier.weight(1f)) {
+            CoordinateField(stringResource(R.string.latitude), latitudeText, MapCamera.MAX_LATITUDE, "map_lat_input", Modifier.weight(1f)) {
                 latitudeText = it
                 onCoordinatesTyped()
             }
-            CoordinateField("Längengrad", longitudeText, 180.0, "map_lng_input", Modifier.weight(1f)) {
+            CoordinateField(stringResource(R.string.longitude), longitudeText, 180.0, "map_lng_input", Modifier.weight(1f)) {
                 longitudeText = it
                 onCoordinatesTyped()
             }
@@ -357,7 +363,7 @@ private fun LocationMap(
         // Required by the OpenStreetMap licence
         val uriHandler = LocalUriHandler.current
         Text(
-            text = "© OpenStreetMap-Mitwirkende",
+            text = stringResource(R.string.map_attribution),
             fontSize = 10.sp,
             color = Color.Black,
             modifier = Modifier

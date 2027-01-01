@@ -1,19 +1,16 @@
 package net.no_12.stempler.domain
 
+import java.time.YearMonth
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.Dates
-import net.no_12.stempler.util.TimeUtils
-import java.time.YearMonth
 
-enum class PeriodUnit(val previous: String, val next: String) {
-    WEEK("Vorherige Woche", "Nächste Woche"),
-    MONTH("Vorheriger Monat", "Nächster Monat"),
-    YEAR("Vorheriges Jahr", "Nächstes Jahr"),
+enum class PeriodUnit {
+    WEEK, MONTH, YEAR,
 
-    /** All the time with one employer, shown as "Gesamt". */
-    EMPLOYMENT("Vorheriger Arbeitgeber", "Nächster Arbeitgeber");
+    /** All the time with one employer. */
+    EMPLOYMENT;
 
     fun rangeAt(date: String, schedule: WorkSchedule): Pair<String, String> = when (this) {
         WEEK -> Dates.weekRange(date)
@@ -38,17 +35,7 @@ enum class PeriodUnit(val previous: String, val next: String) {
     }
 
     fun canMove(date: String, step: Int, schedule: WorkSchedule): Boolean = this != EMPLOYMENT || schedule.neighbor(date, step) != null
-
-    fun titleAt(date: String, schedule: WorkSchedule): String = when (this) {
-        WEEK -> "KW ${Dates.weekNumber(date)}"
-        MONTH -> TimeUtils.formatMonth(Dates.monthOf(date))
-        YEAR -> Dates.yearOf(date).toString()
-        EMPLOYMENT -> schedule.employmentAt(date).let { it.commonName() ?: schedule.rangeLabel(it) }
-    }
 }
-
-/** Null without a name, or if the periods have different ones. */
-internal fun List<WorkPeriod>.commonName(): String? = map { it.name }.distinct().singleOrNull()?.ifBlank { null }
 
 private fun WorkSchedule.neighbor(date: String, step: Int): List<WorkPeriod>? {
     val current = employmentAt(date)

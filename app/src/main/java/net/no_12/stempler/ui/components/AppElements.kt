@@ -1,9 +1,8 @@
 package net.no_12.stempler.ui.components
 
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,15 +23,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.domain.PeriodUnit
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.label
 
 /** Shows that tapping opens something. */
 @Composable
@@ -87,7 +91,9 @@ fun AppCard(
             content()
         }
     }
-    val cardModifier = if (selection == null) modifier else modifier.clip(shape).selectableCard(selection, onClick)
+    val cardModifier = if (selection == null) modifier else modifier.clip(shape).selectableCard(
+        selection, stringResource(R.string.edit), stringResource(R.string.select), onClick
+    )
     if (onClick == null || selection != null) Card(cardModifier.fillMaxWidth(), shape, colors, content = body)
     else Card(onClick, modifier.fillMaxWidth(), shape = shape, colors = colors, content = body)
 }
@@ -99,6 +105,22 @@ private fun CardContent(showOpenIcon: Boolean, padding: Dp, spacing: Dp, content
         if (showOpenIcon) OpenIcon()
     }
 }
+
+private val PeriodUnit.previousLabel: Int
+    get() = when (this) {
+        PeriodUnit.WEEK -> R.string.previous_week
+        PeriodUnit.MONTH -> R.string.previous_month
+        PeriodUnit.YEAR -> R.string.previous_year
+        PeriodUnit.EMPLOYMENT -> R.string.previous_employer
+    }
+
+private val PeriodUnit.nextLabel: Int
+    get() = when (this) {
+        PeriodUnit.WEEK -> R.string.next_week
+        PeriodUnit.MONTH -> R.string.next_month
+        PeriodUnit.YEAR -> R.string.next_year
+        PeriodUnit.EMPLOYMENT -> R.string.next_employer
+    }
 
 /**
  * @param onMove receives -1 or 1
@@ -120,7 +142,7 @@ fun PeriodSwitcher(
     var isPicking by rememberSaveable { mutableStateOf(false) }
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onMove(-1) }, enabled = canMove(-1), modifier = Modifier.size(40.dp).testTag("${testTag}_previous")) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = unit.previous)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(unit.previousLabel))
         }
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
@@ -130,7 +152,7 @@ fun PeriodSwitcher(
                         if (jump == null) Modifier.semantics(mergeDescendants = true) {}
                         else Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClickLabel = "Zeitraum wählen", role = Role.Button) { isPicking = true }
+                            .clickable(onClickLabel = stringResource(R.string.choose_period), role = Role.Button) { isPicking = true }
                             .heightIn(min = 32.dp)
                             .padding(horizontal = 8.dp)
                     )
@@ -154,12 +176,12 @@ fun PeriodSwitcher(
                         enabled = isTodayEnabled,
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         modifier = Modifier.heightIn(min = 28.dp).testTag("${testTag}_today")
-                    ) { Text("Heute") }
+                    ) { Text(stringResource(R.string.today)) }
                 }
             }
         }
         IconButton(onClick = { onMove(1) }, enabled = canMove(1), modifier = Modifier.size(40.dp).testTag("${testTag}_next")) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = unit.next)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(unit.nextLabel))
         }
     }
     if (isPicking && jump != null) PeriodPickerDialog(unit, jump, onDismiss = { isPicking = false })
@@ -237,7 +259,7 @@ fun TransportChips(selected: Transport?, onSelect: (Transport) -> Unit, tagPrefi
             FilterChip(
                 selected = selected == transport,
                 onClick = { onSelect(transport) },
-                label = { Text(transport.label) },
+                label = { Text(transport.label.asString()) },
                 modifier = Modifier.testTag("${tagPrefix}_transport_${transport.name}")
             )
         }
@@ -265,7 +287,7 @@ fun InfoToggle(subject: String, isShown: Boolean, onToggle: () -> Unit, testTag:
     IconButton(onClick = onToggle, modifier = Modifier.size(40.dp).testTag(testTag)) {
         Icon(
             if (isShown) Icons.Filled.Info else Icons.Outlined.Info,
-            contentDescription = if (isShown) "$subject ausblenden" else "$subject einblenden"
+            contentDescription = if (isShown) stringResource(R.string.hide_subject, subject) else stringResource(R.string.show_subject, subject)
         )
     }
 

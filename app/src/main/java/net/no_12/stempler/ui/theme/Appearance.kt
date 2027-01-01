@@ -1,15 +1,17 @@
 package net.no_12.stempler.ui.theme
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import net.no_12.stempler.R
 
-enum class ThemeMode(val label: String) {
-    SYSTEM("System"),
-    LIGHT("Hell"),
-    DARK("Dunkel")
+enum class ThemeMode(@param:StringRes val label: Int) {
+    SYSTEM(R.string.theme_system),
+    LIGHT(R.string.theme_light),
+    DARK(R.string.theme_dark)
 }
 
 data class Appearance(val themeMode: ThemeMode = ThemeMode.SYSTEM, val showPlaceWarnings: Boolean = true)

@@ -1,7 +1,5 @@
 package net.no_12.stempler.ui.components
 
-import net.no_12.stempler.domain.VacationPreview
-import net.no_12.stempler.domain.VacationAccounts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -9,10 +7,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.domain.AbsenceInput
+import net.no_12.stempler.domain.VacationAccounts
+import net.no_12.stempler.domain.VacationPreview
+import net.no_12.stempler.ui.UiText
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.label
+import net.no_12.stempler.ui.textOf
 import net.no_12.stempler.util.TimeUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -28,18 +35,18 @@ fun AddAbsenceDialog(
     var type by rememberSaveable { mutableStateOf(AbsenceType.URLAUB) }
     var isHalfDay by rememberSaveable { mutableStateOf(false) }
     var notes by rememberSaveable { mutableStateOf("") }
-    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var errorMessage by rememberSaveable { mutableStateOf<UiText?>(null) }
 
     val input = AbsenceInput(from = startDate, to = endDate ?: startDate, type = type, isHalfDay = isHalfDay, notes = notes)
 
     AppDialog(
-        title = "Abwesenheit eintragen",
+        title = stringResource(R.string.absence_add_title),
         onDismiss = onDismiss,
-        confirmText = "Speichern",
+        confirmText = stringResource(R.string.save),
         onConfirm = {
             val lastDate = endDate ?: startDate
             if (lastDate < startDate) {
-                errorMessage = "Enddatum darf nicht vor Startdatum liegen"
+                errorMessage = textOf(R.string.absence_end_before_start)
                 return@AppDialog
             }
             onSave(input)
@@ -51,7 +58,7 @@ fun AddAbsenceDialog(
         AbsenceTypeChips(type, onSelect = { type = it })
 
         DateField(
-            label = "Von",
+            label = stringResource(R.string.absence_from),
             date = startDate,
             onDateChange = {
                 startDate = it
@@ -60,7 +67,7 @@ fun AddAbsenceDialog(
             modifier = Modifier.fillMaxWidth().testTag("absence_start_date_input")
         )
         EndDateField(
-            label = "Bis (optional)",
+            label = stringResource(R.string.absence_until),
             startDate = startDate,
             endDate = endDate,
             onEndDateChange = { endDate = it },
@@ -73,18 +80,20 @@ fun AddAbsenceDialog(
 
         HalfDayAndNotes(type, isHalfDay, onHalfDayChange = { isHalfDay = it }, notes, onNotesChange = { notes = it })
 
-        errorMessage?.let { ErrorText(it) }
+        errorMessage?.let { ErrorText(it.asString()) }
     }
 }
 
 @Composable
 private fun VacationPreview(years: List<VacationPreview>) {
     Column(Modifier.testTag("vacation_preview")) {
-        if (years.isEmpty()) HintText("Kein Urlaubstag: Dort ist frei oder schon etwas eingetragen")
+        if (years.isEmpty()) HintText(stringResource(R.string.absence_preview_none))
         years.forEach {
-            val days = "${TimeUtils.formatNumber(it.days)} ${if (it.days == 1.0) "Urlaubstag" else "Urlaubstage"}"
-            if (it.remaining >= 0) HintText("$days, danach noch ${TimeUtils.formatNumber(it.remaining)} für ${it.year}")
-            else ErrorText("$days, damit ${TimeUtils.formatNumber(-it.remaining)} zu viel für ${it.year}")
+            val days = pluralStringResource(
+                R.plurals.vacation_days, if (it.days == 1.0) 1 else 2, TimeUtils.formatNumber(it.days)
+            )
+            if (it.remaining >= 0) HintText(stringResource(R.string.vacation_preview_left, days, TimeUtils.formatNumber(it.remaining), it.year))
+            else ErrorText(stringResource(R.string.vacation_preview_overdrawn, days, TimeUtils.formatNumber(-it.remaining), it.year))
         }
     }
 }
@@ -101,9 +110,9 @@ fun EditAbsenceDialog(
     val isTypeTaken = others.any { it.type == draft.type }
 
     AppDialog(
-        title = "Abwesenheit bearbeiten",
+        title = stringResource(R.string.absence_edit_title),
         onDismiss = onDismiss,
-        confirmText = "Speichern",
+        confirmText = stringResource(R.string.save),
         onConfirm = { onSave(draft.copy(isHalfDay = draft.isHalfDay && draft.type.canBeHalfDay)) },
         confirmEnabled = !isTypeTaken,
         confirmTestTag = "save_absence_button",
@@ -112,12 +121,12 @@ fun EditAbsenceDialog(
         hasChanges = hasChanged(draft)
     ) {
         Text(
-            text = "Datum: ${TimeUtils.formatDateDisplay(absence.date)}",
+            text = stringResource(R.string.date_value, TimeUtils.formatDateDisplay(absence.date)),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary
         )
         AbsenceTypeChips(draft.type, onSelect = { draft = draft.copy(type = it) })
-        if (isTypeTaken) ErrorText("${draft.type.displayName} ist an diesem Tag schon eingetragen")
+        if (isTypeTaken) ErrorText(stringResource(R.string.absence_type_taken, draft.type.label.asString()))
         HalfDayAndNotes(
             draft.type, draft.isHalfDay, onHalfDayChange = { draft = draft.copy(isHalfDay = it) },
             draft.notes, onNotesChange = { draft = draft.copy(notes = it) }
@@ -128,13 +137,13 @@ fun EditAbsenceDialog(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AbsenceTypeChips(selected: AbsenceType, onSelect: (AbsenceType) -> Unit) {
-    Text("Art der Abwesenheit", style = MaterialTheme.typography.labelMedium)
+    Text(stringResource(R.string.absence_type), style = MaterialTheme.typography.labelMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AbsenceType.entries.forEach { option ->
             FilterChip(
                 selected = selected == option,
                 onClick = { onSelect(option) },
-                label = { Text(option.displayName) },
+                label = { Text(option.label.asString()) },
                 modifier = Modifier.testTag("absence_type_${option.name}")
             )
         }
@@ -157,13 +166,13 @@ private fun HalfDayAndNotes(
                 modifier = Modifier.testTag("absence_half_day_checkbox")
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Halber Tag (0,5 Tage)")
+            Text(stringResource(R.string.absence_half_day))
         }
     }
     OutlinedTextField(
         value = notes,
         onValueChange = onNotesChange,
-        label = { Text("Notiz / Attest-Vermerk") },
+        label = { Text(stringResource(R.string.absence_notes)) },
         modifier = Modifier.fillMaxWidth().testTag("absence_notes_input")
     )
 }

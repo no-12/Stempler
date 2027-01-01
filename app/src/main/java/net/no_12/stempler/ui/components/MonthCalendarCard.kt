@@ -1,5 +1,6 @@
 package net.no_12.stempler.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +18,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -32,25 +34,28 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import java.time.YearMonth
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
-import net.no_12.stempler.data.model.UNKNOWN_PLACE
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.domain.CalendarDay
 import net.no_12.stempler.domain.PeriodUnit
+import net.no_12.stempler.domain.WorkBalance
+import net.no_12.stempler.domain.WorkSchedule
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.dayOfWeekName
+import net.no_12.stempler.ui.label
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
-import net.no_12.stempler.domain.WorkBalance
-import net.no_12.stempler.domain.WorkSchedule
-import java.time.YearMonth
 
-internal enum class DayMark(val letter: String, val label: String, val light: Color, val dark: Color) {
-    HOLIDAY("F", "Feiertag", Color(0xFFFBE3A2), Color(0xFF6B5310)),
-    SICK("K", "Krankheit", Color(0xFFF7C6C5), Color(0xFF7A2E2E)),
-    VACATION("U", "Urlaub", Color(0xFFBFE8C7), Color(0xFF1F5A30)),
-    SPECIAL("S", "Sonderurlaub", Color(0xFFE3CFF5), Color(0xFF553A78)),
-    WORK("A", "Arbeit", Color(0xFFCFE0F5), Color(0xFF2B4A72))
+internal enum class DayMark(@param:StringRes val label: Int, val light: Color, val dark: Color) {
+    HOLIDAY(R.string.holiday, Color(0xFFFBE3A2), Color(0xFF6B5310)),
+    SICK(R.string.sickness, Color(0xFFF7C6C5), Color(0xFF7A2E2E)),
+    VACATION(R.string.vacation, Color(0xFFBFE8C7), Color(0xFF1F5A30)),
+    SPECIAL(R.string.special_leave, Color(0xFFE3CFF5), Color(0xFF553A78)),
+    WORK(R.string.work, Color(0xFFCFE0F5), Color(0xFF2B4A72))
 }
 
 internal fun AbsenceType.mark(): DayMark = when (this) {
@@ -65,12 +70,13 @@ private fun CalendarDay.marks(): List<DayMark> = buildList {
     if (workedMinutes != null) add(DayMark.WORK)
 }
 
+@Composable
 private fun CalendarDay.details(): List<String> = buildList {
-    holiday?.let { add("Feiertag: $it") }
-    absences.forEach { add(it.label) }
-    workedMinutes?.let { add("Arbeit: ${TimeUtils.formatDuration(it)}") }
-    if (isPlaceUnknown) add(UNKNOWN_PLACE)
-    if (isEmpty()) add("Keine Einträge")
+    holiday?.let { add(stringResource(R.string.calendar_holiday, it.label.asString())) }
+    absences.forEach { add(it.label.asString()) }
+    workedMinutes?.let { add(stringResource(R.string.calendar_work, TimeUtils.formatDuration(it))) }
+    if (isPlaceUnknown) add(stringResource(R.string.unknown_place))
+    if (isEmpty()) add(stringResource(R.string.calendar_nothing))
 }
 
 /** [collapse] is only read during layout. */
@@ -152,7 +158,7 @@ private fun CalendarHeader(
             onToday = onToday,
             jump = jump
         )
-        InfoToggle("Legende", showLegend, onToggleLegend, "calendar_legend_toggle")
+        InfoToggle(stringResource(R.string.legend), showLegend, onToggleLegend, "calendar_legend_toggle")
     }
 }
 
@@ -169,12 +175,12 @@ private fun MonthGrid(
     val compactHeight = compactDayHeight()
     Row(Modifier.fillMaxWidth()) {
         val workDays = days.filter { it.isRegularWorkDay }.map { it.dayOfWeek }.toSet()
-        listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEachIndexed { index, label ->
+        (1..7).forEach { dayOfWeek ->
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Text(
-                    label,
+                    dayOfWeekName(dayOfWeek).asString(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (index + 1 in workDays) 1f else FREE_DAY_ALPHA)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dayOfWeek in workDays) 1f else FREE_DAY_ALPHA)
                 )
             }
         }
@@ -217,9 +223,12 @@ private fun DayCell(
     val marks = day.marks()
     val shape = RoundedCornerShape(8.dp)
     val isSubdued = !day.isRegularWorkDay && marks.isEmpty() && !isToday && !isSelected
-    val description = "${TimeUtils.formatDateDisplay(day.date)}${if (isToday) ", heute" else ""}" +
-        "${if (day.isRegularWorkDay) "" else ", kein Arbeitstag"}: " +
-        day.details().joinToString()
+    val dayTexts = listOfNotNull(
+        TimeUtils.formatDateDisplay(day.date),
+        if (isToday) stringResource(R.string.calendar_today) else null,
+        if (day.isRegularWorkDay) null else stringResource(R.string.calendar_day_off)
+    )
+    val description = stringResource(R.string.labelled, dayTexts.joinToString(), day.details().joinToString())
 
     Box(
         modifier = modifier
@@ -252,7 +261,7 @@ private fun DayCell(
         val letters = @Composable {
             if (marks.isNotEmpty()) {
                 Text(
-                    marks.joinToString("+") { it.letter },
+                    marks.map { stringResource(it.label).take(1) }.joinToString("+"),
                     fontSize = 10.sp,
                     lineHeight = LETTER_LINE,
                     letterSpacing = 0.sp,
@@ -287,10 +296,11 @@ private fun Legend() {
         modifier = Modifier.testTag("calendar_legend")
     ) {
         listOf(DayMark.WORK, DayMark.VACATION, DayMark.SICK, DayMark.SPECIAL, DayMark.HOLIDAY).forEach { mark ->
+            val label = stringResource(mark.label)
             Text(
                 buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Black)) { append(mark.label.take(1)) }
-                    append(mark.label.drop(1))
+                    withStyle(SpanStyle(fontWeight = FontWeight.Black)) { append(label.take(1)) }
+                    append(label.drop(1))
                 },
                 fontSize = 11.sp,
                 lineHeight = 14.sp,
@@ -307,7 +317,7 @@ private fun Legend() {
             modifier = Modifier.padding(vertical = 2.dp)
         ) {
             WarningIcon(12.dp)
-            Text("Ort unbekannt", fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.sp)
+            Text(stringResource(R.string.place_unknown_short), fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.sp)
         }
     }
 }

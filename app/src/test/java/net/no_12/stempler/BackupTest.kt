@@ -5,17 +5,12 @@ import android.net.Uri
 import androidx.room.Room
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import net.no_12.stempler.data.backup.BackupFile
 import net.no_12.stempler.data.backup.BackupFolder
+import net.no_12.stempler.data.backup.BackupProblem
 import net.no_12.stempler.data.backup.InvalidBackupException
 import net.no_12.stempler.data.backup.SqlDump
 import net.no_12.stempler.data.backup.warnings
@@ -34,10 +29,16 @@ import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.domain.SessionInput
-import java.io.File
-import java.io.IOException
+import net.no_12.stempler.ui.text
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -45,7 +46,7 @@ class BackupTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, WorkDatabase::class.java).build()
-    private val repository = WorkRepository(db)
+    private val repository = testRepository(db)
     private val backupFile = BackupFile(context)
     private val file = File(context.cacheDir, "backup.sql")
     private val uri = Uri.fromFile(file)
@@ -99,7 +100,7 @@ class BackupTest {
 
     private fun assertRejected(message: String, text: String) {
         val error = assertThrows(message, InvalidBackupException::class.java) { read(text) }
-        assertTrue("${error.message}", error.message!!.contains(message))
+        assertTrue(error.problem.text.string, message in error.problem.text.string)
     }
 
     @Test
@@ -218,7 +219,7 @@ class BackupTest {
 
     @Test
     fun `suspicious entries are reported but accepted`() {
-        fun warnings(vararg sessions: WorkSession) = everything.copy(sessions = sessions.toList()).warnings(System.currentTimeMillis())
+        fun warnings(vararg sessions: WorkSession) = everything.copy(sessions = sessions.toList()).warnings(System.currentTimeMillis()).map { it.text.string }
         assertEquals(emptyList<String>(), warnings(session(1, "2026-06-01"), session(2, "2026-06-02")))
         assertEquals(listOf("Überschneidungen mit anderen Einträgen: 2"), warnings(session(1, "2026-06-01"), session(2, "2026-06-01")))
         assertEquals(listOf("Ende liegt vor dem Beginn: 1"), warnings(session(1, "2026-06-01") { it.copy(endTimeMillis = it.startTimeMillis - 3_600_000) }))
@@ -231,7 +232,7 @@ class BackupTest {
     fun `a file in another encoding is rejected instead of losing umlauts`() {
         file.writeBytes(dump().toByteArray(Charsets.ISO_8859_1))
         val error = assertThrows(InvalidBackupException::class.java) { runBlocking { backupFile.read(uri) } }
-        assertTrue("${error.message}", "UTF-8" in error.message!!)
+        assertEquals(BackupProblem.Unreadable, error.problem)
     }
 
     @Test

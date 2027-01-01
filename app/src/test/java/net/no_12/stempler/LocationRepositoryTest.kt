@@ -5,6 +5,13 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import net.no_12.stempler.data.local.WorkDatabase
+import net.no_12.stempler.data.model.CommuteDistance
+import net.no_12.stempler.data.model.RoadDistance
+import net.no_12.stempler.data.model.WorkLocation
+import net.no_12.stempler.data.model.WorkSession
+import net.no_12.stempler.data.model.commuteDistance
+import net.no_12.stempler.data.repository.DeletedLocation
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,13 +20,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import net.no_12.stempler.data.local.WorkDatabase
-import net.no_12.stempler.data.model.WorkLocation
-import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.data.model.CommuteDistance
-import net.no_12.stempler.data.model.RoadDistance
-import net.no_12.stempler.data.model.commuteDistance
-import net.no_12.stempler.data.repository.WorkRepository
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -29,7 +29,7 @@ class LocationRepositoryTest {
         ApplicationProvider.getApplicationContext<Context>(),
         WorkDatabase::class.java
     ).build()
-    private val repository = WorkRepository(db)
+    private val repository = testRepository(db)
 
     @After
     fun tearDown() = db.close()
@@ -43,13 +43,26 @@ class LocationRepositoryTest {
         repository.insertManualSession(WorkSession(date = "2026-06-01", startTimeMillis = 0, endTimeMillis = 1, locationId = locationId))
 
     @Test
+    fun `the home and the last location cannot be deleted`() = runBlocking {
+        val home = location("Zuhause")
+        assertEquals(DeletedLocation.KEPT_AS_HOME, repository.deleteLocation(home))
+        assertEquals(DeletedLocation.REMOVED, repository.deleteLocation(location("Büro")))
+        assertEquals(listOf("Zuhause"), names())
+
+        repository.saveLocation(WorkLocation(name = "Kunde"))
+        db.workLocationDao().archive(home.id)
+        assertEquals(DeletedLocation.KEPT_AS_LAST, repository.deleteLocation(location("Kunde")))
+        assertEquals(listOf("Kunde"), names())
+    }
+
+    @Test
     fun `used locations are archived and unused ones deleted`() = runBlocking {
         val office = location("Büro")
         repository.saveLocation(office.copy(tagUid = "AA:BB"))
         record(office.id)
         repository.saveLocation(WorkLocation(name = "Kunde"))
-        assertFalse(repository.deleteLocation(location("Kunde")))
-        assertTrue(repository.deleteLocation(office))
+        assertEquals(DeletedLocation.REMOVED, repository.deleteLocation(location("Kunde")))
+        assertEquals(DeletedLocation.ARCHIVED, repository.deleteLocation(office))
         assertEquals(listOf("Zuhause"), names())
         assertFalse(repository.isRegisteredTag("AA:BB"))
         assertEquals(listOf("Zuhause", "Büro"), repository.allLocations.first().map { it.name })
@@ -105,7 +118,7 @@ class LocationRepositoryTest {
 
         repository.saveLocation(WorkLocation(name = "Kunde"), mapOf(location("Neu").id to 30.0))
         assertEquals(30.0, repository.roadDistances.first().single { it.locationId != office.id }.km, 0.0)
-        assertFalse(repository.deleteLocation(location("Kunde")))
+        assertEquals(DeletedLocation.REMOVED, repository.deleteLocation(location("Kunde")))
         assertEquals(listOf(office.id), repository.roadDistances.first().map { it.locationId })
     }
 
