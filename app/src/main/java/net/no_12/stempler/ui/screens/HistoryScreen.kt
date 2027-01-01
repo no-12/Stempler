@@ -54,6 +54,7 @@ import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.domain.WorkSchedule
+import net.no_12.stempler.domain.selectableYears
 import net.no_12.stempler.domain.workedTime
 
 private enum class HistoryFilter(val label: String) {
@@ -71,25 +72,8 @@ private class HistoryDay(
 }
 
 @Composable
-private fun rememberAllDates(
-    sessions: List<WorkSession>,
-    absences: List<Absence>,
-    today: String,
-    pickedDate: String
-): List<String> {
-    val (firstYear, lastYear) = remember(sessions, absences, today, pickedDate) {
-        fun year(date: String) = Dates.yearOf(date)
-        val years = sessions.map { year(it.date) } +
-            absences.map { year(it.date) } +
-            year(pickedDate) + year(today) + (year(today) + 1)
-        years.min() to years.max()
-    }
-    return remember(firstYear, lastYear) {
-        Dates.daysBetween(
-            Dates.yearRange(firstYear).first,
-            Dates.yearRange(lastYear).second
-        ).asReversed()
-    }
+private fun rememberAllDates(years: IntRange): List<String> = remember(years) {
+    Dates.daysBetween(Dates.yearRange(years.first).first, Dates.yearRange(years.last).second).asReversed()
 }
 
 private fun historyDays(
@@ -244,7 +228,8 @@ internal fun HistoryContent(
 
     val density = LocalDensity.current
     val listState = rememberLazyListState()
-    val allDates = rememberAllDates(sessions, absences, today, pickedDate)
+    val years = remember(sessions, absences, today, pickedDate) { selectableYears(sessions, absences, today, pickedDate) }
+    val allDates = rememberAllDates(years)
     val days = remember(sessions, absences, filter, allDates, pickedDate) {
         historyDays(sessions, absences, filter, allDates, pickedDate)
     }
@@ -286,6 +271,7 @@ internal fun HistoryContent(
             today = today,
             now = now,
             selectedDate = selectedDate,
+            years = years,
             onSelect = ::jumpTo,
             onMonthChange = { month ->
                 val (first, last) = Dates.monthRange(month)

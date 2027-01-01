@@ -109,6 +109,7 @@ fun MonthCalendarCard(
     today: String,
     now: Long,
     selectedDate: String,
+    years: IntRange,
     onSelect: (date: String) -> Unit,
     onMonthChange: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
@@ -124,7 +125,7 @@ fun MonthCalendarCard(
 
     AppCard(modifier = modifier.swipePeriods(onMove), isCompact = true, spacing = 4.dp) {
         CalendarHeader(
-            month = month,
+            jump = PeriodJump(month, years, onMonthChange),
             showLegend = showLegend,
             onMove = onMove,
             onToday = { onSelect(today) },
@@ -137,7 +138,7 @@ fun MonthCalendarCard(
 
 @Composable
 private fun CalendarHeader(
-    month: YearMonth,
+    jump: PeriodJump,
     showLegend: Boolean,
     onMove: (Int) -> Unit,
     onToday: () -> Unit,
@@ -145,12 +146,13 @@ private fun CalendarHeader(
 ) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PeriodSwitcher(
-            label = TimeUtils.formatMonth(month),
+            label = TimeUtils.formatMonth(jump.shown),
             unit = PeriodUnit.MONTH,
             onMove = onMove,
             testTag = "calendar",
             modifier = Modifier.weight(1f),
-            onToday = onToday
+            onToday = onToday,
+            jump = jump
         )
         IconButton(onClick = onToggleLegend, modifier = Modifier.size(40.dp).testTag("calendar_legend_toggle")) {
             Icon(

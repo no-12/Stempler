@@ -1,5 +1,7 @@
 package net.no_12.stempler
 
+import androidx.compose.ui.test.performScrollTo
+import net.no_12.stempler.domain.selectableYears
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -77,6 +79,10 @@ class OverviewTest {
     ) = PeriodReport.create(
         unit, date, today, System.currentTimeMillis(), schedule, VacationAccounts(schedule, emptyMap(), absences, 2026, today),
         sessions, absences, locations, listOf(RoadDistance(homeId = 2, locationId = 1, km = 12.5))
+    )
+
+    private fun state(unit: PeriodUnit, date: String, today: String) = StatisticsUiState(
+        unit, report(unit, date, today), isCurrent = true, month = Dates.monthOf(date), years = 2016..2027
     )
 
     @Test
@@ -185,10 +191,8 @@ class OverviewTest {
         val today = "2026-12-30"
         compose.setContent {
             StatisticsScreen(
-                StatisticsUiState(
-                    PeriodUnit.WEEK, report(PeriodUnit.WEEK, today, today), isCurrent = true
-                ),
-                onUnitChange = {}, onMove = {}, onToday = {}
+                state(PeriodUnit.WEEK, today, today),
+                onUnitChange = {}, onMove = {}, onJump = {}, onToday = {}
             )
         }
         compose.onNodeWithTag("overtime_calculation").assertDoesNotExist()
@@ -219,9 +223,10 @@ class OverviewTest {
         var date by mutableStateOf(today)
         compose.setContent {
             StatisticsScreen(
-                StatisticsUiState(unit, report(unit, date, today), isCurrent = true),
+                state(unit, date, today),
                 onUnitChange = { unit = it },
                 onMove = { date = unit.move(date, it, today) },
+                onJump = { date = unit.dateIn(it, today) },
                 onToday = {}
             )
         }
@@ -246,15 +251,60 @@ class OverviewTest {
     }
 
     @Test
+    fun `tapping the title jumps to another year and month`() {
+        val today = "2026-12-30"
+        var unit by mutableStateOf(PeriodUnit.MONTH)
+        var date by mutableStateOf(today)
+        compose.setContent {
+            StatisticsScreen(
+                state(unit, date, today),
+                onUnitChange = { unit = it },
+                onMove = {},
+                onJump = { date = unit.dateIn(it, today) },
+                onToday = {}
+            )
+        }
+        fun pick(vararg tags: String) {
+            compose.onNodeWithTag("period_title").performClick()
+            tags.forEach { compose.onNodeWithTag(it).performScrollTo().performClick() }
+            compose.onNodeWithTag("dismiss_dialog").assertDoesNotExist()
+        }
+        fun assertTitle(title: String) = compose.onNodeWithTag("period_title").assertTextEquals(title)
+
+        pick("pick_year_2016", "pick_month_4")
+        assertTitle("April 2016")
+
+        compose.onNodeWithTag("stats_WEEK").performClick()
+        pick("pick_year_2021", "pick_month_1")
+        assertTitle("KW 1")
+        assertEquals("2021-01-04", date)
+        pick("pick_year_2026", "pick_month_12")
+        assertEquals(today, date)
+
+        compose.onNodeWithTag("stats_YEAR").performClick()
+        pick("pick_year_2019")
+        assertTitle("2019")
+    }
+
+    @Test
+    fun `all years with entries can be selected`() {
+        val today = "2026-12-30"
+        assertEquals(2026..2027, selectableYears(emptyList(), emptyList(), today, today))
+        assertEquals(2016..2027, selectableYears(listOf(session(1, "2018-05-02", 8.0)), absences("2016-04-01"), today, today))
+        assertEquals(2014..2030, selectableYears(emptyList(), absences("2030-01-01"), today, shown = "2014-01-01"))
+    }
+
+    @Test
     fun `swiping sideways changes the period`() {
         val today = "2026-12-30"
         var unit by mutableStateOf(PeriodUnit.MONTH)
         var date by mutableStateOf(today)
         compose.setContent {
             StatisticsScreen(
-                StatisticsUiState(unit, report(unit, date, today), isCurrent = true),
+                state(unit, date, today),
                 onUnitChange = { unit = it },
                 onMove = { date = unit.move(date, it, today) },
+                onJump = { date = unit.dateIn(it, today) },
                 onToday = {}
             )
         }
@@ -294,8 +344,8 @@ class OverviewTest {
         val today = "2026-12-30"
         compose.setContent {
             StatisticsScreen(
-                StatisticsUiState(PeriodUnit.WEEK, report(PeriodUnit.WEEK, today, today), isCurrent = true),
-                onUnitChange = {}, onMove = {}, onToday = {}
+                state(PeriodUnit.WEEK, today, today),
+                onUnitChange = {}, onMove = {}, onJump = {}, onToday = {}
             )
         }
         compose.onNode(hasText("Rundung", substring = true) and hasAnyAncestor(hasTestTag("kpi_worked_hours"))).assertExists()

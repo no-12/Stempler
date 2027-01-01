@@ -33,12 +33,14 @@ import net.no_12.stempler.domain.Overview
 import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.ui.components.HintText
+import net.no_12.stempler.ui.components.PeriodJump
 import net.no_12.stempler.ui.components.PeriodSwitcher
 import net.no_12.stempler.ui.components.AppCard
 import net.no_12.stempler.ui.components.WeekDaysCard
 import net.no_12.stempler.ui.components.WorkplacesCard
 import net.no_12.stempler.ui.components.swipePeriods
 import net.no_12.stempler.util.TimeUtils
+import java.time.YearMonth
 
 @Composable
 fun StatisticsTab(viewModel: StatisticsViewModel = viewModel()) {
@@ -47,6 +49,7 @@ fun StatisticsTab(viewModel: StatisticsViewModel = viewModel()) {
         state = state ?: return,
         onUnitChange = viewModel::setUnit,
         onMove = viewModel::move,
+        onJump = viewModel::show,
         onToday = viewModel::showToday
     )
 }
@@ -57,6 +60,7 @@ fun StatisticsScreen(
     state: StatisticsUiState,
     onUnitChange: (PeriodUnit) -> Unit,
     onMove: (step: Int) -> Unit,
+    onJump: (YearMonth) -> Unit,
     onToday: () -> Unit
 ) {
     val unit = state.unit
@@ -98,7 +102,8 @@ fun StatisticsScreen(
                         testTag = "period",
                         subtitle = report.subtitle,
                         onToday = onToday,
-                        isTodayEnabled = !state.isCurrent
+                        isTodayEnabled = !state.isCurrent,
+                        jump = PeriodJump(state.month, state.years, onJump)
                     )
                 }
             }

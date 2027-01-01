@@ -86,6 +86,13 @@ class HistoryScreenTest {
         compose.onNodeWithTag("calendar_title").assertTextEquals("Dezember 2026")
         compose.onNodeWithTag("calendar_day_2026-12-29").assertIsSelected()
 
+        compose.onNodeWithTag("calendar_title").performClick()
+        compose.onNodeWithTag("pick_year_2027").performScrollTo().performClick()
+        compose.onNodeWithTag("pick_month_1").performScrollTo().performClick()
+        compose.onNodeWithTag("calendar_title").assertTextEquals("Januar 2027")
+        compose.onNodeWithTag("calendar_day_2027-01-05").assertIsSelected()
+        compose.onNodeWithTag("calendar_today").performClick()
+
         compose.onNodeWithTag("calendar_legend").assertDoesNotExist()
         compose.onNodeWithTag("calendar_legend_toggle").performClick()
         compose.onNodeWithTag("calendar_legend").assertIsDisplayed()
