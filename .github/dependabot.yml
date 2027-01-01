@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: build
+    groups:
+      # These depend on each other and often only work together
+      build-tools:
+        patterns:
+          - "com.android.application*"
+          - "com.google.devtools.ksp*"
+          - "org.jetbrains.kotlin.*"
+          - "org.jetbrains.kotlin:*"
+      libraries:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]

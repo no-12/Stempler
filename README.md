@@ -119,6 +119,8 @@ Der Release-Build ist verkleinert (R8). Er braucht einen eigenen Schlüssel, sie
 
 Bei jedem Push baut GitHub Actions die App, führt Tests und Lint aus und verkleinert den Code wie im Release. Dabei wird auch geprüft, ob die Schemadateien der Datenbank eingecheckt sind.
 
+Dependabot schlägt einmal im Monat neue Versionen der Bibliotheken, des Build-Systems und der Actions als Pull Request vor. Gradle selbst aktualisiert man mit `./gradlew wrapper --gradle-version <Version>`.
+
 Eine App lässt sich nur aktualisieren, wenn der Schlüssel gleich bleibt. Mit einem neuen `debug.keystore` muss eine vorhandene Installation vorher deinstalliert werden, dabei gehen die Daten verloren.
 
 ## Veröffentlichen
@@ -138,9 +140,17 @@ In GitHub unter „Settings → Secrets and variables → Actions“ anlegen:
 | `UPLOAD_KEYSTORE_BASE64` | Ausgabe von `base64` |
 | `UPLOAD_KEYSTORE_PASSWORD` | Passwort des Schlüssels |
 
-Danach baut „Actions → Release → Run workflow“ nach allen Tests ein signiertes App-Bundle (`.aab`). Es hängt als Datei am Lauf und wird in der Play Console hochgeladen. GitHub bietet den Workflow erst an, wenn er auf `main` liegt.
+Ein Release beginnt mit einem Tag auf `main`:
 
-Der `versionCode` ist die Nummer des Laufs und steigt so von selbst. „Re-run“ behält die Nummer. Wurde sie schon hochgeladen, einen neuen Lauf starten. Der sichtbare `versionName` steht in `app/build.gradle.kts`.
+```sh
+git switch main && git pull
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+GitHub Actions baut daraus nach allen Tests ein signiertes App-Bundle (`.aab`). Es hängt als Datei am Lauf „Release“ und wird in der Play Console hochgeladen.
+
+Der sichtbare `versionName` kommt aus dem Tag, hier `1.2.0`. Der `versionCode` ist die Nummer des Laufs und steigt so von selbst. „Re-run“ behält die Nummer. Wurde sie schon hochgeladen, braucht es einen neuen Tag. Lokale Builds haben immer Version `1.0` und Code 1.
 
 Die Datenschutzerklärung liegt in `docs/datenschutz.html`. Google Play braucht sie unter einer öffentlichen Adresse. Ändert sich, welche Daten die App speichert oder überträgt, muss auch sie angepasst werden.
 

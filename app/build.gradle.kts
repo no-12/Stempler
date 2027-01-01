@@ -12,9 +12,9 @@ android {
     applicationId = "net.no_12.stempler"
     minSdk = 24
     targetSdk = 36
-    // Google Play accepts each number only once, see .github/workflows/release.yml
+    // Releases get both from .github/workflows/release.yml. Google Play accepts each code only once.
     versionCode = providers.environmentVariable("VERSION_CODE").orNull?.toInt() ?: 1
-    versionName = "1.0"
+    versionName = providers.environmentVariable("VERSION_NAME").orNull ?: "1.0"
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
