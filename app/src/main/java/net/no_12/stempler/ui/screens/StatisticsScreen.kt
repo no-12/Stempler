@@ -36,6 +36,7 @@ import net.no_12.stempler.ui.components.HintText
 import net.no_12.stempler.ui.components.changeNote
 import net.no_12.stempler.ui.components.PeriodJump
 import net.no_12.stempler.ui.components.PeriodSwitcher
+import net.no_12.stempler.ui.components.PlaceDaysCard
 import net.no_12.stempler.ui.components.AppCard
 import net.no_12.stempler.ui.components.WeekDaysCard
 import net.no_12.stempler.ui.components.WorkplacesCard
@@ -78,7 +79,7 @@ fun StatisticsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            val units = listOf(PeriodUnit.WEEK to "Woche", PeriodUnit.MONTH to "Monat", PeriodUnit.YEAR to "Jahr")
+            val units = listOf(PeriodUnit.WEEK to "Woche", PeriodUnit.MONTH to "Monat", PeriodUnit.YEAR to "Jahr", PeriodUnit.PROFILE to "Profil")
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier.fillMaxWidth().testTag("stats_view_mode_toggle")
             ) {
@@ -104,7 +105,8 @@ fun StatisticsScreen(
                         subtitle = report.subtitle,
                         onToday = onToday,
                         isTodayEnabled = !state.isCurrent,
-                        jump = PeriodJump(state.month, state.years, onJump)
+                        jump = PeriodJump(state.month, state.years, onJump).takeIf { unit != PeriodUnit.PROFILE },
+                        canMove = { if (it < 0) state.hasPrevious else state.hasNext }
                     )
                 }
             }
@@ -114,7 +116,10 @@ fun StatisticsScreen(
 
         if (report.weekDays.isNotEmpty()) item { WeekDaysCard(report.weekDays) }
 
-        item { WorkplacesCard(report.commutes, report.homeOffice, report.hasPrimaryWorkplace, report.unknownPlaceDays) }
+        item {
+            if (report.placeDays != null) PlaceDaysCard(report.placeDays, report.unknownPlaceDays)
+            else WorkplacesCard(report.commutes, report.homeOffice, report.hasPrimaryWorkplace, report.unknownPlaceDays)
+        }
 
         item {
             FilledTonalButton(
@@ -199,7 +204,9 @@ private fun KeyFigures(report: PeriodReport) {
                 label = "Urlaub",
                 icon = Icons.Default.BeachAccess,
                 value = TimeUtils.formatDaysWithUnit(overview.vacationDays),
-                hints = listOfNotNull(
+                hints = report.vacationAtEnd?.let {
+                    listOf("Rest am Ende: ${TimeUtils.formatDaysWithUnit(it.coerceAtLeast(0.0))}")
+                } ?: listOfNotNull(
                     "Rest: ${TimeUtils.formatDays(account.remaining.coerceAtLeast(0.0))} von ${TimeUtils.formatDays(account.total)}",
                     account.leftoverUntil?.takeIf { account.openLeftover > 0 }?.let {
                         "davon ${TimeUtils.formatDays(account.openLeftover)} bis ${TimeUtils.formatDayAndMonth(it)}"

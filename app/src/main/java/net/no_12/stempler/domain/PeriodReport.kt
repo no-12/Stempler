@@ -11,17 +11,25 @@ import net.no_12.stempler.util.TimeUtils
 
 data class DayHours(val day: CalendarDay, val workedHours: Double, val targetHours: Double)
 
+data class PlaceDays(val name: String, val days: Int)
+
+/**
+ * @property vacationAtEnd only for a profile that is over
+ * @property placeDays only for a profile, the details for the tax return apply to a year
+ */
 data class PeriodReport(
     val title: String,
     val subtitle: String?,
     val overview: Overview,
     val vacation: VacationAccount,
+    val vacationAtEnd: Double?,
     val roundingModes: Set<RoundingMode>,
     val weekDays: List<DayHours>,
     val commutes: List<CommuteSummary>,
     val homeOffice: HomeOfficeSummary,
     val unknownPlaceDays: Int,
-    val hasPrimaryWorkplace: Boolean
+    val hasPrimaryWorkplace: Boolean,
+    val placeDays: List<PlaceDays>?
 ) {
     val text: String
         get() = buildString {
@@ -31,15 +39,25 @@ data class PeriodReport(
             overview.balance.countedUntil?.let { appendLine("Stand: ${TimeUtils.formatShortDate(it)}") }
             appendLine("Krankheitstage: ${TimeUtils.formatDays(overview.sickDays)}")
             appendLine("Urlaubstage: ${TimeUtils.formatDays(overview.vacationDays)}")
-            val (toPrimary, toOthers) = commutes.partition { it.isPrimary }
-            appendCommutes("Erste Tätigkeitsstätte", toPrimary)
-            appendCommutes("Auswärtige Arbeitsorte", toOthers)
-            if (homeOffice.totalDays > 0) {
-                appendLine("\nHomeoffice: ${formatDays(homeOffice.totalDays)}")
-                homeOffice.detail?.let { appendLine("  $it") }
+            vacationAtEnd?.let { appendLine("Resturlaub am Ende: ${TimeUtils.formatDays(it.coerceAtLeast(0.0))}") }
+            if (placeDays != null) {
+                if (placeDays.isNotEmpty()) appendLine("\nArbeitsorte:")
+                placeDays.forEach { appendLine("• ${it.name}: ${formatDays(it.days)}") }
+            } else {
+                appendTaxDetails()
             }
             if (unknownPlaceDays > 0) appendLine("\n$UNKNOWN_PLACE: ${formatDays(unknownPlaceDays)}")
         }
+
+    private fun StringBuilder.appendTaxDetails() {
+        val (toPrimary, toOthers) = commutes.partition { it.isPrimary }
+        appendCommutes("Erste Tätigkeitsstätte", toPrimary)
+        appendCommutes("Auswärtige Arbeitsorte", toOthers)
+        if (homeOffice.totalDays > 0) {
+            appendLine("\nHomeoffice: ${formatDays(homeOffice.totalDays)}")
+            homeOffice.detail?.let { appendLine("  $it") }
+        }
+    }
 
     private fun StringBuilder.appendCommutes(title: String, commutes: List<CommuteSummary>) {
         if (commutes.isNotEmpty()) appendLine("\n$title (einfache Straßenstrecke):")
@@ -62,21 +80,39 @@ data class PeriodReport(
             locations: List<WorkLocation>,
             roadDistances: List<RoadDistance>
         ): PeriodReport {
-            val (from, to) = unit.rangeAt(date)
+            val range = unit.rangeAt(date, schedule)
             val isWeek = unit == PeriodUnit.WEEK
+            val profile = if (unit == PeriodUnit.PROFILE) schedule.settingsAt(date) else null
+            val (from, to) = if (profile == null) range else range.limitedTo(sessions.map { it.date } + absences.map { it.date } + today)
+            val commutes = Commutes.summarize(sessions, locations, roadDistances, schedule, from, to)
+            val homeOffice = HomeOffice.summarize(sessions, locations, schedule, from, to, now)
             return PeriodReport(
-                title = unit.titleAt(date),
-                subtitle = if (isWeek) "${TimeUtils.formatShortDate(from)} – ${TimeUtils.formatShortDate(to)}" else null,
+                title = unit.titleAt(date, schedule),
+                subtitle = when {
+                    isWeek -> "${TimeUtils.formatShortDate(from)} – ${TimeUtils.formatShortDate(to)}"
+                    profile != null && profile.name.isNotBlank() -> schedule.rangeLabel(profile)
+                    else -> null
+                },
                 overview = Overview.calculate(sessions, absences, schedule, from, to, today, now),
                 vacation = vacationAccounts.of(Dates.yearOf(date)),
+                vacationAtEnd = profile?.takeIf { range.second < today }?.let(vacationAccounts::remainingAtEnd),
                 roundingModes = schedule.roundingModes(from, to),
                 weekDays = if (isWeek) dayHours(sessions, absences, schedule, from, to, now) else emptyList(),
-                commutes = Commutes.summarize(sessions, locations, roadDistances, schedule, from, to),
-                homeOffice = HomeOffice.summarize(sessions, locations, schedule, from, to, now),
+                commutes = commutes,
+                homeOffice = homeOffice,
                 unknownPlaceDays = unknownPlaceDays(sessions, from, to),
-                hasPrimaryWorkplace = schedule.hasPrimaryWorkplace(from, to)
+                hasPrimaryWorkplace = schedule.hasPrimaryWorkplace(from, to),
+                placeDays = if (profile == null) null else placeDays(commutes, homeOffice)
             )
         }
+
+        private fun Pair<String, String>.limitedTo(dates: List<String>) = maxOf(first, dates.min()) to minOf(second, dates.max())
+
+        private fun placeDays(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary): List<PlaceDays> =
+            (commutes.groupBy { it.location }.map { (place, group) -> PlaceDays(place.label, group.sumOf { it.totalDays }) } +
+                PlaceDays("Homeoffice", homeOffice.totalDays))
+                .filter { it.days > 0 }
+                .sortedByDescending { it.days }
 
         private fun dayHours(
             sessions: List<WorkSession>, absences: List<Absence>, schedule: WorkSchedule, from: String, to: String, now: Long

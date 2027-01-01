@@ -3,6 +3,7 @@ package net.no_12.stempler.domain
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.LeftoverExpiry
+import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.util.Dates
 
 /**
@@ -47,6 +48,20 @@ class VacationAccounts(
     private val accounts = mutableMapOf<Int, VacationAccount>()
 
     fun of(year: Int): VacationAccount = accounts.getOrPut(year) { calculate(year) }
+
+    /** What was left on the last day of a period that is over. */
+    fun remainingAtEnd(period: WorkPeriod): Double {
+        val end = schedule.rangeOf(period).second
+        val year = Dates.yearOf(end)
+        val isLastEmployer = schedule.employerChanges(Dates.plusDays(end, 1), Dates.yearRange(year).second).isEmpty()
+        return VacationAccounts(
+            WorkSchedule(schedule.periods.takeWhile { it != period } + period.copy(validUntil = end)),
+            if (isLastEmployer) extraDays else extraDays - year,
+            absences.filter { it.date <= end },
+            firstYear,
+            today = end
+        ).of(year).remaining
+    }
 
     private fun calculate(year: Int): VacationAccount {
         val (from, to) = Dates.yearRange(year)

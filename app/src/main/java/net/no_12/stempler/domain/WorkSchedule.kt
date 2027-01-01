@@ -27,6 +27,23 @@ data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeri
     /** Null if the next period starts before the end. */
     fun endOf(period: WorkPeriod): String? = period.validUntil?.takeIf { periodAt(it) == period }
 
+    /** Without a start or end it reaches far beyond all entries. */
+    fun rangeOf(period: WorkPeriod): Pair<String, String> {
+        val next = periods.getOrNull(periods.indexOf(period) + 1)?.validFrom
+        return (period.validFrom ?: FIRST_DAY) to (endOf(period) ?: next?.let { Dates.plusDays(it, -1) } ?: LAST_DAY)
+    }
+
+    fun rangeLabel(period: WorkPeriod): String {
+        val from = period.validFrom?.let(TimeUtils::formatShortDate)
+        val until = rangeOf(period).second.takeIf { it != LAST_DAY }?.let(TimeUtils::formatShortDate)
+        return when {
+            from != null && until != null -> "$from – $until"
+            from != null -> "Ab $from"
+            until != null -> "Bis $until"
+            else -> "Von Anfang an"
+        }
+    }
+
     fun roundingAt(day: String): RoundingMode = settingsAt(day).roundingMode
 
     fun roundingModes(from: String, to: String): Set<RoundingMode> = settingsIn(from, to).map { it.roundingMode }.toSet()
@@ -52,4 +69,9 @@ data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeri
 
     fun employerChanges(from: String, to: String): List<String> =
         periods.drop(1).filter { it.isNewEmployer }.mapNotNull { it.validFrom }.filter { it in from..to }
+
+    private companion object {
+        const val FIRST_DAY = "1900-01-01"
+        const val LAST_DAY = "2100-12-31"
+    }
 }

@@ -25,19 +25,9 @@ import net.no_12.stempler.util.parseDecimal
 
 private fun formatHours(hours: Double) = TimeUtils.formatDays(hours)
 
-private fun WorkPeriod.rangeLabel(end: String?): String {
-    val from = validFrom?.let(TimeUtils::formatShortDate)
-    val until = end?.let(TimeUtils::formatShortDate)
-    return when {
-        from != null && until != null -> "$from – $until"
-        from != null -> "Ab $from"
-        until != null -> "Bis $until"
-        else -> "Von Anfang an"
-    }
+private fun WorkSchedule.titleOf(period: WorkPeriod) = rangeLabel(period).let { range ->
+    if (period.name.isBlank()) range else "${period.name}, ${range.replaceFirstChar { it.lowercase() }}"
 }
-
-private fun WorkPeriod.title(end: String?) =
-    if (name.isBlank()) rangeLabel(end) else "$name, ${rangeLabel(end).replaceFirstChar { it.lowercase() }}"
 
 private fun WorkPeriod.leftoverText() = when (leftoverExpiry) {
     null -> "Rest verfällt nie"
@@ -100,7 +90,7 @@ fun WorkPeriodsCard(
     ) {
         schedule.periods.asReversed().forEach { period ->
             SettingsRow(
-                title = period.title(schedule.endOf(period)),
+                title = schedule.titleOf(period),
                 badge = "Aktuell".takeIf { period == current },
                 summary = period.summary(),
                 details = period.details() +

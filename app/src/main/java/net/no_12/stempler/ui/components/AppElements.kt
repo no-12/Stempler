@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -93,11 +94,12 @@ fun PeriodSwitcher(
     fill: Boolean = true,
     onToday: (() -> Unit)? = null,
     isTodayEnabled: Boolean = true,
-    jump: PeriodJump? = null
+    jump: PeriodJump? = null,
+    canMove: (Int) -> Boolean = { true }
 ) {
     var isPicking by rememberSaveable { mutableStateOf(false) }
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onMove(-1) }, modifier = Modifier.size(40.dp).testTag("${testTag}_previous")) {
+        IconButton(onClick = { onMove(-1) }, enabled = canMove(-1), modifier = Modifier.size(40.dp).testTag("${testTag}_previous")) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = unit.previous)
         }
         Column(modifier = Modifier.weight(1f, fill), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -105,7 +107,7 @@ fun PeriodSwitcher(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .then(
-                        if (jump == null) Modifier
+                        if (jump == null) Modifier.semantics(mergeDescendants = true) {}
                         else Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(onClickLabel = "Zeitraum wählen", role = Role.Button) { isPicking = true }
@@ -136,7 +138,7 @@ fun PeriodSwitcher(
                 }
             }
         }
-        IconButton(onClick = { onMove(1) }, modifier = Modifier.size(40.dp).testTag("${testTag}_next")) {
+        IconButton(onClick = { onMove(1) }, enabled = canMove(1), modifier = Modifier.size(40.dp).testTag("${testTag}_next")) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = unit.next)
         }
     }

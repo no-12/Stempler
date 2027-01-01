@@ -1,5 +1,7 @@
 package net.no_12.stempler
 
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.performScrollTo
 import net.no_12.stempler.domain.selectableYears
 import androidx.compose.runtime.getValue
@@ -206,14 +208,77 @@ class OverviewTest {
     @Test
     fun `moving keeps the period close to the day shown`() {
         val today = "2026-12-30"
-        assertEquals("2027-01-06", PeriodUnit.WEEK.move(today, 1, today))
-        assertEquals("2026-11-01", PeriodUnit.MONTH.move(today, -1, today))
-        assertEquals("2027-01-01", PeriodUnit.MONTH.move(today, 1, today))
-        assertEquals(today, PeriodUnit.MONTH.move("2026-11-01", 1, today))
-        assertEquals("2025-12-01", PeriodUnit.YEAR.move(today, -1, today))
-        assertEquals(today, PeriodUnit.YEAR.move("2025-12-01", 1, today))
-        assertEquals("2026-02-01" to "2026-02-28", PeriodUnit.MONTH.rangeAt("2026-02-10"))
-        assertEquals("Februar 2026", PeriodUnit.MONTH.titleAt("2026-02-10"))
+        assertEquals("2027-01-06", PeriodUnit.WEEK.move(today, 1, today, schedule))
+        assertEquals("2026-11-01", PeriodUnit.MONTH.move(today, -1, today, schedule))
+        assertEquals("2027-01-01", PeriodUnit.MONTH.move(today, 1, today, schedule))
+        assertEquals(today, PeriodUnit.MONTH.move("2026-11-01", 1, today, schedule))
+        assertEquals("2025-12-01", PeriodUnit.YEAR.move(today, -1, today, schedule))
+        assertEquals(today, PeriodUnit.YEAR.move("2025-12-01", 1, today, schedule))
+        assertEquals("2026-02-01" to "2026-02-28", PeriodUnit.MONTH.rangeAt("2026-02-10", schedule))
+        assertEquals("Februar 2026", PeriodUnit.MONTH.titleAt("2026-02-10", schedule))
+    }
+
+    private val profiles = WorkSchedule(
+        listOf(
+            WorkPeriod(1, yearlyVacationAllowance = 24, leftoverExpiry = null),
+            WorkPeriod(2, validFrom = "2026-12-29", name = "Neu AG", leftoverExpiry = null, isNewEmployer = true)
+        )
+    )
+
+    @Test
+    fun `moving between the profiles ends at the first and the last`() {
+        val unit = PeriodUnit.PROFILE
+        val today = "2026-12-30"
+        assertEquals("2026-12-28", unit.move(today, -1, today, profiles))
+        assertEquals("2026-12-28", unit.move("2026-12-28", -1, today, profiles))
+        assertEquals(today, unit.move("2020-01-01", 1, today, profiles))
+        assertEquals("2026-12-29", unit.move("2020-01-01", 1, "2026-12-01", profiles))
+        assertEquals(listOf(true, false), listOf(-1, 1).map { unit.canMove(today, it, profiles) })
+        assertEquals("Bis 28.12.26" to "Neu AG", unit.titleAt("2020-01-01", profiles) to unit.titleAt(today, profiles))
+        assertEquals("2026-12-29" to "2100-12-31", unit.rangeAt(today, profiles))
+    }
+
+    @Test
+    fun `a profile sums up everything from its start to its end`() {
+        val locations = listOf(WorkLocation(1, "Office"), WorkLocation(2, "Home", isHome = true))
+        val sessions = sessions + session(7, "2026-12-30", 1.0).copy(locationId = 2)
+        fun profile(date: String) = PeriodReport.create(
+            PeriodUnit.PROFILE, date, "2027-01-10", 0, profiles, VacationAccounts(profiles, emptyMap(), absences, 2026, "2027-01-10"),
+            sessions, absences, locations, emptyList()
+        )
+        val old = profile("2026-12-28")
+        assertEquals("Bis 28.12.26" to null, old.title to old.subtitle)
+        assertEquals(14.0, old.overview.workedTime.roundedHours, 0.0)
+        assertEquals(6.0, old.overview.balance.overtimeHours, 0.0)
+        assertEquals(24.0, old.vacationAtEnd!!, 0.0)
+        assertEquals(listOf("Office" to 2), old.placeDays!!.map { it.name to it.days })
+
+        val new = profile("2027-01-10")
+        assertEquals("Neu AG" to "Ab 29.12.26", new.title to new.subtitle)
+        assertEquals(2.0, new.overview.vacationDays, 0.0)
+        assertEquals(null, new.vacationAtEnd)
+        assertEquals(listOf("Office" to 3, "Homeoffice" to 1), new.placeDays!!.map { it.name to it.days })
+        assertTrue("\nArbeitsorte:\n• Office: 3 Tage\n• Homeoffice: 1 Tag\n" in new.text)
+        assertTrue("Straßenstrecke" !in new.text)
+    }
+
+    @Test
+    fun `a profile shows the days per place and no tax details`() {
+        val report = PeriodReport.create(
+            PeriodUnit.PROFILE, "2026-12-28", "2027-01-10", 0, profiles, VacationAccounts(profiles, emptyMap(), absences, 2026, "2027-01-10"),
+            sessions, absences, listOf(WorkLocation(1, "Office")), emptyList()
+        )
+        compose.setContent {
+            StatisticsScreen(
+                StatisticsUiState(PeriodUnit.PROFILE, report, false, Dates.monthOf("2026-12-28"), 2016..2027, hasPrevious = false),
+                onUnitChange = {}, onMove = {}, onJump = {}, onToday = {}
+            )
+        }
+        compose.onNodeWithTag("period_previous").assertIsNotEnabled()
+        compose.onNodeWithTag("period_title").assertHasNoClickAction()
+        compose.onNodeWithTag("statistics_screen").performScrollToNode(hasText("Rest am Ende: 24 Tage"))
+        compose.onNodeWithTag("statistics_screen").performScrollToNode(hasTestTag("place_days_card"))
+        compose.onNodeWithTag("workplaces_card").assertDoesNotExist()
     }
 
     @Test
@@ -225,7 +290,7 @@ class OverviewTest {
             StatisticsScreen(
                 state(unit, date, today),
                 onUnitChange = { unit = it },
-                onMove = { date = unit.move(date, it, today) },
+                onMove = { date = unit.move(date, it, today, schedule) },
                 onJump = { date = unit.dateIn(it, today) },
                 onToday = {}
             )
@@ -303,7 +368,7 @@ class OverviewTest {
             StatisticsScreen(
                 state(unit, date, today),
                 onUnitChange = { unit = it },
-                onMove = { date = unit.move(date, it, today) },
+                onMove = { date = unit.move(date, it, today, schedule) },
                 onJump = { date = unit.dateIn(it, today) },
                 onToday = {}
             )

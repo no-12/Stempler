@@ -39,6 +39,7 @@ import net.no_12.stempler.nfc.NfcScanComponent
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.domain.PeriodUnit
+import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.util.Dates
 
 /** Robolectric never settles text fields in dialogs on wider screens. */
@@ -221,21 +222,27 @@ class MainAppTest {
     fun `the overview leads back to the current period`() {
         open("stats")
         val today = Dates.today()
-        PeriodUnit.values().forEach { unit ->
+        val schedule = WorkSchedule()
+        (PeriodUnit.entries - PeriodUnit.PROFILE).forEach { unit ->
             compose.onNodeWithTag("stats_${unit.name}").performClick()
             fun waitForTitle(date: String) = compose.waitUntil(20_000) {
-                compose.onAllNodes(hasTestTag("period_title") and hasText(unit.titleAt(date))).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(hasTestTag("period_title") and hasText(unit.titleAt(date, schedule))).fetchSemanticsNodes().isNotEmpty()
             }
             waitForTitle(today)
             compose.onNodeWithTag("period_today").assertIsNotEnabled()
             var date = today
             repeat(2) {
                 compose.onNodeWithTag("period_previous").performClick()
-                date = unit.move(date, -1, today)
+                date = unit.move(date, -1, today, schedule)
                 waitForTitle(date)
             }
             compose.onNodeWithTag("period_today").assertIsEnabled().performClick()
             waitForTitle(today)
         }
+        compose.onNodeWithTag("stats_PROFILE").performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasTestTag("period_title") and hasText("Von Anfang an")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("period_previous").assertIsNotEnabled()
     }
 }
