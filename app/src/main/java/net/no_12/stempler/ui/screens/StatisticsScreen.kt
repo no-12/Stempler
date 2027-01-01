@@ -208,9 +208,10 @@ private fun KeyFigures(report: PeriodReport) {
                 icon = Icons.Default.BeachAccess,
                 value = TimeUtils.formatDaysWithUnit(overview.vacationDays),
                 hints = report.vacationAtEnd?.let {
-                    listOf("Rest am Ende: ${TimeUtils.formatDaysWithUnit(it.coerceAtLeast(0.0))}")
+                    listOf(if (it < 0) "Am Ende zu viel: ${TimeUtils.formatDaysWithUnit(-it)}" else "Rest am Ende: ${TimeUtils.formatDaysWithUnit(it)}")
                 } ?: listOfNotNull(
-                    "Rest: ${TimeUtils.formatDays(account.remaining.coerceAtLeast(0.0))} von ${TimeUtils.formatDays(account.total)}",
+                    if (account.remaining < 0) "Zu viel genommen: ${TimeUtils.formatDaysWithUnit(-account.remaining)}"
+                    else "Rest: ${TimeUtils.formatDays(account.remaining)} von ${TimeUtils.formatDays(account.total)}",
                     account.leftoverUntil?.takeIf { account.openLeftover > 0 }?.let {
                         "davon ${TimeUtils.formatDays(account.openLeftover)} bis ${TimeUtils.formatDayAndMonth(it)}"
                     },

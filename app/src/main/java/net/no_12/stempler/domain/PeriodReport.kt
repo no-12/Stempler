@@ -39,7 +39,7 @@ data class PeriodReport(
             overview.balance.countedUntil?.let { appendLine("Stand: ${TimeUtils.formatShortDate(it)}") }
             appendLine("Krankheitstage: ${TimeUtils.formatDays(overview.sickDays)}")
             appendLine("Urlaubstage: ${TimeUtils.formatDays(overview.vacationDays)}")
-            vacationAtEnd?.let { appendLine("Resturlaub am Ende: ${TimeUtils.formatDays(it.coerceAtLeast(0.0))}") }
+            vacationAtEnd?.let { appendLine(if (it < 0) "Zu viel Urlaub am Ende: ${TimeUtils.formatDays(-it)}" else "Resturlaub am Ende: ${TimeUtils.formatDays(it)}") }
             if (placeDays != null) {
                 if (placeDays.isNotEmpty()) appendLine("\nArbeitsorte:")
                 placeDays.forEach { appendLine("• ${it.name}: ${formatDays(it.days)}") }

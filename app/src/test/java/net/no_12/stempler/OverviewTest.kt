@@ -287,6 +287,24 @@ class OverviewTest {
     }
 
     @Test
+    fun `too much vacation is shown instead of what is left`() {
+        val schedule = WorkSchedule(listOf(WorkPeriod(yearlyVacationAllowance = 0)))
+        val report = PeriodReport.create(
+            PeriodUnit.YEAR, "2026-12-30", "2026-12-30", 0, schedule, VacationAccounts(schedule, emptyList(), absences, 2026, "2026-12-30"),
+            sessions, absences, emptyList(), emptyList()
+        )
+        val days = report.vacation.taken
+        assertTrue(days > 0)
+        compose.setContent {
+            StatisticsScreen(
+                StatisticsUiState(PeriodUnit.YEAR, report, true, Dates.monthOf("2026-12-30"), 2016..2027),
+                onUnitChange = {}, onMove = {}, onJump = {}, onToday = {}
+            )
+        }
+        compose.onNodeWithTag("statistics_screen").performScrollToNode(hasText("Zu viel genommen: ", substring = true))
+    }
+
+    @Test
     fun `the week lists every day`() {
         val today = "2026-12-30"
         var unit by mutableStateOf(PeriodUnit.MONTH)

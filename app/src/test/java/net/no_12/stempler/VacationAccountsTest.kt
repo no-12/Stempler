@@ -74,10 +74,22 @@ class VacationAccountsTest {
     }
 
     @Test
-    fun `extra and half days count, too much vacation is not charged to the next year`() {
+    fun `extra and half days count`() {
         val half = year2025 + vacation("2025-09-01", half = true)
         assertEquals(6.5, accounts(half, "2026-01-01", extra = listOf(VacationAdjustment(0, 2025, 2.0))).of(2026).leftover, 0.0)
-        assertEquals(0.0, accounts(half, "2026-01-01", extra = listOf(VacationAdjustment(0, 2025, -10.0))).of(2026).leftover, 0.0)
+    }
+
+    @Test
+    fun `too much vacation is deducted from the next years and does not expire`() {
+        val extra = listOf(VacationAdjustment(0, 2025, -40.0))
+        listOf(LeftoverExpiry.DEFAULT, LeftoverExpiry.YEAR_END, null).forEach { expiry ->
+            val accounts = accounts(year2025, "2027-12-01", expiry, extra)
+            assertEquals(-35.0, accounts.of(2025).remaining, 0.0)
+            val next = accounts.of(2026)
+            assertEquals(listOf(-35.0, 0.0, 0.0, -5.0, -5.0), listOf(next.leftover, next.expired, next.openLeftover, next.total, next.remaining))
+            assertNull(next.leftoverUntil)
+            assertEquals(25.0, accounts.of(2027).remaining, 0.0)
+        }
     }
 
     private fun afterChange(
@@ -133,8 +145,12 @@ class VacationAccountsTest {
         assertEquals(25.0, VacationAccounts(first, emptyList(), emptyList(), 2026, "2026-12-29").of(2026).remaining, 0.0)
 
         val tooMuch = afterChange("2026-03-01", year2025 + vacation("2026-02-02", "2026-02-16")).of(2026)
-        assertEquals(0.0, tooMuch.lostAtChange, 0.0)
-        assertEquals(24.0, tooMuch.remaining, 0.0)
+        assertEquals(-1.0, tooMuch.lostAtChange, 0.0)
+        assertEquals(25.0, tooMuch.remaining, 0.0)
+        val debt = afterChange("2026-03-01", year2025, extra = listOf(VacationAdjustment(1, 2025, -12.0)))
+        assertEquals(listOf(-7.0, -2.0, 25.0), debt.of(2026).let { listOf(it.leftover, it.lostAtChange, it.remaining) })
+        assertEquals(25.0, debt.of(2027).leftover, 0.0)
+        assertEquals(0.0, afterChange("2026-01-01", year2025, extra = listOf(VacationAdjustment(1, 2025, -12.0))).of(2026).leftover, 0.0)
     }
 
     @Test

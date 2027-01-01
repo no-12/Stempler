@@ -278,7 +278,7 @@ fun WorkPeriodDialog(
                 isChecked = isNewEmployer,
                 onChange = { isNewEmployer = it },
                 testTag = "period_new_employer",
-                hint = "Der Resturlaub beginnt an diesem Tag bei null. Was offen war, muss der alte Arbeitgeber in der Regel auszahlen."
+                hint = "Der Resturlaub beginnt an diesem Tag bei null, auch wenn vorher zu viel genommen wurde. Was offen war, muss der alte Arbeitgeber in der Regel auszahlen."
             )
         }
 
@@ -506,6 +506,8 @@ private fun VacationAccount.breakdown(): String = buildString {
         )
         if (notes.isNotEmpty()) append(notes.joinToString(", ", " (", ")"))
     }
+    if (leftover < 0) append(" − ${TimeUtils.formatDays(-leftover)} im Vorjahr zu viel genommen")
+    if (lostAtChange < 0) append(" + ${TimeUtils.formatDays(-lostAtChange)} Ausgleich beim Arbeitgeberwechsel")
     if (lostAtChange > 0) append(" − ${TimeUtils.formatDays(lostAtChange)} beim Arbeitgeberwechsel")
     if (extra != 0.0) append(" ${if (extra > 0) "+" else "−"} ${TimeUtils.formatDays(Math.abs(extra))} Zusatztage")
     changeNote()?.let { append(", $it") }

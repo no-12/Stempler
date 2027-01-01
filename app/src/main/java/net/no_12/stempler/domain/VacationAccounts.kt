@@ -12,8 +12,9 @@ import net.no_12.stempler.util.Dates
  *
  * @property fromPeriods earned according to the working time periods
  * @property extra entered by the user, may be negative
+ * @property leftover from the year before, negative if too much was taken
  * @property openLeftover not taken yet, expires on [leftoverUntil]
- * @property lostAtChange earned this year, but not taken before changing the employer
+ * @property lostAtChange earned this year, but not taken before changing the employer, negative if too much was taken
  * @property openUntilChange the same for a change in the future, on [employerChange]
  * @property isPreliminary the year before is not over
  */
@@ -31,12 +32,12 @@ data class VacationAccount(
     val taken: Double
 ) {
     val total: Double get() = fromPeriods + extra + leftover - expired - lostAtChange
-    val remaining: Double get() = total - taken
+    val remaining: Double get() = WorkBalance.withoutRoundingNoise(total - taken)
 }
 
 /**
- * Leftover days are used up first. Nothing is carried over from before [firstYear] or from one employer to the next.
- * Too much vacation at the previous employer stays deducted in that year. Extra days count only in years of their period.
+ * Leftover days are used up first. Too much vacation is deducted from the next year and never expires.
+ * Nothing is carried over from before [firstYear] or from one employer to the next. Extra days count only in years of their period.
  */
 class VacationAccounts(
     private val schedule: WorkSchedule = WorkSchedule(),
@@ -75,12 +76,12 @@ class VacationAccounts(
         // The rule at the end of the year before
         val expiry = schedule.settingsAt(Dates.yearRange(year - 1).second).leftoverExpiry
         val changes = schedule.employerChanges(from, to)
-        val until = listOfNotNull(LeftoverExpiry.dateIn(year, expiry), changes.firstOrNull()?.let { Dates.plusDays(it, -1) }).minOrNull()
-        val isCarriedOver = firstYear != null && year > firstYear && year <= currentYear + 1 &&
-            expiry != LeftoverExpiry.YEAR_END && from !in changes
-        val leftover = if (isCarriedOver) unusedAtYearEnd(year - 1) else 0.0
+        val isCarriedOver = firstYear != null && year > firstYear && year <= currentYear + 1 && from !in changes
+        val unusedBefore = if (isCarriedOver) unusedAtYearEnd(year - 1) else 0.0
+        val leftover = if (expiry == LeftoverExpiry.YEAR_END) minOf(unusedBefore, 0.0) else unusedBefore
+        val until = if (leftover < 0) null else listOfNotNull(LeftoverExpiry.dateIn(year, expiry), changes.firstOrNull()?.let { Dates.plusDays(it, -1) }).minOrNull()
 
-        val takenInTime = if (leftover == 0.0) 0.0 else minOf(leftover, daysTaken(from, until ?: to))
+        val takenInTime = if (leftover <= 0) leftover else minOf(leftover, daysTaken(from, until ?: to))
         val isOver = until != null && until < today
         val unused = unusedBefore(changes, from, takenInTime)
         val (past, future) = unused.entries.partition { it.key <= today }
@@ -99,7 +100,7 @@ class VacationAccounts(
         )
     }
 
-    /** Days of this year by change of employer. [takenLeftover] days of the vacation before the first one were left over. */
+    /** Days of this year by change of employer. [takenLeftover] days were carried over and used up before the first one. */
     private fun unusedBefore(changes: List<String>, yearStart: String, takenLeftover: Double): Map<String, Double> {
         var start = yearStart
         var leftover = takenLeftover
@@ -108,12 +109,12 @@ class VacationAccounts(
             val unused = schedule.vacationEntitlement(start, end) + extraDays(start, end) - (daysTaken(start, end) - leftover)
             start = change
             leftover = 0.0
-            unused.coerceAtLeast(0.0)
+            WorkBalance.withoutRoundingNoise(unused)
         }
     }
 
     private fun unusedAtYearEnd(year: Int): Double =
-        of(year).let { it.remaining - it.openLeftover - it.openUntilChange }.coerceAtLeast(0.0)
+        WorkBalance.withoutRoundingNoise(of(year).let { it.remaining - it.openLeftover - it.openUntilChange })
 
     private fun daysTaken(from: String, to: String) =
         WorkBalance.absenceDays(absences, AbsenceType.URLAUB, schedule, from, to)

@@ -307,6 +307,15 @@ class ProfileScreenTest {
     }
 
     @Test
+    fun `too much vacation is explained in the next year`() {
+        schedule = WorkSchedule(listOf(full))
+        firstYear = 2025
+        adjustments = listOf(VacationAdjustment(1, 2025, -40.0))
+        showProfile("WORKING_TIME")
+        scrollTo("vacation_breakdown").assertTextEquals("30 aus Arbeitszeit − 10 im Vorjahr zu viel genommen")
+    }
+
+    @Test
     fun `a correction outside of the period is marked`() {
         schedule = WorkSchedule(listOf(full, part))
         adjustments = listOf(VacationAdjustment(1, 2027, 5.0))
