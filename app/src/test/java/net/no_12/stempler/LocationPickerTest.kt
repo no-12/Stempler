@@ -29,6 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import net.no_12.stempler.data.model.Coordinates
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.location.FoundAddress
 import net.no_12.stempler.ui.components.LocationPicker
@@ -41,9 +42,9 @@ class LocationPickerTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private var saved: Pair<Double, Double>? = null
-    private var devicePosition: Pair<Double, Double>? = null
-    private var locate: suspend () -> Pair<Double, Double>? = { devicePosition }
+    private var saved: Coordinates? = null
+    private var devicePosition: Coordinates? = null
+    private var locate: suspend () -> Coordinates? = { devicePosition }
     private var search: suspend (String) -> List<FoundAddress> = { emptyList() }
 
     private fun showPicker(location: WorkLocation = WorkLocation(1, "Office")) = compose.setContent {
@@ -54,11 +55,11 @@ class LocationPickerTest {
             onLocateDevice = { locate() },
             onSearchAddress = { search(it) },
             onDismiss = {},
-            onSave = { latitude, longitude -> saved = latitude to longitude }
+            onSave = { saved = it }
         )
     }
 
-    private fun save(): Pair<Double, Double> {
+    private fun save(): Coordinates {
         compose.onNodeWithTag("save_position").performClick()
         return checkNotNull(saved)
     }
@@ -71,7 +72,7 @@ class LocationPickerTest {
 
     private fun longitudeAt100(): Double {
         tapMap(Offset(100f, 0f))
-        return save().second
+        return save().longitude
     }
 
     @Test
@@ -109,7 +110,7 @@ class LocationPickerTest {
 
     @Test
     fun `a late position does not replace typed coordinates`() {
-        val position = CompletableDeferred<Pair<Double, Double>>()
+        val position = CompletableDeferred<Coordinates>()
         locate = { position.await() }
         shadowOf(ApplicationProvider.getApplicationContext<Application>())
             .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -117,9 +118,9 @@ class LocationPickerTest {
         compose.onNodeWithTag("map_my_location").performClick()
         compose.onNodeWithTag("map_lat_input").performTextReplacement("50,5")
         compose.onNodeWithTag("map_lng_input").performTextReplacement("7,5")
-        position.complete(52.0 to 13.0)
+        position.complete(Coordinates(52.0, 13.0))
         compose.waitForIdle()
-        assertEquals(50.5 to 7.5, save())
+        assertEquals(Coordinates(50.5, 7.5), save())
     }
 
     @Test
@@ -131,7 +132,7 @@ class LocationPickerTest {
         compose.onNodeWithTag("map_lat_input").performTextReplacement("95")
         compose.onNodeWithTag("save_position").assertIsNotEnabled()
         compose.onNodeWithTag("map_lat_input").performTextReplacement("50,5")
-        assertEquals(50.5, save().first, 0.0)
+        assertEquals(50.5, save().latitude, 0.0)
     }
 
     @Test
@@ -140,8 +141,8 @@ class LocationPickerTest {
         search = {
             queries += it
             when (it) {
-                "Hauptstraße 1" -> listOf(FoundAddress("Hauptstraße 1, Bonn", 50.7, 7.1), FoundAddress("Hauptstraße 1, Berlin", 52.5, 13.3))
-                "Köln" -> listOf(FoundAddress("Köln", 50.9, 6.9))
+                "Hauptstraße 1" -> listOf(FoundAddress("Hauptstraße 1, Bonn", Coordinates(50.7, 7.1)), FoundAddress("Hauptstraße 1, Berlin", Coordinates(52.5, 13.3)))
+                "Köln" -> listOf(FoundAddress("Köln", Coordinates(50.9, 6.9)))
                 "offline" -> throw IOException()
                 else -> emptyList()
             }
@@ -151,11 +152,11 @@ class LocationPickerTest {
         compose.onNodeWithTag("address_input").performImeAction()
         compose.onNodeWithTag("address_result_1").assertTextEquals("Hauptstraße 1, Berlin").performClick()
         compose.onNodeWithTag("address_result_0").assertDoesNotExist()
-        assertEquals(52.5 to 13.3, save())
+        assertEquals(Coordinates(52.5, 13.3), save())
 
         compose.onNodeWithTag("address_input").performTextReplacement("Köln")
         compose.onNodeWithTag("search_address").performClick()
-        assertEquals(50.9 to 6.9, save())
+        assertEquals(Coordinates(50.9, 6.9), save())
 
         compose.onNodeWithTag("address_input").performTextReplacement("xyz")
         compose.onNodeWithTag("search_address").performClick()
@@ -164,7 +165,7 @@ class LocationPickerTest {
         compose.onNodeWithTag("search_address").performClick()
         compose.onNodeWithTag("picker_message").assertTextEquals("Adresssuche nicht erreichbar")
         assertEquals(listOf("Hauptstraße 1", "Köln", "xyz", "offline"), queries)
-        assertEquals(50.9 to 6.9, save())
+        assertEquals(Coordinates(50.9, 6.9), save())
     }
 
     @Test
@@ -174,10 +175,10 @@ class LocationPickerTest {
         showPicker()
         compose.onNodeWithTag("map_my_location").performClick()
         compose.onNodeWithTag("picker_message").assertTextEquals("Standort konnte nicht ermittelt werden (Ortung prüfen)")
-        devicePosition = 48.1 to 11.5
+        devicePosition = Coordinates(48.1, 11.5)
         compose.onNodeWithTag("map_my_location").performClick()
         compose.onNodeWithTag("picker_message").assertDoesNotExist()
-        assertEquals(48.1 to 11.5, save())
+        assertEquals(Coordinates(48.1, 11.5), save())
     }
 
     @Test
@@ -188,6 +189,6 @@ class LocationPickerTest {
             compose.onNodeWithTag(it).assertIsDisplayed()
             assertTrue(it, compose.onNodeWithTag(it).getUnclippedBoundsInRoot().bottom <= 240.dp)
         }
-        assertEquals(50.0 to 8.0, save())
+        assertEquals(Coordinates(50.0, 8.0), save())
     }
 }

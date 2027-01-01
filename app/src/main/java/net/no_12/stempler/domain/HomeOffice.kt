@@ -1,5 +1,6 @@
 package net.no_12.stempler.domain
 
+import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 
@@ -7,7 +8,7 @@ import net.no_12.stempler.data.model.WorkSession
 data class HomeOfficeSummary(val days: Int, val otherDays: Int) {
     val totalDays: Int get() = days + otherDays
 
-    val detail: String? get() = "Für die Homeoffice-Pauschale: ${formatDays(days)}".takeIf { otherDays > 0 }
+    val detail: String? get() = "Für die Homeoffice-Pauschale: ${TimeUtils.formatDays(days)}".takeIf { otherDays > 0 }
 }
 
 object HomeOffice {

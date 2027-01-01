@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import net.no_12.stempler.data.model.Coordinates
 import net.no_12.stempler.data.model.CommuteDistance
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.location.AddressSearch
@@ -51,7 +52,6 @@ import net.no_12.stempler.location.FoundAddress
 import net.no_12.stempler.location.MapCamera
 import net.no_12.stempler.location.MapTiles
 import net.no_12.stempler.location.TileKey
-import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.util.parseDecimal
 import java.io.IOException
 import java.util.Locale
@@ -62,11 +62,11 @@ private const val PLACE_ZOOM = 16.5
 @Composable
 fun LocationPickerDialog(
     location: WorkLocation,
-    deviceCoordinates: Pair<Double, Double>?,
-    homeCoordinates: Pair<Double, Double>?,
-    onLocateDevice: suspend () -> Pair<Double, Double>?,
+    deviceCoordinates: Coordinates?,
+    homeCoordinates: Coordinates?,
+    onLocateDevice: suspend () -> Coordinates?,
     onDismiss: () -> Unit,
-    onSave: (latitude: Double, longitude: Double) -> Unit
+    onSave: (Coordinates) -> Unit
 ) {
     val context = LocalContext.current
     val addressSearch = remember(context) { AddressSearch(context) }
@@ -82,25 +82,25 @@ fun LocationPickerDialog(
 @Composable
 internal fun LocationPicker(
     location: WorkLocation,
-    deviceCoordinates: Pair<Double, Double>?,
-    homeCoordinates: Pair<Double, Double>?,
-    onLocateDevice: suspend () -> Pair<Double, Double>?,
+    deviceCoordinates: Coordinates?,
+    homeCoordinates: Coordinates?,
+    onLocateDevice: suspend () -> Coordinates?,
     onSearchAddress: suspend (String) -> List<FoundAddress>,
     onDismiss: () -> Unit,
-    onSave: (latitude: Double, longitude: Double) -> Unit,
+    onSave: (Coordinates) -> Unit,
     onPinChange: (isChanged: Boolean) -> Unit = {}
 ) {
-    val savedPosition = location.latitude?.let { latitude -> location.longitude?.let { latitude to it } }
+    val savedPosition = location.coordinates
     var pin by rememberSaveable { mutableStateOf(savedPosition) }
     var camera by rememberSaveable {
         val start = savedPosition ?: deviceCoordinates
         mutableStateOf(
-            if (start != null) MapCamera(start.first, start.second, PLACE_ZOOM)
+            if (start != null) MapCamera(start.latitude, start.longitude, PLACE_ZOOM)
             else MapCamera(51.1657, 10.4515, 6.5) // Germany
         )
     }
-    var latitudeText by rememberSaveable { mutableStateOf(savedPosition?.first.toCoordinateText()) }
-    var longitudeText by rememberSaveable { mutableStateOf(savedPosition?.second.toCoordinateText()) }
+    var latitudeText by rememberSaveable { mutableStateOf(savedPosition?.latitude.toCoordinateText()) }
+    var longitudeText by rememberSaveable { mutableStateOf(savedPosition?.longitude.toCoordinateText()) }
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf(emptyList<FoundAddress>()) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -118,18 +118,18 @@ internal fun LocationPicker(
         isBusy = false
     }
 
-    fun setPin(position: Pair<Double, Double>) {
+    fun setPin(position: Coordinates) {
         cancelJob()
         message = null
         results = emptyList()
         pin = position
-        latitudeText = position.first.toCoordinateText()
-        longitudeText = position.second.toCoordinateText()
+        latitudeText = position.latitude.toCoordinateText()
+        longitudeText = position.longitude.toCoordinateText()
     }
 
-    fun showPlace(position: Pair<Double, Double>) {
+    fun showPlace(position: Coordinates) {
         setPin(position)
-        camera = MapCamera(position.first, position.second, maxOf(camera.zoom, PLACE_ZOOM))
+        camera = MapCamera(position.latitude, position.longitude, maxOf(camera.zoom, PLACE_ZOOM))
     }
 
     fun start(action: suspend () -> Unit) {
@@ -151,7 +151,7 @@ internal fun LocationPicker(
             try {
                 val found = onSearchAddress(text)
                 if (found.size == 1) {
-                    showPlace(found.single().latitude to found.single().longitude)
+                    showPlace(found.single().position)
                 } else {
                     results = found
                     if (found.isEmpty()) message = "Keine Adresse gefunden"
@@ -177,25 +177,21 @@ internal fun LocationPicker(
         cancelJob()
         val latitude = parseCoordinate(latitudeText, MapCamera.MAX_LATITUDE)
         val longitude = parseCoordinate(longitudeText, 180.0)
-        pin = if (latitude != null && longitude != null) latitude to longitude else null
-        pin?.let { camera = camera.copy(latitude = it.first, longitude = it.second) }
+        pin = if (latitude != null && longitude != null) Coordinates(latitude, longitude) else null
+        pin?.let { camera = camera.copy(latitude = it.latitude, longitude = it.longitude) }
     }
 
     FullSizeDialogContent(
         title = "Standort festlegen",
         onDismiss = onDismiss,
         confirmText = "Übernehmen",
-        onConfirm = { pin?.let { onSave(it.first, it.second) } },
+        onConfirm = { pin?.let(onSave) },
         confirmEnabled = pin != null,
         confirmTestTag = "save_position",
         dismissTestTag = "cancel_position",
         modifier = Modifier.testTag("location_picker")
     ) {
-        val distance = pin?.takeIf { !location.isHome }?.let { position ->
-            homeCoordinates?.let {
-                TimeUtils.calculateDistanceKm(position.first, position.second, it.first, it.second)
-            }
-        }
+        val distance = pin?.takeIf { !location.isHome }?.let { position -> homeCoordinates?.let(position::distanceKmTo) }
         val details = listOfNotNull(
             location.name.trim().ifEmpty { null },
             distance?.let { "${CommuteDistance(it, isRoad = false).text} von Zuhause" }
@@ -268,7 +264,7 @@ internal fun LocationPicker(
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { showPlace(address.latitude to address.longitude) }
+                                    .clickable { showPlace(address.position) }
                                     .padding(horizontal = 16.dp, vertical = 14.dp)
                                     .testTag("address_result_$index")
                             )
@@ -296,8 +292,8 @@ internal fun LocationPicker(
 private fun LocationMap(
     camera: MapCamera,
     onCameraChange: (change: (MapCamera) -> MapCamera) -> Unit,
-    pin: Pair<Double, Double>?,
-    onTap: (Pair<Double, Double>) -> Unit,
+    pin: Coordinates?,
+    onTap: (Coordinates) -> Unit,
     modifier: Modifier = Modifier
 ) {
     // The gestures outlive a change of the camera
@@ -352,8 +348,8 @@ private fun LocationMap(
                 val area = IntSize((tile.left + tile.size).roundToInt() - left, (tile.top + tile.size).roundToInt() - top)
                 drawTile(tile.key, IntOffset(left, top), area)
             }
-            pin?.let { (latitude, longitude) ->
-                val (x, y) = camera.offsetOf(latitude, longitude)
+            pin?.let {
+                val (x, y) = camera.offsetOf(it)
                 drawPin(Offset((size.width / 2.0 + x).toFloat(), (size.height / 2.0 + y).toFloat()))
             }
         }

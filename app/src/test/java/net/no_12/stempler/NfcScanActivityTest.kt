@@ -56,14 +56,14 @@ class NfcScanActivityTest {
         val alias = context.packageManager.getActivityInfo(ComponentName(context, NfcScanComponent.ALIAS), 0)
         assertEquals(NfcScanActivity::class.java.name, alias.targetActivity)
 
-        runBlocking { repository.saveProfile(UserProfile(registeredTagUid = "04:5B")) }
+        runBlocking { repository.updateProfile { it.copy(registeredTagUid = "04:5B") } }
         assertNull(scan(0x0A, 0x0B))
 
         val opened = scan(0x04, 0x5B)!!
         assertEquals(MainActivity::class.java.name, opened.component?.className)
         assertEquals("04:5B", opened.scannedTagUid())
 
-        runBlocking { repository.saveProfile(UserProfile()) }
+        runBlocking { repository.updateProfile { UserProfile() } }
         assertNull(scan(0x04, 0x5B))
     }
 

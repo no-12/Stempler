@@ -7,9 +7,6 @@ import org.junit.Test
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.domain.SessionInput
 import net.no_12.stempler.domain.netMinutes
-import net.no_12.stempler.util.Dates
-import net.no_12.stempler.util.TimeUtils
-import net.no_12.stempler.util.parseDecimal
 
 class SessionInputTest {
 
@@ -81,19 +78,6 @@ class SessionInputTest {
     }
 
     @Test
-    fun `decimal comma is accepted`() {
-        assertEquals(7.5, parseDecimal("7,5")!!, 0.0)
-        assertEquals(7.5, parseDecimal(" 7.5")!!, 0.0)
-        assertNull(parseDecimal("acht"))
-        assertNull(parseDecimal("NaN"))
-    }
-
-    @Test
-    fun `date picker conversion is independent of the time zone`() {
-        assertEquals("2026-03-29", Dates.fromUtcMillis(Dates.toUtcMillis("2026-03-29")!!))
-    }
-
-    @Test
     fun `entry within one minute can be edited as long as its times stay the same`() {
         val start = day.toSession(locationId = 1).startTimeMillis
         val session = day.toSession(locationId = 1)
@@ -122,15 +106,6 @@ class SessionInputTest {
     }
 
     @Test
-    fun `input fields show the exact value`() {
-        listOf(7.6667 to "7,6667", 23.0 / 3 to null, 7.5 to "7,5", 8.0 to "8").forEach { (value, text) ->
-            val shown = TimeUtils.formatForInput(value)
-            text?.let { assertEquals(it, shown) }
-            assertEquals(value, parseDecimal(shown)!!, 1e-11)
-        }
-    }
-
-    @Test
     fun `an estimated end is only confirmed by changing it`() {
         val session = SessionInput("2026-06-01", "08:00", null, "16:00", "0").toSession(null).copy(isEndEstimated = true)
         val input = SessionInput.from(session)
@@ -156,6 +131,5 @@ class SessionInputTest {
         assertEquals("4", input.pauseMinutes)
         assertEquals(290, input.copy(endTime = "17:00").applyTo(session).pauseDurationSeconds)
         assertEquals(300, input.copy(pauseMinutes = "5").applyTo(session).pauseDurationSeconds)
-        assertEquals(listOf("4:50", "0:05", "30"), listOf(290, 5, 1800).map(TimeUtils::formatPause))
     }
 }

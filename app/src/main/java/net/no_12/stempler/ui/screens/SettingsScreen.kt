@@ -1,6 +1,7 @@
 package net.no_12.stempler.ui.screens
 
 import androidx.compose.runtime.MutableState
+import net.no_12.stempler.data.model.Coordinates
 import net.no_12.stempler.ui.SettingsPage
 import net.no_12.stempler.ui.components.ChoiceRow
 import androidx.activity.compose.BackHandler
@@ -40,9 +41,9 @@ import net.no_12.stempler.ui.theme.Appearance
 import net.no_12.stempler.ui.theme.ThemeMode
 
 @Composable
-fun ProfileTab(page: MutableState<SettingsPage?>, viewModel: ProfileViewModel = viewModel()) {
+fun SettingsTab(page: MutableState<SettingsPage?>, viewModel: SettingsViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    ProfileScreen(
+    SettingsScreen(
         state = state ?: return,
         onAppearanceChange = viewModel::setAppearance,
         onSavePeriod = viewModel::savePeriod,
@@ -62,12 +63,12 @@ fun ProfileTab(page: MutableState<SettingsPage?>, viewModel: ProfileViewModel = 
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun ProfileScreen(
-    state: ProfileUiState,
+fun SettingsScreen(
+    state: SettingsUiState,
     onAppearanceChange: (Appearance) -> Unit,
     onSavePeriod: (WorkPeriod, extraDays: Map<Int, Double>?) -> Unit,
     onDeletePeriod: (WorkPeriod) -> Unit,
-    onLocateDevice: suspend () -> Pair<Double, Double>?,
+    onLocateDevice: suspend () -> Coordinates?,
     onDefaultTransportationChange: (Transport) -> Unit,
     onRemoveTag: () -> Unit,
     onSaveLocation: (WorkLocation, roadKm: Map<Long, Double?>) -> Unit,
@@ -78,13 +79,7 @@ fun ProfileScreen(
     backupSection: @Composable () -> Unit = {},
     openPage: MutableState<SettingsPage?> = rememberSaveable { mutableStateOf(null) }
 ) {
-    val today = state.today
-    val profile = state.profile
-    val schedule = state.schedule
-    val vacationAccounts = state.vacationAccounts
     val locations = state.locations
-    val roadDistances = state.roadDistances
-    val deviceCoordinates = state.deviceCoordinates
     val tagReading = state.tagReading
     val appearance = state.appearance
     var page by openPage
@@ -98,7 +93,7 @@ fun ProfileScreen(
         when (page) {
             null -> {
                 item {
-                    SettingsPage.WORKING_TIME.Link(schedule.settingsAt(today).shortSummary()) { page = it }
+                    SettingsPage.WORKING_TIME.Link(state.schedule.settingsAt(state.today).shortSummary()) { page = it }
                 }
                 item {
                     SettingsPage.PLACES.Link(locations.filter { !it.isArchived }.joinToString { it.name }) { page = it }
@@ -121,10 +116,10 @@ fun ProfileScreen(
             SettingsPage.WORKING_TIME -> {
                 item {
                     WorkPeriodsCard(
-                        schedule = schedule,
-                        vacationAccounts = vacationAccounts,
+                        schedule = state.schedule,
+                        vacationAccounts = state.vacationAccounts,
                         locations = locations,
-                        today = today,
+                        today = state.today,
                         onSave = onSavePeriod,
                         onDelete = onDeletePeriod
                     )
@@ -135,14 +130,14 @@ fun ProfileScreen(
                 item {
                     LocationsCard(
                         locations = locations,
-                        roadDistances = roadDistances,
+                        roadDistances = state.roadDistances,
                         tagReader = LocationTagReader(
                             isReading = tagReading.target == TagTarget.EditedLocation,
                             readUid = tagReading.uidForLocation,
                             start = { onStartReadingTag(TagTarget.EditedLocation) },
                             stop = onStopReadingTag
                         ),
-                        deviceCoordinates = deviceCoordinates,
+                        deviceCoordinates = state.deviceCoordinates,
                         onLocateDevice = onLocateDevice,
                         onSave = onSaveLocation,
                         onDelete = onDeleteLocation,
@@ -155,7 +150,7 @@ fun ProfileScreen(
                 item {
                     AppCard(modifier = Modifier.testTag("transport_card"), title = "Transportmittel") {
                         HintText("Dein Standard für den Arbeitsweg, z. B. beim Stempeln per NFC.")
-                        TransportChips(profile.defaultTransportation, onDefaultTransportationChange, tagPrefix = "profile")
+                        TransportChips(state.profile.defaultTransportation, onDefaultTransportationChange, tagPrefix = "default")
                     }
                 }
 
@@ -164,17 +159,17 @@ fun ProfileScreen(
                         HintText("Optional, z. B. für deinen Türöffner: Den Arbeitsort bestimmt dann der Standort. Chips für feste Orte liest du beim Arbeitsort ein.")
 
                         val isReading = tagReading.target == TagTarget.AnyPlace
-                        val hasTag = normalizeTagUid(profile.registeredTagUid).isNotEmpty()
+                        val hasTag = normalizeTagUid(state.profile.registeredTagUid).isNotEmpty()
                         Text(
                             when {
                                 isReading -> "Chip ans Handy halten …"
-                                hasTag -> profile.registeredTagUid
+                                hasTag -> state.profile.registeredTagUid
                                 else -> "Kein Chip"
                             },
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.testTag("profile_tag")
+                            modifier = Modifier.testTag("tag_without_place")
                         )
-                        locations.findByTag(profile.registeredTagUid)?.let {
+                        locations.findByTag(state.profile.registeredTagUid)?.let {
                             HintText("Dieser Chip gehört zu '${it.name}' und stempelt dort.")
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -199,7 +194,7 @@ fun ProfileScreen(
         page?.let { PageHeader(it, onBack = { page = null }) }
         key(page) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().testTag("profile_screen"),
+                modifier = Modifier.fillMaxSize().testTag("settings_screen"),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 content = listContent

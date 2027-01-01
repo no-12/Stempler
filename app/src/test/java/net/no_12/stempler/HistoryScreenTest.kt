@@ -62,13 +62,10 @@ class HistoryScreenTest {
                     absences = absences("2027-01-04", "2027-01-05"),
                     today = "2026-12-29"
                 ),
-                onUpdateSession = { _, _ -> },
-                onDeleteSession = {},
                 onManualAdd = {},
                 onAddAbsence = {},
-                onDeleteAbsence = {},
                 onDeleteEntries = { deletedEntries += it },
-                onUpdateAbsence = {}
+                entryActions = entryActions()
             )
         }
         compose.onNodeWithTag("calendar_title").assertTextEquals("Dezember 2026")
@@ -105,7 +102,7 @@ class HistoryScreenTest {
         compose.setContent {
             HistoryScreen(
                 HistoryUiState(sessions = listOf(WorkSession(1, "2026-12-29", 0, 3_600_000L)), today = "2026-12-29"),
-                { _, _ -> }, {}, {}, {}, {}, {}, {}
+                {}, {}, {}, entryActions()
             )
         }
         compose.onNodeWithTag("calendar_day_2026-12-29")
@@ -127,13 +124,10 @@ class HistoryScreenTest {
                     absences = listOf(vacation, sick),
                     today = "2026-12-21"
                 ),
-                onUpdateSession = { _, _ -> },
-                onDeleteSession = {},
                 onManualAdd = {},
                 onAddAbsence = {},
-                onDeleteAbsence = { deleted = it },
                 onDeleteEntries = {},
-                onUpdateAbsence = { updated = it }
+                entryActions = entryActions(onUpdateAbsence = { updated = it }, onDeleteAbsence = { deleted = it })
             )
         }
         compose.onNodeWithTag("absence_card_1").assertExists()
@@ -174,13 +168,10 @@ class HistoryScreenTest {
         restoration.setContent {
             HistoryScreen(
                 HistoryUiState("2026-12-15", sessions, absences("2026-12-14", "2026-12-15")),
-                onUpdateSession = { _, _ -> },
-                onDeleteSession = {},
                 onManualAdd = {},
                 onAddAbsence = {},
-                onDeleteAbsence = {},
                 onDeleteEntries = { deletedEntries += it },
-                onUpdateAbsence = {}
+                entryActions = entryActions()
             )
         }
         fun assertCount(text: String) = compose.onNodeWithTag("selection_count").assertTextEquals(text)
@@ -214,7 +205,7 @@ class HistoryScreenTest {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             HistoryScreen(
                 HistoryUiState("2026-12-15", absences = absences("2026-12-15")),
-                { _, _ -> }, {}, {}, {}, {}, {}, {}
+                {}, {}, {}, entryActions()
             )
         }
         repeat(2) { round ->
@@ -379,7 +370,7 @@ class HistoryScreenTest {
         val minute = 60_000L
         var sessions by mutableStateOf(listOf(WorkSession(1, "2026-12-21", 0, 60 * minute, locationId = 1)))
         compose.setContent {
-            HistoryScreen(HistoryUiState("2026-12-21", sessions), { _, _ -> }, {}, {}, {}, {}, {}, {})
+            HistoryScreen(HistoryUiState("2026-12-21", sessions), {}, {}, {}, entryActions())
         }
         compose.onNodeWithText("1h 00m").assertIsDisplayed()
         compose.onNodeWithText("erundet", substring = true).assertDoesNotExist()
@@ -410,7 +401,7 @@ class HistoryScreenTest {
     fun `the time of a running session keeps counting`() {
         val session = WorkSession(1, "2026-12-29", 0, locationId = 1)
         var state by mutableStateOf(HistoryUiState("2026-12-29", listOf(session), now = 60 * 60_000L))
-        compose.setContent { HistoryScreen(state, { _, _ -> }, {}, {}, {}, {}, {}, {}) }
+        compose.setContent { HistoryScreen(state, {}, {}, {}, entryActions()) }
         compose.onNodeWithTag("session_net_1", useUnmergedTree = true).assertTextEquals("1h 00m")
         state = state.copy(now = 90 * 60_000L)
         compose.onNodeWithTag("session_net_1", useUnmergedTree = true).assertTextEquals("1h 30m")

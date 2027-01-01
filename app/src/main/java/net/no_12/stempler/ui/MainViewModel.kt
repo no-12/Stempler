@@ -12,9 +12,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import net.no_12.stempler.data.repository.TagScanResult
 import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.data.repository.messageAt
-import net.no_12.stempler.data.repository.movedMessages
-import net.no_12.stempler.location.ClockIn
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.ui.theme.Appearance
 import net.no_12.stempler.nfc.TagScanFilter
@@ -96,7 +93,7 @@ class MainViewModel(
 
     private suspend fun clockedIn(result: TagScanResult.Started): String? {
         val message = result.location?.let(result.work::messageAt)
-            ?: clockIn.locate(result.work, repository.getProfileDirect().defaultTransportation)
+            ?: clockIn.locate(result.work, repository.ensureDefaultLocationsAndProfile().defaultTransportation)
             ?: return null
         return message + result.forgotten
             ?.let { "\nAusstempeln vergessen: Bitte das Ende vom ${TimeUtils.formatShortDate(it.date)} prüfen" }.orEmpty()

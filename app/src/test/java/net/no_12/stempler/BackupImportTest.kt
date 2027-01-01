@@ -65,10 +65,10 @@ class BackupImportTest {
     @Config(qualifiers = "w320dp-h470dp") // text fields in dialogs never settle otherwise
     fun `an encrypted file asks for its password`() {
         add("2026-06-01")
-        compose.onNodeWithTag("nav_item_profile").performClick()
-        waitFor("profile_screen")
+        compose.onNodeWithTag("nav_item_settings").performClick()
+        waitFor("settings_screen")
         compose.onNodeWithTag("settings_BACKUP").performClick()
-        compose.onNodeWithTag("profile_screen").performScrollToNode(hasTestTag("backup_card"))
+        compose.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("backup_card"))
         export("ein langes Passwort")
         waitForText("Daten verschlüsselt exportiert")
 
@@ -87,10 +87,10 @@ class BackupImportTest {
     fun `data is only replaced after the user confirmed`() {
         add("2026-06-01")
         add("2026-06-02")
-        compose.onNodeWithTag("nav_item_profile").performClick()
-        waitFor("profile_screen")
+        compose.onNodeWithTag("nav_item_settings").performClick()
+        waitFor("settings_screen")
         compose.onNodeWithTag("settings_BACKUP").performClick()
-        compose.onNodeWithTag("profile_screen").performScrollToNode(hasTestTag("backup_card"))
+        compose.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("backup_card"))
         // Android ended the app while the file was chosen
         compose.runOnUiThread { viewModel.export(uri) }
         waitForText("Das wurde unterbrochen")

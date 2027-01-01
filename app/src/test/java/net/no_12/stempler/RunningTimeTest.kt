@@ -21,7 +21,6 @@ import net.no_12.stempler.ui.screens.StatisticsViewModel
 import net.no_12.stempler.util.Dates
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -42,15 +41,6 @@ class RunningTimeTest {
     fun tearDown() {
         scope.cancel()
         db.close()
-    }
-
-    private fun waitUntil(condition: () -> Boolean) {
-        val end = System.nanoTime() + 20_000_000_000
-        while (!condition() && System.nanoTime() < end) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(5)
-        }
-        assertTrue(condition())
     }
 
     private fun <T : Any> assertCounts(states: Flow<T?>, minutes: (T) -> Int?) {

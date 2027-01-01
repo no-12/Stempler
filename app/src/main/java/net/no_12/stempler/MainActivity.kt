@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 import net.no_12.stempler.ui.MainApp
 import net.no_12.stempler.ui.MainViewModel
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
-import net.no_12.stempler.ui.theme.MyApplicationTheme
+import net.no_12.stempler.ui.theme.StemplerTheme
 import net.no_12.stempler.ui.theme.ThemeMode
 import net.no_12.stempler.nfc.scannedTagUid
 
@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose { }
             }
-            MyApplicationTheme(darkTheme = isDark) {
+            StemplerTheme(darkTheme = isDark) {
                 CompositionLocalProvider(LocalShowPlaceWarnings provides appearance.showPlaceWarnings) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         MainApp(viewModel = viewModel)

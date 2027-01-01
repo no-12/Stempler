@@ -10,6 +10,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -257,6 +259,15 @@ fun HintText(text: String, modifier: Modifier = Modifier, textAlign: TextAlign? 
 fun ErrorText(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = modifier)
 }
+
+@Composable
+fun InfoToggle(subject: String, isShown: Boolean, onToggle: () -> Unit, testTag: String) =
+    IconButton(onClick = onToggle, modifier = Modifier.size(40.dp).testTag(testTag)) {
+        Icon(
+            if (isShown) Icons.Filled.Info else Icons.Outlined.Info,
+            contentDescription = if (isShown) "$subject ausblenden" else "$subject einblenden"
+        )
+    }
 
 @Composable
 fun SwitchRow(

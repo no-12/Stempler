@@ -8,38 +8,15 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.Absence
-import net.no_12.stempler.data.model.AbsenceType
-import net.no_12.stempler.data.model.FederalState
 import net.no_12.stempler.data.model.RoadDistance
-import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.data.model.UserProfile
 import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 
+/** Room stores all other enums by their name. */
 class Converters {
-    @TypeConverter
-    fun fromAbsenceType(type: AbsenceType): String = type.name
-
-    @TypeConverter
-    fun toAbsenceType(value: String): AbsenceType =
-        try { AbsenceType.valueOf(value) } catch (e: Exception) { AbsenceType.URLAUB }
-
-    @TypeConverter
-    fun fromRoundingMode(mode: RoundingMode): String = mode.name
-
-    @TypeConverter
-    fun toRoundingMode(value: String): RoundingMode =
-        try { RoundingMode.valueOf(value) } catch (e: Exception) { RoundingMode.FIFTEEN_MIN }
-
-    @TypeConverter
-    fun fromFederalState(state: FederalState?): String? = state?.name
-
-    @TypeConverter
-    fun toFederalState(value: String?): FederalState? =
-        FederalState.values().firstOrNull { it.name == value }
-
     @TypeConverter
     fun fromTransport(transport: Transport?): String? = transport?.displayName
 

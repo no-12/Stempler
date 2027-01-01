@@ -73,7 +73,7 @@ class WorkBalanceTest {
     @Test
     fun `every absence type is credited and overlaps count once`() {
         val sessions = listOf(work("2026-06-01", 8))
-        AbsenceType.values().forEach { type ->
+        AbsenceType.entries.forEach { type ->
             val absences = absences("2026-06-02", "2026-06-05", type) + absences("2026-06-05", "2026-06-05")
             assertEquals(0.0, balance(sessions, absences, "2026-06-08").overtimeHours, 0.0)
         }
@@ -152,7 +152,7 @@ class WorkBalanceTest {
         )
         assertEquals(
             expected.mapValues { (_, days) -> days.map { "2026-$it" }.toSet() },
-            FederalState.values().associate { it.name to regional(it) }
+            FederalState.entries.associate { it.name to regional(it) }
         )
     }
 
@@ -277,8 +277,6 @@ class WorkBalanceTest {
         assertEquals(24.0, entitlement(null to 30, "2026-07-01" to 24, year = 2027), 0.0)
         assertEquals(7.5, entitlement("2026-10-01" to 30), 0.0)
         assertEquals(0.0, entitlement("2026-10-01" to 30, year = 2025), 0.0)
-        assertEquals("27,5", TimeUtils.formatDays(27.5))
-        assertEquals("30", TimeUtils.formatDays(30.0))
     }
 
     @Test

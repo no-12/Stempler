@@ -1,4 +1,4 @@
-package net.no_12.stempler.location
+package net.no_12.stempler.ui
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -11,8 +11,8 @@ import net.no_12.stempler.data.model.UNKNOWN_PLACE
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.repository.StartedWork
 import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.data.repository.messageAt
-import net.no_12.stempler.data.repository.shortenedMessages
+import net.no_12.stempler.location.DevicePlace
+import net.no_12.stempler.location.PlaceSuggester
 
 /** Clocking in never waits for the position, so the start time is exact. */
 class ClockIn(

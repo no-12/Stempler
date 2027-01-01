@@ -39,13 +39,11 @@ data class Overview(
             to: String,
             today: String,
             now: Long
-        ): Overview {
-            return Overview(
-                workedTime = sessions.filter { it.date in from..to }.workedTime(schedule, now),
-                balance = WorkBalance.calculate(sessions, absences, schedule, from, to, today, now),
-                sickDays = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, schedule, from, to),
-                vacationDays = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, schedule, from, to)
-            )
-        }
+        ): Overview = Overview(
+            workedTime = sessions.filter { it.date in from..to }.workedTime(schedule, now),
+            balance = WorkBalance.calculate(sessions, absences, schedule, from, to, today, now),
+            sickDays = WorkBalance.absenceDays(absences, AbsenceType.KRANKHEIT, schedule, from, to),
+            vacationDays = WorkBalance.absenceDays(absences, AbsenceType.URLAUB, schedule, from, to)
+        )
     }
 }

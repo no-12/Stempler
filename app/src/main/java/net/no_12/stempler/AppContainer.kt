@@ -10,14 +10,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.location.ClockIn
+import net.no_12.stempler.ui.ClockIn
 import net.no_12.stempler.location.LocationHelper
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.ui.MainViewModel
 import net.no_12.stempler.ui.Notifier
 import net.no_12.stempler.ui.TagReader
 import net.no_12.stempler.ui.screens.HistoryViewModel
-import net.no_12.stempler.ui.screens.ProfileViewModel
+import net.no_12.stempler.ui.screens.SettingsViewModel
 import net.no_12.stempler.data.backup.AutoBackup
 import net.no_12.stempler.data.backup.AutoBackupSettings
 import net.no_12.stempler.data.backup.BackupFile
@@ -60,6 +60,6 @@ class AppContainer(context: Context) {
         initializer { EntryEditViewModel(repository, notifier) }
         initializer { BackupViewModel(repository, backupFile, autoBackup, placeSuggester, notifier) }
         initializer { StatisticsViewModel(repository, createSavedStateHandle()) }
-        initializer { ProfileViewModel(repository, placeSuggester, tagReader, notifier, appearanceSettings) }
+        initializer { SettingsViewModel(repository, placeSuggester, tagReader, notifier, appearanceSettings) }
     }
 }

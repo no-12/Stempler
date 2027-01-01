@@ -29,6 +29,8 @@ object TimeUtils {
 
     fun formatDate(millis: Long): String = date.format(localDateTime(millis))
 
+    fun formatDateAndTime(millis: Long): String = "${formatDate(millis)}, ${formatTime(millis)}"
+
     /** E.g. "05. Januar 2026" */
     fun formatDateDisplay(date: String): String = longDate.format(LocalDate.parse(date))
 
@@ -64,9 +66,13 @@ object TimeUtils {
     fun formatPause(seconds: Int): String =
         "${seconds / 60}" + if (seconds % 60 == 0) "" else ":${(seconds % 60).toString().padStart(2, '0')}"
 
-    fun formatDays(days: Double): String = formatDecimal(days, maxDecimals = 2)
+    /** E.g. "27,5" */
+    fun formatNumber(value: Double): String = formatDecimal(value, maxDecimals = 2)
 
-    fun formatDaysWithUnit(days: Double): String = "${formatDays(days)} ${if (days == 1.0) "Tag" else "Tage"}"
+    /** E.g. "1 Tag" or "27,5 Tage" */
+    fun formatDays(days: Double): String = "${formatNumber(days)} ${if (days == 1.0) "Tag" else "Tage"}"
+
+    fun formatDays(days: Int): String = formatDays(days.toDouble())
 
     /** Not rounded, so that saving an untouched field keeps the value. */
     fun formatForInput(value: Double): String = formatDecimal(value, maxDecimals = 12)
@@ -87,18 +93,6 @@ object TimeUtils {
         return if (isRange) "${name(days.first())}–${name(days.last())}"
         else days.joinToString(", ") { name(it) }
     }
-
-    fun calculateDistanceKm(
-        lat1: Double?, lng1: Double?,
-        lat2: Double?, lng2: Double?
-    ): Double? {
-        if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return null
-        val results = FloatArray(1)
-        android.location.Location.distanceBetween(lat1, lng1, lat2, lng2, results)
-        return (results[0] / 1000.0)
-    }
-
-    fun formatKm(km: Double): String = formatDecimal(km, maxDecimals = 2)
 }
 
 fun parseDecimal(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }

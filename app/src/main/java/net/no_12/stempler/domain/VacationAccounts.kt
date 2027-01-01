@@ -41,7 +41,7 @@ data class VacationAccount(
     val calculation: List<CalculationLine>
         get() = buildList {
             fun addDays(label: String, days: Double) {
-                add(CalculationLine(label, TimeUtils.formatDays(days)))
+                add(CalculationLine(label, TimeUtils.formatNumber(days)))
             }
             addDays("Aus Arbeitszeit", fromPeriods)
             if (leftover > 0) addDays("+ Resturlaub ${year - 1}" + if (isPreliminary) " (voraussichtlich)" else "", leftover)

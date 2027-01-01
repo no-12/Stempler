@@ -25,8 +25,6 @@ import net.no_12.stempler.data.model.registeredTags
 import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.WorkSchedule
-import net.no_12.stempler.domain.movedMessage
-import net.no_12.stempler.domain.shortenedMessage
 import net.no_12.stempler.domain.shortenedTo
 import net.no_12.stempler.domain.startingAt
 import net.no_12.stempler.domain.startsWithin
@@ -35,18 +33,10 @@ import net.no_12.stempler.util.Dates
 /** @property shortened entries before they were cut off at the time of clocking in */
 data class StartedWork(val session: WorkSession, val shortened: List<WorkSession>)
 
-fun StartedWork.shortenedMessages(): String =
-    shortened.joinToString("") { "\n" + shortenedMessage(it, session.startTimeMillis) }
-
-fun StartedWork.messageAt(location: WorkLocation, transportation: Transport? = session.transportation): String =
-    "Eingestempelt: ${location.nameWith(transportation)}" + shortenedMessages()
-
 /** @property moved entries before their start was moved to the time of clocking out */
 data class StoppedWork(val before: WorkSession, val after: WorkSession, val moved: List<WorkSession>) {
     val end: Long get() = checkNotNull(after.endTimeMillis)
 }
-
-fun StoppedWork.movedMessages(): String = moved.joinToString("") { "\n" + movedMessage(it, end) }
 
 data class DeletedEntries(val sessions: List<WorkSession>, val absences: List<Absence>)
 
@@ -98,12 +88,6 @@ class WorkRepository(private val db: WorkDatabase) {
         }
 
     suspend fun ensureDefaultLocationsAndProfile(): UserProfile = db.withTransaction {
-        val prof = profileDao.getProfile() ?: run {
-            val defaultProfile = UserProfile()
-            profileDao.insertOrUpdateProfile(defaultProfile)
-            defaultProfile
-        }
-
         if (periodDao.getPeriods().isEmpty()) periodDao.savePeriod(WorkPeriod())
 
         if (locationDao.getAllLocationsList().none { !it.isArchived }) {
@@ -111,7 +95,7 @@ class WorkRepository(private val db: WorkDatabase) {
             locationDao.saveLocation(WorkLocation(name = "Büro"))
         }
 
-        prof
+        profileDao.getProfile() ?: UserProfile().also { profileDao.insertOrUpdateProfile(it) }
     }
 
     suspend fun exportDump(): String {
@@ -124,15 +108,8 @@ class WorkRepository(private val db: WorkDatabase) {
         ensureDefaultLocationsAndProfile()
     }
 
-    suspend fun getProfileDirect(): UserProfile =
-        ensureDefaultLocationsAndProfile()
-
     suspend fun updateProfile(change: (UserProfile) -> UserProfile) = db.withTransaction {
-        saveProfile(change(getProfileDirect()))
-    }
-
-    suspend fun saveProfile(profile: UserProfile) {
-        profileDao.insertOrUpdateProfile(profile)
+        profileDao.insertOrUpdateProfile(change(ensureDefaultLocationsAndProfile()))
     }
 
     /** [extraDays] is the extra vacation by year, null keeps what is stored. */
@@ -244,14 +221,14 @@ class WorkRepository(private val db: WorkDatabase) {
     }
 
     suspend fun isRegisteredTag(tagUid: String): Boolean =
-        isRegistered(tagUid, getProfileDirect(), getActiveLocations())
+        isRegistered(tagUid, ensureDefaultLocationsAndProfile(), getActiveLocations())
 
     private fun isRegistered(tagUid: String, profile: UserProfile, locations: List<WorkLocation>): Boolean =
         registeredTags(profile, locations).any { normalizeTagUid(it) == normalizeTagUid(tagUid) }
 
     /** Must not rely on UI state: a scan can cold-start the app. */
     suspend fun handleTagScan(tagUid: String): TagScanResult = db.withTransaction {
-        val profile = getProfileDirect()
+        val profile = ensureDefaultLocationsAndProfile()
         val locations = getActiveLocations()
         if (!isRegistered(tagUid, profile, locations)) return@withTransaction TagScanResult.UnknownTag
         val tagLocation = locations.findByTag(tagUid)
@@ -355,9 +332,6 @@ class WorkRepository(private val db: WorkDatabase) {
         sessionDao.getSession(before.id)?.let { sessionDao.updateSession(it.withChanges(before, after).withHome()) }
     }
 
-    suspend fun deleteSession(id: Long) =
-        sessionDao.deleteSessionById(id)
-
     suspend fun addAbsences(input: AbsenceInput): Int = db.withTransaction {
         val absences = input.toAbsences(
             schedule = WorkSchedule(periodDao.getPeriods()),
@@ -370,15 +344,12 @@ class WorkRepository(private val db: WorkDatabase) {
     suspend fun updateAbsence(absence: Absence) =
         absenceDao.updateAbsence(absence)
 
-    suspend fun deleteAbsence(id: Long) =
-        absenceDao.deleteAbsenceById(id)
-
     suspend fun deleteEntries(sessionIds: Set<Long>, absenceIds: Set<Long>): DeletedEntries = db.withTransaction {
         val deleted = DeletedEntries(
             sessionIds.mapNotNull { sessionDao.getSession(it) }, absenceIds.mapNotNull { absenceDao.getAbsence(it) }
         )
-        sessionIds.forEach { deleteSession(it) }
-        absenceIds.forEach { deleteAbsence(it) }
+        sessionIds.forEach { sessionDao.deleteSessionById(it) }
+        absenceIds.forEach { absenceDao.deleteAbsenceById(it) }
         deleted
     }
 

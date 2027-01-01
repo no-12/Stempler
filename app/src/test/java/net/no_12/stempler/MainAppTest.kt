@@ -57,7 +57,7 @@ class MainAppTest {
             "timer" to "time_tracking_screen",
             "history" to "history_screen",
             "stats" to "statistics_screen",
-            "profile" to "profile_screen"
+            "settings" to "settings_screen"
         )
     }
 
@@ -79,11 +79,11 @@ class MainAppTest {
     }
 
     @Test
-    fun `theme is changed in the profile and kept`() {
+    fun `theme is changed in the settings and kept`() {
         fun isDark() = !WindowCompat.getInsetsController(compose.activity.window, compose.activity.window.decorView)
             .isAppearanceLightStatusBars
         fun select(mode: ThemeMode) {
-            compose.onNodeWithTag("profile_screen").performScrollToNode(hasTestTag("appearance_card"))
+            compose.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("appearance_card"))
             compose.onNodeWithTag("theme_${mode.name}").performClick().assertIsSelected()
         }
         assertFalse(isDark())
@@ -96,7 +96,7 @@ class MainAppTest {
         compose.waitForIdle()
         assertFalse(isDark())
 
-        open("profile")
+        open("settings")
 
         select(ThemeMode.DARK)
         assertTrue(isDark())
@@ -105,7 +105,7 @@ class MainAppTest {
         compose.waitForIdle()
         assertTrue(isDark())
 
-        open("profile")
+        open("settings")
         select(ThemeMode.LIGHT)
         assertFalse(isDark())
     }
@@ -149,11 +149,11 @@ class MainAppTest {
         val title = TimeUtils.formatMonth(Dates.monthOf(Dates.today()).minusMonths(1))
         compose.onNodeWithTag("calendar_previous").performClick()
         compose.onNodeWithTag("calendar_title").assertTextEquals(title)
-        open("profile")
+        open("settings")
         compose.onNodeWithTag("settings_PLACES").performClick()
         open("history")
         compose.onNodeWithTag("calendar_title").assertTextEquals(title)
-        open("profile")
+        open("settings")
         compose.onNodeWithTag("locations_card").assertExists()
     }
 
@@ -188,7 +188,7 @@ class MainAppTest {
     @Test
     @Config(qualifiers = NARROW)
     fun `forms and map of the settings survive a rotation`() {
-        open("profile")
+        open("settings")
         compose.onNodeWithTag("settings_PLACES").performClick()
         compose.onNodeWithTag("add_location_button").performClick()
         compose.onNodeWithTag("location_name").performTextReplacement("Kunde X")
@@ -247,7 +247,7 @@ class MainAppTest {
         open("stats")
         val today = Dates.today()
         val schedule = WorkSchedule()
-        (PeriodUnit.entries - PeriodUnit.PROFILE).forEach { unit ->
+        (PeriodUnit.entries - PeriodUnit.EMPLOYMENT).forEach { unit ->
             compose.onNodeWithTag("stats_${unit.name}").performClick()
             fun waitForTitle(date: String) = compose.waitUntil(20_000) {
                 compose.onAllNodes(hasTestTag("period_title") and hasText(unit.titleAt(date, schedule))).fetchSemanticsNodes().isNotEmpty()
@@ -263,7 +263,7 @@ class MainAppTest {
             compose.onNodeWithTag("period_today").assertIsEnabled().performClick()
             waitForTitle(today)
         }
-        compose.onNodeWithTag("stats_PROFILE").performClick()
+        compose.onNodeWithTag("stats_EMPLOYMENT").performClick()
         compose.waitUntil(20_000) {
             compose.onAllNodes(hasTestTag("period_title") and hasText("Von Anfang an")).fetchSemanticsNodes().isNotEmpty()
         }

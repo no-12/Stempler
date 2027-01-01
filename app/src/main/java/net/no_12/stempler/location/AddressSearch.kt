@@ -7,12 +7,13 @@ import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import net.no_12.stempler.data.model.Coordinates
 import java.io.IOException
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-data class FoundAddress(val label: String, val latitude: Double, val longitude: Double)
+data class FoundAddress(val label: String, val position: Coordinates)
 
 class AddressSearch(private val context: Context) {
 
@@ -38,7 +39,7 @@ class AddressSearch(private val context: Context) {
             }
         }
         return addresses.filter { it.hasLatitude() && it.hasLongitude() }.map {
-            FoundAddress(it.getAddressLine(0) ?: it.featureName ?: query, it.latitude, it.longitude)
+            FoundAddress(it.getAddressLine(0) ?: it.featureName ?: query, Coordinates(it.latitude, it.longitude))
         }.distinct()
     }
 

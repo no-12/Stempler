@@ -39,18 +39,18 @@ internal fun checkRawValues(db: RoomDatabase) {
         }
     }
 
-    val converters = Converters()
+    val transports = Transport.entries.map(Converters()::fromTransport)
     fun checkEnum(table: String, column: String, values: List<String?>) {
         val marks = values.joinToString { "?" }
         firstId("SELECT id FROM `$table` WHERE `$column` NOT IN ($marks)", *values.filterNotNull().toTypedArray())
             ?.let { invalid(table, it, "unbekannter Wert in $column") }
     }
-    checkEnum("absences", "type", AbsenceType.entries.map(converters::fromAbsenceType))
-    checkEnum("work_periods", "roundingMode", RoundingMode.entries.map(converters::fromRoundingMode))
-    checkEnum("work_periods", "federalState", FederalState.entries.map(converters::fromFederalState))
-    checkEnum("work_sessions", "transportation", Transport.entries.map(converters::fromTransport))
-    checkEnum("user_profile", "defaultTransportation", Transport.entries.map(converters::fromTransport))
-    checkEnum("work_sessions", "commuteTrips", CommuteTrips.entries.map { it.name })
+    checkEnum("absences", "type", AbsenceType.entries.map(AbsenceType::name))
+    checkEnum("work_periods", "roundingMode", RoundingMode.entries.map(RoundingMode::name))
+    checkEnum("work_periods", "federalState", FederalState.entries.map(FederalState::name))
+    checkEnum("work_sessions", "transportation", transports)
+    checkEnum("user_profile", "defaultTransportation", transports)
+    checkEnum("work_sessions", "commuteTrips", CommuteTrips.entries.map(CommuteTrips::name))
 
     db.query("PRAGMA foreign_key_check", null).use {
         if (it.moveToFirst()) invalid(it.getString(0), it.getString(1), if (it.getString(2) == "work_periods") "der Zeitraum dazu fehlt" else "der Ort dazu fehlt")

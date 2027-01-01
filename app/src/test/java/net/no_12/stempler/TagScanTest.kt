@@ -17,16 +17,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import net.no_12.stempler.domain.SessionInput
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.local.WorkDatabase
-import net.no_12.stempler.data.model.UserProfile
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.TagScanResult
 import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.data.repository.movedMessages
-import net.no_12.stempler.data.repository.shortenedMessages
+import net.no_12.stempler.ui.movedMessages
+import net.no_12.stempler.ui.shortenedMessages
 import net.no_12.stempler.domain.findOverlap
 import net.no_12.stempler.util.localDateTime
 
@@ -43,7 +41,7 @@ class TagScanTest {
     @After
     fun tearDown() = db.close()
 
-    private suspend fun registerTag() = repository.saveProfile(UserProfile(registeredTagUid = "04:5B"))
+    private suspend fun registerTag() = repository.updateProfile { it.copy(registeredTagUid = "04:5B") }
     private suspend fun scan(uid: String) = repository.handleTagScan(uid)
     private suspend fun sessions(): List<WorkSession> = repository.allSessions.first()
 
@@ -158,7 +156,7 @@ class TagScanTest {
 
     @Test
     fun `only the registered tag stamps, regardless of notation`() = runBlocking {
-        repository.saveProfile(UserProfile(registeredTagUid = "045b3a"))
+        repository.updateProfile { it.copy(registeredTagUid = "045b3a") }
         assertEquals(TagScanResult.UnknownTag, scan("AA:BB:CC"))
         assertTrue(sessions().isEmpty())
         assertFalse(repository.isRegisteredTag("AA:BB:CC"))
@@ -169,7 +167,7 @@ class TagScanTest {
     @Test
     fun `without a registered tag every scan is ignored`() = runBlocking {
         listOf("", " ", ":").forEach {
-            repository.saveProfile(UserProfile(registeredTagUid = it))
+            repository.updateProfile { profile -> profile.copy(registeredTagUid = it) }
             assertEquals(TagScanResult.UnknownTag, scan("04:5B"))
         }
         assertTrue(sessions().isEmpty())
@@ -287,7 +285,7 @@ class TagScanTest {
     @Test
     fun `saving an entry that was deleted meanwhile does nothing`() = runBlocking {
         val session = repository.startWork(locationId("Büro"))!!.session
-        repository.deleteSession(session.id)
+        repository.deleteEntries(setOf(session.id), emptySet())
         repository.updateSession(session, session.copy(notes = "Kunde"))
         assertTrue(sessions().isEmpty())
     }
@@ -381,7 +379,7 @@ class TagScanTest {
         val moved = add(-100, 60)
         add(-480, null)
         val stopped = repository.stopWork()!!
-        repository.deleteSession(moved.id)
+        repository.deleteEntries(setOf(moved.id), emptySet())
         assertFalse(repository.undoStop(stopped))
     }
 
@@ -394,7 +392,7 @@ class TagScanTest {
         assertEquals(next.startTimeMillis, ended.endTimeMillis)
         assertTrue(ended.isEndEstimated)
 
-        repository.deleteSession(forgotten.id)
+        repository.deleteEntries(setOf(forgotten.id), emptySet())
         add(-30 * hours, null)
         val stopped = repository.stopWork()!!
         assertTrue(stopped.moved.isEmpty())

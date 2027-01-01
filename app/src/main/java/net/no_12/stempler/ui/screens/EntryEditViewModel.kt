@@ -7,6 +7,7 @@ import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.ui.Notifier
+import net.no_12.stempler.ui.components.EntryActions
 import net.no_12.stempler.ui.components.EntrySelection
 
 class EntryEditViewModel(
@@ -14,23 +15,25 @@ class EntryEditViewModel(
     private val notifier: Notifier
 ) : ViewModel() {
 
-    fun updateSession(before: WorkSession, after: WorkSession) {
+    val actions = EntryActions(::updateSession, ::deleteSession, ::updateAbsence, ::deleteAbsence)
+
+    private fun updateSession(before: WorkSession, after: WorkSession) {
         viewModelScope.launch {
             repository.updateSession(before, after)
             notifier.show("Eintrag aktualisiert")
         }
     }
 
-    fun updateAbsence(absence: Absence) {
+    private fun updateAbsence(absence: Absence) {
         viewModelScope.launch {
             repository.updateAbsence(absence)
             notifier.show("Abwesenheit aktualisiert")
         }
     }
 
-    fun deleteSession(id: Long) = delete(EntrySelection(sessionIds = setOf(id)), "Eintrag gelöscht")
+    private fun deleteSession(id: Long) = delete(EntrySelection(sessionIds = setOf(id)), "Eintrag gelöscht")
 
-    fun deleteAbsence(id: Long) = delete(EntrySelection(absenceIds = setOf(id)), "Abwesenheit gelöscht")
+    private fun deleteAbsence(id: Long) = delete(EntrySelection(absenceIds = setOf(id)), "Abwesenheit gelöscht")
 
     fun deleteEntries(selection: EntrySelection) = delete(selection, "Gelöscht: ${selection.label}")
 

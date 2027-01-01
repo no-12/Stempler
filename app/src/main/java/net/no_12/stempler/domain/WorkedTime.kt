@@ -6,7 +6,6 @@ import kotlin.math.roundToInt
 
 /** Every session is rounded on its own before adding them up. */
 data class WorkedTime(val netMinutes: Int, val roundedMinutes: Int) {
-    val netHours: Double get() = netMinutes / 60.0
 
     val roundedHours: Double get() = roundedMinutes / 60.0
 

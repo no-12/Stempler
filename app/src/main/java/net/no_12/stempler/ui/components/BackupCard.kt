@@ -198,7 +198,7 @@ private fun MaxCopiesDialog(state: AutoBackupState, onConfirm: (Int) -> Unit, on
 }
 
 private fun statusOf(state: AutoBackupState): String = listOfNotNull(
-    "Zuletzt gesichert: " + (state.lastSuccess?.let { "${TimeUtils.formatDate(it)}, ${TimeUtils.formatTime(it)} Uhr" } ?: "noch nie"),
+    "Zuletzt gesichert: " + (state.lastSuccess?.let { "${TimeUtils.formatDateAndTime(it)} Uhr" } ?: "noch nie"),
     "Vorhandene Stände: ${state.copies.size} von höchstens ${state.maxCopies}",
     state.folder?.let { "Ordner: ${BackupFolder.nameOf(Uri.parse(it))}" },
     if (state.protectedPassword == null) "Ohne Passwort, für jeden mit Zugriff lesbar" else "Mit Passwort verschlüsselt"

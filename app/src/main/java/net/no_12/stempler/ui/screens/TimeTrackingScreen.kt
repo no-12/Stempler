@@ -21,11 +21,10 @@ import androidx.compose.ui.unit.dp
 import net.no_12.stempler.ui.components.HintText
 import net.no_12.stempler.ui.components.AbsenceCard
 import net.no_12.stempler.ui.components.AppCard
-import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
-import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.model.registeredTags
+import net.no_12.stempler.ui.components.EntryActions
 import net.no_12.stempler.ui.components.EntryEditDialogs
 import net.no_12.stempler.ui.components.rememberEntryEditState
 import net.no_12.stempler.ui.components.rememberWithLocationPermission
@@ -45,7 +44,7 @@ import net.no_12.stempler.domain.workedTime
 fun TimeTrackingTab(
     viewModel: TimeTrackingViewModel = viewModel(),
     editViewModel: EntryEditViewModel = viewModel(),
-    settingsViewModel: ProfileViewModel = viewModel()
+    settingsViewModel: SettingsViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val refreshLocation = rememberWithLocationPermission(
@@ -61,12 +60,9 @@ fun TimeTrackingTab(
         onResumeWork = viewModel::resumeWork,
         onStopWork = viewModel::stopWork,
         onEndForgottenWork = viewModel::endForgottenWork,
-        onUpdateSession = editViewModel::updateSession,
-        onDeleteSession = editViewModel::deleteSession,
-        onDeleteAbsence = editViewModel::deleteAbsence,
+        entryActions = editViewModel.actions,
         onRefreshLocation = refreshLocation,
-        onSavePeriod = settingsViewModel::savePeriod,
-        onUpdateAbsence = editViewModel::updateAbsence
+        onSavePeriod = settingsViewModel::savePeriod
     )
 }
 
@@ -79,12 +75,9 @@ fun TimeTrackingScreen(
     onResumeWork: () -> Unit,
     onStopWork: () -> Unit,
     onEndForgottenWork: () -> Unit,
-    onUpdateSession: (before: WorkSession, after: WorkSession) -> Unit,
-    onDeleteSession: (Long) -> Unit,
-    onDeleteAbsence: (Long) -> Unit,
+    entryActions: EntryActions,
     onRefreshLocation: () -> Unit,
-    onSavePeriod: (WorkPeriod) -> Unit,
-    onUpdateAbsence: (Absence) -> Unit
+    onSavePeriod: (WorkPeriod) -> Unit
 ) {
     val today = state.today
     val activeSession = state.activeSession
@@ -127,7 +120,7 @@ fun TimeTrackingScreen(
             EstimatedEndCard(
                 session = session,
                 onEdit = { entryEdit.edit(session, isCheckingEnd = true) },
-                onConfirm = { onUpdateSession(session, session.copy(isEndEstimated = false)) }
+                onConfirm = { entryActions.onUpdateSession(session, session.copy(isEndEstimated = false)) }
             )
         }
 
@@ -145,7 +138,7 @@ fun TimeTrackingScreen(
             TodaySummaryCard(state, workedToday)
         }
 
-        if (state.sessions.isEmpty() && todaySessions.isEmpty() && state.todayAbsences.isEmpty()) {
+        if (state.sessions.isEmpty() && state.todayAbsences.isEmpty()) {
             item { FirstSetupCard(state.schedule, locations, today, onSavePeriod) }
             return@LazyColumn
         }
@@ -180,7 +173,7 @@ fun TimeTrackingScreen(
 
     EntryEditDialogs(
         entryEdit, state.sessions, state.todayAbsences, locations, state.profile.defaultTransportation,
-        onUpdateSession, onDeleteSession, onUpdateAbsence, onDeleteAbsence
+        entryActions
     )
 }
 
@@ -230,7 +223,7 @@ private fun TotalsRow(totals: Totals) {
                 color = if (it < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
             )
         }
-        SummaryValue("Resturlaub", TimeUtils.formatDaysWithUnit(totals.vacationDays))
+        SummaryValue("Resturlaub", TimeUtils.formatDays(totals.vacationDays))
     }
 }
 

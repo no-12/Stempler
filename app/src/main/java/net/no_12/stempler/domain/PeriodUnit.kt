@@ -13,18 +13,18 @@ enum class PeriodUnit(val previous: String, val next: String) {
     YEAR("Vorheriges Jahr", "Nächstes Jahr"),
 
     /** All the time with one employer, shown as "Gesamt". */
-    PROFILE("Vorheriger Arbeitgeber", "Nächster Arbeitgeber");
+    EMPLOYMENT("Vorheriger Arbeitgeber", "Nächster Arbeitgeber");
 
     fun rangeAt(date: String, schedule: WorkSchedule): Pair<String, String> = when (this) {
         WEEK -> Dates.weekRange(date)
         MONTH -> Dates.monthRange(Dates.monthOf(date))
         YEAR -> Dates.yearRange(Dates.yearOf(date))
-        PROFILE -> schedule.rangeOf(schedule.employmentAt(date))
+        EMPLOYMENT -> schedule.rangeOf(schedule.employmentAt(date))
     }
 
     fun move(date: String, step: Int, today: String, schedule: WorkSchedule): String {
         if (this == WEEK) return Dates.plusDays(date, step * 7)
-        if (this == PROFILE) return schedule.neighbor(date, step)?.let { schedule.dayIn(it, today) } ?: date
+        if (this == EMPLOYMENT) return schedule.neighbor(date, step)?.let { schedule.dayIn(it, today) } ?: date
         val month = Dates.monthOf(date)
         return dateIn(if (this == YEAR) month.plusYears(step.toLong()) else month.plusMonths(step.toLong()), today)
     }
@@ -37,13 +37,13 @@ enum class PeriodUnit(val previous: String, val next: String) {
         else -> month.atDay(1).toString()
     }
 
-    fun canMove(date: String, step: Int, schedule: WorkSchedule): Boolean = this != PROFILE || schedule.neighbor(date, step) != null
+    fun canMove(date: String, step: Int, schedule: WorkSchedule): Boolean = this != EMPLOYMENT || schedule.neighbor(date, step) != null
 
     fun titleAt(date: String, schedule: WorkSchedule): String = when (this) {
         WEEK -> "KW ${Dates.weekNumber(date)}"
         MONTH -> TimeUtils.formatMonth(Dates.monthOf(date))
         YEAR -> Dates.yearOf(date).toString()
-        PROFILE -> schedule.employmentAt(date).let { it.commonName() ?: schedule.rangeLabel(it) }
+        EMPLOYMENT -> schedule.employmentAt(date).let { it.commonName() ?: schedule.rangeLabel(it) }
     }
 }
 

@@ -33,7 +33,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import net.no_12.stempler.data.model.Transport
-import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.FederalState
 import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.RoundingMode
@@ -43,14 +42,14 @@ import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.ui.TagReading
 import net.no_12.stempler.ui.TagTarget
-import net.no_12.stempler.ui.screens.ProfileScreen
-import net.no_12.stempler.ui.screens.ProfileUiState
+import net.no_12.stempler.ui.screens.SettingsScreen
+import net.no_12.stempler.ui.screens.SettingsUiState
 import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.WorkSchedule
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class ProfileScreenTest {
+class SettingsScreenTest {
 
     @get:Rule
     val compose = createComposeRule()
@@ -59,8 +58,6 @@ class ProfileScreenTest {
     private var schedule by mutableStateOf(WorkSchedule())
     private var savedPeriod: WorkPeriod? = null
     private var deletedPeriod: WorkPeriod? = null
-    private var absences = emptyList<Absence>()
-    private var firstYear: Int? = null
     private var adjustments by mutableStateOf(emptyList<VacationAdjustment>())
     private var locations by mutableStateOf(emptyList<WorkLocation>())
     private var tagReading by mutableStateOf(TagReading())
@@ -74,22 +71,22 @@ class ProfileScreenTest {
         override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
     }
 
-    private fun showProfile(page: String?) {
+    private fun showSettings(page: String?) {
         compose.setContent {
-            CompositionLocalProvider(LocalLifecycleOwner provides screen) { Profile() }
+            CompositionLocalProvider(LocalLifecycleOwner provides screen) { Settings() }
         }
         page?.let { compose.onNodeWithTag("settings_$it").performClick() }
         compose.waitForIdle()
     }
 
     @Composable
-    private fun Profile() {
-        ProfileScreen(
-            ProfileUiState(
+    private fun Settings() {
+        SettingsScreen(
+            SettingsUiState(
                 today = "2026-12-29",
                 profile = profile,
                 schedule = schedule,
-                vacationAccounts = VacationAccounts(schedule, adjustments, absences, firstYear, "2026-12-29"),
+                vacationAccounts = VacationAccounts(schedule, adjustments, emptyList(), null, "2026-12-29"),
                 locations = locations,
                 roadDistances = roadDistances,
                 tagReading = tagReading,
@@ -119,7 +116,7 @@ class ProfileScreenTest {
     }
 
     private fun scrollTo(tag: String): SemanticsNodeInteraction {
-        compose.onNodeWithTag("profile_screen").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag(tag))
         return compose.onNodeWithTag(tag).performScrollTo()
     }
 
@@ -135,7 +132,7 @@ class ProfileScreenTest {
 
     @Test
     fun `reading a tag ends in the background`() {
-        showProfile("PLACES")
+        showSettings("PLACES")
         tagReading = TagReading(TagTarget.AnyPlace)
         compose.runOnIdle { screen.lifecycle.currentState = Lifecycle.State.STARTED }
         assertEquals(TagTarget.AnyPlace, compose.runOnIdle { tagReading.target })
@@ -145,8 +142,8 @@ class ProfileScreenTest {
 
     @Test
     fun `transport is saved at once`() {
-        showProfile("PLACES")
-        scrollTo("profile_transport_BICYCLE").performClick()
+        showSettings("PLACES")
+        scrollTo("default_transport_BICYCLE").performClick()
         assertEquals(Transport.BICYCLE, profile.defaultTransportation)
     }
 
@@ -154,7 +151,7 @@ class ProfileScreenTest {
     fun `new period starts today with the latest settings`() {
         schedule = WorkSchedule(listOf(full, part))
         locations = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"), WorkLocation(3, "Alt", isArchived = true))
-        showProfile("WORKING_TIME")
+        showSettings("WORKING_TIME")
         scrollTo("add_period_button").performClick()
         compose.onNodeWithTag("period_hours").performScrollTo().performTextReplacement("acht")
         compose.onNodeWithTag("save_period").assertIsNotEnabled()
@@ -180,9 +177,7 @@ class ProfileScreenTest {
     @Test
     fun `the rule for leftover vacation can be changed`() {
         schedule = WorkSchedule(listOf(full))
-        absences = absences("2025-06-02", "2025-06-06") + absences("2026-02-02", "2026-02-06")
-        firstYear = 2025
-        showProfile("WORKING_TIME")
+        showSettings("WORKING_TIME")
 
         scrollTo("period_1").performClick()
         compose.onNodeWithTag("period_leftover").performScrollTo().performClick()
@@ -195,8 +190,7 @@ class ProfileScreenTest {
     @Test
     fun `a period can have a name and start at a new employer`() {
         schedule = WorkSchedule(listOf(full.copy(name = "Alt GmbH", leftoverExpiry = null), part.copy(leftoverExpiry = null)))
-        firstYear = 2025
-        showProfile("WORKING_TIME")
+        showSettings("WORKING_TIME")
         scrollTo("period_1").performClick()
         showMore()
         compose.onNodeWithTag("period_new_employer").assertDoesNotExist()
@@ -210,15 +204,13 @@ class ProfileScreenTest {
         compose.onNodeWithTag("save_period").performClick()
         val saved = checkNotNull(savedPeriod)
         assertEquals("Neu AG" to true, saved.name to saved.isNewEmployer)
-
-        schedule = WorkSchedule(listOf(full, saved))
     }
 
     @Test
     fun `a period can end before the next one`() {
         val ended = full.copy(validUntil = "2026-05-31")
         schedule = WorkSchedule(listOf(ended, part))
-        showProfile("WORKING_TIME")
+        showSettings("WORKING_TIME")
         compose.onNodeWithText("Bis 31.05.26").assertExists()
         scrollTo("delete_period_2").performClick()
         compose.onNodeWithText("Nach dem 31.05.26 gibt es dann kein Soll", substring = true).assertExists()
@@ -246,7 +238,7 @@ class ProfileScreenTest {
     @Test
     fun `overtime paid out is entered in the period`() {
         schedule = WorkSchedule(listOf(full, part))
-        showProfile("WORKING_TIME")
+        showSettings("WORKING_TIME")
         scrollTo("period_2").performClick()
         showMore()
         compose.onNodeWithTag("period_paid_out").performScrollTo().performTextReplacement("-5")
@@ -274,7 +266,7 @@ class ProfileScreenTest {
     @Test
     fun `two periods cannot start on the same day and any but the last can be deleted`() {
         schedule = WorkSchedule(listOf(full, part.copy(validFrom = "2026-12-29")))
-        showProfile("WORKING_TIME")
+        showSettings("WORKING_TIME")
         scrollTo("add_period_button").performClick()
         compose.onNodeWithTag("period_date_error").assertExists()
         compose.onNodeWithTag("save_period").assertIsNotEnabled()
@@ -288,7 +280,7 @@ class ProfileScreenTest {
     @Test
     fun `vacation is corrected in the period for its years`() {
         schedule = WorkSchedule(listOf(full, part))
-        showProfile("WORKING_TIME")
+        showSettings("WORKING_TIME")
 
         scrollTo("period_2").performClick()
         showMore()
@@ -317,32 +309,32 @@ class ProfileScreenTest {
     fun `a correction outside of the period is marked`() {
         schedule = WorkSchedule(listOf(full, part))
         adjustments = listOf(VacationAdjustment(1, 2027, 5.0))
-        showProfile("WORKING_TIME")
+        showSettings("WORKING_TIME")
         scrollTo("period_1").performClick()
         compose.onNodeWithTag("period_extra_2027").performScrollTo().assert(hasText("zählt deshalb nicht", substring = true))
     }
 
     @Test
     fun `tag without a fixed place is read, cancelled and removed`() {
-        showProfile("PLACES")
+        showSettings("PLACES")
         scrollTo("learn_tag_button").performClick()
         assertEquals(TagTarget.AnyPlace, tagReading.target)
-        compose.onNodeWithTag("profile_tag").assertTextEquals("Chip ans Handy halten …")
+        compose.onNodeWithTag("tag_without_place").assertTextEquals("Chip ans Handy halten …")
         compose.onNodeWithTag("learn_tag_button").performClick()
         assertEquals(null, tagReading.target)
         compose.onNodeWithTag("remove_tag_button").assertDoesNotExist()
 
         profile = UserProfile(registeredTagUid = "04:5B:3A")
-        compose.onNodeWithTag("profile_tag").assertTextEquals("04:5B:3A")
+        compose.onNodeWithTag("tag_without_place").assertTextEquals("04:5B:3A")
         scrollTo("remove_tag_button").performClick()
-        compose.onNodeWithTag("profile_tag").assertTextEquals("Kein Chip")
+        compose.onNodeWithTag("tag_without_place").assertTextEquals("Kein Chip")
     }
 
     @Test
     fun `tapping a location edits all of its settings`() {
         val office = WorkLocation(5, "Office", 50.1, 8.0, tagUid = "AA:BB")
         locations = listOf(WorkLocation(4, "Home", 50.0, 8.0, isHome = true, tagUid = "CC"), office)
-        showProfile("PLACES")
+        showSettings("PLACES")
         compose.onNodeWithText("11,1 km Luftlinie von Zuhause").assertExists()
         scrollTo("location_5").performClick()
         compose.onNodeWithTag("location_name").performTextReplacement("home")
@@ -365,7 +357,7 @@ class ProfileScreenTest {
     @Test
     fun `new location can be a home and get no tag`() {
         locations = listOf(WorkLocation(5, "Office", tagUid = "AA:BB"))
-        showProfile("PLACES")
+        showSettings("PLACES")
         scrollTo("add_location_button").performClick()
         compose.onNodeWithTag("save_location").assertIsNotEnabled()
         compose.onNodeWithTag("location_name").performTextReplacement("Neue Wohnung")
@@ -385,7 +377,7 @@ class ProfileScreenTest {
     @Test
     fun `new home replaces the current one`() {
         locations = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"))
-        showProfile("PLACES")
+        showSettings("PLACES")
         scrollTo("add_location_button").performClick()
         compose.onNodeWithTag("location_name").performTextReplacement("Home")
         compose.onNodeWithTag("save_location").assertIsNotEnabled()
@@ -400,7 +392,7 @@ class ProfileScreenTest {
     fun `location is deleted after a confirmation and an archived one restored`() {
         val office = WorkLocation(2, "Office")
         locations = listOf(WorkLocation(1, "Home", isHome = true), office)
-        showProfile("PLACES")
+        showSettings("PLACES")
         compose.onNodeWithTag("toggle_archived_locations").assertDoesNotExist()
         compose.onNodeWithTag("delete_location_1").assertDoesNotExist()
         scrollTo("delete_location_2").performClick()
@@ -428,7 +420,7 @@ class ProfileScreenTest {
             WorkLocation(3, "Office", 50.1, 8.0)
         )
         roadDistances = listOf(RoadDistance(homeId = 1, locationId = 3, km = 14.5))
-        showProfile("PLACES")
+        showSettings("PLACES")
         scrollTo("location_3")
         compose.onNodeWithText("5,6 km Luftlinie von Zuhause").assertExists()
         compose.onNodeWithTag("location_3").performClick()
@@ -452,7 +444,7 @@ class ProfileScreenTest {
     fun `target hours are not rounded when something else is corrected`() {
         val exact = WorkPeriod(1, dailyTargetHours = 7.6667)
         schedule = WorkSchedule(listOf(exact))
-        showProfile("WORKING_TIME")
+        showSettings("WORKING_TIME")
         scrollTo("period_1").performClick()
         compose.onNodeWithTag("period_vacation").performScrollTo().performTextReplacement("28")
         compose.onNodeWithTag("save_period").performClick()
@@ -462,7 +454,7 @@ class ProfileScreenTest {
     @Test
     fun `warnings about unknown locations can be switched off`() {
         appearance = Appearance(ThemeMode.DARK)
-        showProfile("PLACES")
+        showSettings("PLACES")
         compose.onNode(hasTestTag("place_warnings_switch") and hasAnyAncestor(hasTestTag("locations_card"))).assertExists()
         scrollTo("place_warnings_switch").performClick()
         assertEquals(Appearance(ThemeMode.DARK, showPlaceWarnings = false), appearance)
@@ -474,7 +466,7 @@ class ProfileScreenTest {
     @Test
     fun `the start page sums up the settings and leaving a page stops reading a tag`() {
         locations = listOf(WorkLocation(1, "Home", isHome = true), WorkLocation(2, "Office"), WorkLocation(3, "Alt", isArchived = true))
-        showProfile(null)
+        showSettings(null)
         compose.onNodeWithText("8 Std. / Tag, Mo–Fr • 30 Urlaubstage").assertExists()
         compose.onNodeWithText("Home, Office").assertExists()
         compose.onNodeWithTag("locations_card").assertDoesNotExist()
