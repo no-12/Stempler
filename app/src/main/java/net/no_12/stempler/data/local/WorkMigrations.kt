@@ -97,4 +97,11 @@ private val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
-internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+/** Optional end of a period. */
+private val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `work_periods` ADD COLUMN `validUntil` TEXT")
+    }
+}
+
+internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)

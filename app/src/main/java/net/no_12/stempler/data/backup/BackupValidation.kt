@@ -61,6 +61,10 @@ internal fun BackupData.check() {
     absences.forEach { if (!isPlausible(it.date)) invalid("absences", it.id, "ungültiges Datum") }
     periods.forEach { period ->
         if (period.validFrom?.let(::isPlausible) == false) invalid("work_periods", period.id, "ungültiges Datum")
+        period.validUntil?.let {
+            if (!isPlausible(it)) invalid("work_periods", period.id, "ungültiges Datum")
+            if (it < period.validFrom.orEmpty()) invalid("work_periods", period.id, "Ende liegt vor dem Beginn")
+        }
         val expiry = period.leftoverExpiry
         // A leap year, so that February 29th is accepted
         if (expiry != null && expiry != LeftoverExpiry.YEAR_END && !Dates.isValid("2024-$expiry")) {
