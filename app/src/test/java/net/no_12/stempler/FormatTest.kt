@@ -12,17 +12,13 @@ class FormatTest {
     fun `dates are shown in German on every device`() {
         assertEquals("05. März 2026", TimeUtils.formatDateDisplay("2026-03-05"))
         assertEquals("Donnerstag, 05. März 2026", TimeUtils.formatDateWithWeekday("2026-03-05"))
-        assertEquals("Do", TimeUtils.formatDayOfWeek("2026-03-05"))
         assertEquals("05.03.26", TimeUtils.formatShortDate("2026-03-05"))
         assertEquals("05.03.", TimeUtils.formatDayAndMonth("2026-03-05"))
-        assertEquals("Mo–Fr", TimeUtils.formatWorkDaysSummary(setOf(1, 2, 3, 4, 5)))
-        assertEquals("Mo, Sa", TimeUtils.formatWorkDaysSummary(setOf(6, 1)))
     }
 
     @Test
     fun `numbers have at most two decimals`() {
         assertEquals(listOf("27,5", "30", "0,33"), listOf(27.5, 30.0, 1 / 3.0).map(TimeUtils::formatNumber))
-        assertEquals(listOf("1 Tag", "0,5 Tage", "2 Tage"), listOf(1.0, 0.5, 2.0).map { TimeUtils.formatDays(it) })
     }
 
     @Test

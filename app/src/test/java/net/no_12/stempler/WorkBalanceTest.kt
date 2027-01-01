@@ -1,19 +1,20 @@
 package net.no_12.stempler
 
 import java.time.YearMonth
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.FederalState
 import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.util.Dates
-import net.no_12.stempler.util.TimeUtils
+import net.no_12.stempler.domain.Holiday
 import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
+import net.no_12.stempler.util.Dates
+import net.no_12.stempler.util.TimeUtils
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
 
 /** June 2026 starts on a Monday and contains no nationwide holiday. */
 class WorkBalanceTest {
@@ -192,7 +193,7 @@ class WorkBalanceTest {
         assertEquals(1, first.dayOfWeek)
         assertEquals(420, first.workedMinutes)
         assertEquals(AbsenceType.KRANKHEIT, first.absences.single().type)
-        assertEquals("Fronleichnam", days.getValue("2026-06-04").holiday)
+        assertEquals(Holiday.CORPUS_CHRISTI, days.getValue("2026-06-04").holiday)
         assertEquals(
             listOf("2026-06-02", "2026-06-03", "2026-06-05", "2026-06-08"),
             days.values.filter { day -> day.absences.any { it.type == AbsenceType.URLAUB } }.map { it.date }
@@ -228,7 +229,7 @@ class WorkBalanceTest {
 
         // Corpus Christi on June 4th was before the move to Bavaria
         assertNull(schedule.holidayAt("2026-06-04"))
-        assertEquals("Allerheiligen", schedule.holidayAt("2026-11-01"))
+        assertEquals(Holiday.ALL_SAINTS, schedule.holidayAt("2026-11-01"))
         val calendar = WorkBalance.calendarMonth(emptyList(), emptyList(), schedule, YearMonth.of(2026, 6), now = 0).associateBy { it.date }
         assertEquals(true, calendar.getValue("2026-06-05").isRegularWorkDay)
         assertEquals(false, calendar.getValue("2026-06-12").isRegularWorkDay)

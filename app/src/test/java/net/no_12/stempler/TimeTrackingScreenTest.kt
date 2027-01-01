@@ -1,46 +1,47 @@
 package net.no_12.stempler
 
-import androidx.compose.ui.test.onNodeWithText
-import net.no_12.stempler.location.DevicePlace
-import net.no_12.stempler.data.model.WorkLocation
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.Density
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import net.no_12.stempler.data.backup.AutoBackupFailure
+import net.no_12.stempler.data.model.Absence
+import net.no_12.stempler.data.model.WorkLocation
+import net.no_12.stempler.data.model.WorkPeriod
+import net.no_12.stempler.data.model.WorkSession
+import net.no_12.stempler.domain.Totals
+import net.no_12.stempler.domain.WorkSchedule
+import net.no_12.stempler.location.DevicePlace
+import net.no_12.stempler.ui.screens.TimeTrackingScreen
+import net.no_12.stempler.ui.screens.TimeTrackingUiState
+import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
+import net.no_12.stempler.util.TimeUtils
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import net.no_12.stempler.data.model.Absence
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import net.no_12.stempler.domain.Totals
-import net.no_12.stempler.domain.WorkSchedule
-import net.no_12.stempler.data.model.WorkPeriod
-import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.ui.screens.TimeTrackingScreen
-import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
-import net.no_12.stempler.ui.screens.TimeTrackingUiState
-import net.no_12.stempler.util.TimeUtils
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h640dp")
@@ -104,7 +105,7 @@ class TimeTrackingScreenTest {
         val before = top()
         compose.onNodeWithTag("totals").assertDoesNotExist()
         state = state.copy(
-            sessions = listOf(estimated), uncheckedSessions = listOf(estimated), backupFailure = "Fehler", totals = Totals(-1.5, 12.5)
+            sessions = listOf(estimated), uncheckedSessions = listOf(estimated), backupFailure = AutoBackupFailure.NOT_WRITTEN, totals = Totals(-1.5, 12.5)
         )
         assertEquals(before, top())
         compose.onNodeWithTag("time_tracking_screen").performScrollToNode(hasTestTag("totals"))

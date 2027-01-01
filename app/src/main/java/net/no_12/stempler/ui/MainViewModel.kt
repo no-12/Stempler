@@ -10,11 +10,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import net.no_12.stempler.R
 import net.no_12.stempler.data.repository.TagScanResult
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.location.PlaceSuggester
-import net.no_12.stempler.ui.theme.Appearance
 import net.no_12.stempler.nfc.TagScanFilter
+import net.no_12.stempler.ui.theme.Appearance
 import net.no_12.stempler.util.TimeUtils
 
 class MainViewModel(
@@ -39,7 +40,7 @@ class MainViewModel(
 
     fun undo(message: Message) {
         viewModelScope.launch {
-            if (message.undo?.invoke() == false) notifier.show("Rückgängig machen ist nicht mehr möglich")
+            if (message.undo?.invoke() == false) notifier.show(textOf(R.string.undo_impossible))
         }
     }
 
@@ -72,7 +73,7 @@ class MainViewModel(
         notifier.vibrate()
         if (target == TagTarget.AnyPlace) viewModelScope.launch {
             repository.updateProfile { it.copy(registeredTagUid = tagUid) }
-            notifier.show("NFC-Chip gespeichert")
+            notifier.show(textOf(R.string.tag_saved))
         }
     }
 
@@ -82,8 +83,8 @@ class MainViewModel(
         val message = when (result) {
             TagScanResult.UnknownTag -> return
             is TagScanResult.Started -> clockedIn(result) ?: return
-            TagScanResult.Resumed -> "Pause beendet"
-            is TagScanResult.Stopped -> "Ausgestempelt und Feierabend!" + result.work.movedMessages()
+            TagScanResult.Resumed -> textOf(R.string.pause_ended_short)
+            is TagScanResult.Stopped -> textOf(R.string.clocked_out).withLines(result.work.movedMessages())
         }
         notifier.show(
             message,
@@ -91,11 +92,11 @@ class MainViewModel(
         )
     }
 
-    private suspend fun clockedIn(result: TagScanResult.Started): String? {
+    private suspend fun clockedIn(result: TagScanResult.Started): UiText? {
         val message = result.location?.let(result.work::messageAt)
             ?: clockIn.locate(result.work, repository.ensureDefaultLocationsAndProfile().defaultTransportation)
             ?: return null
-        return message + result.forgotten
-            ?.let { "\nAusstempeln vergessen: Bitte das Ende vom ${TimeUtils.formatShortDate(it.date)} prüfen" }.orEmpty()
+        val forgotten = result.forgotten?.let { textOf(R.string.forgotten_check_end, TimeUtils.formatShortDate(it.date)) }
+        return message.withLines(listOfNotNull(forgotten))
     }
 }

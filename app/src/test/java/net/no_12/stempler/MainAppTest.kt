@@ -1,49 +1,49 @@
 package net.no_12.stempler
 
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performScrollTo
-import android.content.ComponentName
-import android.content.pm.PackageManager
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.core.view.WindowCompat
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.core.view.WindowCompat
+import kotlinx.coroutines.runBlocking
+import net.no_12.stempler.data.local.WorkDatabase
+import net.no_12.stempler.domain.PeriodUnit
+import net.no_12.stempler.domain.WorkSchedule
+import net.no_12.stempler.nfc.NfcScanComponent
+import net.no_12.stempler.ui.theme.AppearanceSettings
+import net.no_12.stempler.ui.theme.ThemeMode
+import net.no_12.stempler.ui.title
+import net.no_12.stempler.util.Dates
+import net.no_12.stempler.util.TimeUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import net.no_12.stempler.ui.theme.ThemeMode
-import net.no_12.stempler.ui.theme.AppearanceSettings
-import net.no_12.stempler.nfc.NfcScanComponent
-import net.no_12.stempler.data.local.WorkDatabase
-import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.domain.PeriodUnit
-import net.no_12.stempler.domain.WorkSchedule
-import net.no_12.stempler.util.Dates
-import net.no_12.stempler.util.TimeUtils
 
 /** Robolectric never settles text fields in dialogs on wider screens. */
 private const val NARROW = "w320dp-h470dp"
@@ -135,7 +135,7 @@ class MainAppTest {
         compose.activity.packageManager.getActivityInfo(component, PackageManager.MATCH_DISABLED_COMPONENTS)
         waitForState(PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
 
-        val repository = WorkRepository(WorkDatabase.getDatabase(compose.activity))
+        val repository = testRepository(WorkDatabase.getDatabase(compose.activity))
         listOf("04:5B" to PackageManager.COMPONENT_ENABLED_STATE_ENABLED, "" to PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
             .forEach { (uid, state) ->
                 runBlocking { repository.updateProfile { it.copy(registeredTagUid = uid) } }
@@ -246,18 +246,17 @@ class MainAppTest {
     fun `the overview leads back to the current period`() {
         open("stats")
         val today = Dates.today()
-        val schedule = WorkSchedule()
         (PeriodUnit.entries - PeriodUnit.EMPLOYMENT).forEach { unit ->
             compose.onNodeWithTag("stats_${unit.name}").performClick()
             fun waitForTitle(date: String) = compose.waitUntil(20_000) {
-                compose.onAllNodes(hasTestTag("period_title") and hasText(unit.titleAt(date, schedule))).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(hasTestTag("period_title") and hasText(unit.title(date, employment = null).string)).fetchSemanticsNodes().isNotEmpty()
             }
             waitForTitle(today)
             compose.onNodeWithTag("period_today").assertIsNotEnabled()
             var date = today
             repeat(2) {
                 compose.onNodeWithTag("period_previous").performClick()
-                date = unit.move(date, -1, today, schedule)
+                date = unit.move(date, -1, today, WorkSchedule())
                 waitForTitle(date)
             }
             compose.onNodeWithTag("period_today").assertIsEnabled().performClick()

@@ -5,30 +5,22 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import net.no_12.stempler.util.TimeUtils
 import java.io.Serializable
 import java.time.Year
 import java.util.Locale
+import net.no_12.stempler.util.TimeUtils
 
-/** @property displayName is stored in the database, changing it needs a migration */
-enum class Transport(val displayName: String, val emoji: String) {
-    CAR("Auto", "🚗"),
-    BICYCLE("Fahrrad", "🚲"),
-    PASSENGER("Mitfahrt", "👥"),
-    MOTORCYCLE("Motorrad", "🏍️"),
-    PUBLIC("Öffentliche Verkehrsmittel", "🚆"),
-    WALK("Zu Fuß", "🚶");
-
-    val label: String get() = "$emoji $displayName"
+/** @property storedName in the database, changing it needs a migration */
+enum class Transport(val storedName: String) {
+    CAR("Auto"),
+    BICYCLE("Fahrrad"),
+    PASSENGER("Mitfahrt"),
+    MOTORCYCLE("Motorrad"),
+    PUBLIC("Öffentliche Verkehrsmittel"),
+    WALK("Zu Fuß")
 }
 
-enum class CommuteTrips(val label: String) {
-    OUTBOUND("Nur Hinweg"),
-    RETURN("Nur Rückweg"),
-    NONE("Kein Weg ab Zuhause")
-}
-
-const val UNKNOWN_PLACE = "Arbeitsort unbekannt"
+enum class CommuteTrips { OUTBOUND, RETURN, NONE }
 
 @Entity(
     tableName = "work_sessions",
@@ -105,10 +97,6 @@ data class WorkLocation(
     val isArchived: Boolean = false // kept for old sessions, not selectable
 ) : Serializable {
     val coordinates: Coordinates? get() = if (latitude != null && longitude != null) Coordinates(latitude, longitude) else null
-
-    val label: String get() = if (isArchived) "$name (archiviert)" else name
-
-    fun nameWith(transport: Transport?): String = if (transport == null) name else "$name (${transport.label})"
 }
 
 fun List<WorkLocation>.currentHome(): WorkLocation? = firstOrNull { it.isHome && !it.isArchived }
@@ -129,10 +117,7 @@ data class RoadDistance(
     val km: Double
 )
 
-data class CommuteDistance(val km: Double, val isRoad: Boolean) {
-    val text: String
-        get() = if (isRoad) "${TimeUtils.formatNumber(km)} km" else String.format(Locale.GERMAN, "%.1f km Luftlinie", km)
-}
+data class CommuteDistance(val km: Double, val isRoad: Boolean)
 
 fun WorkLocation.commuteDistance(home: WorkLocation, roads: List<RoadDistance>): CommuteDistance? =
     roads.firstOrNull { it.homeId == home.id && it.locationId == id }?.let { CommuteDistance(it.km, isRoad = true) }
@@ -141,10 +126,10 @@ fun WorkLocation.commuteDistance(home: WorkLocation, roads: List<RoadDistance>):
 fun WorkLocation.distanceKmTo(other: WorkLocation): Double? =
     coordinates?.let { here -> other.coordinates?.let(here::distanceKmTo) }
 
-enum class AbsenceType(val displayName: String, val canBeHalfDay: Boolean = true) {
-    URLAUB("Urlaub"),
-    KRANKHEIT("Krankheit", canBeHalfDay = false),
-    SONDERURLAUB("Sonderurlaub")
+enum class AbsenceType(val canBeHalfDay: Boolean = true) {
+    URLAUB,
+    KRANKHEIT(canBeHalfDay = false),
+    SONDERURLAUB
 }
 
 @Entity(tableName = "absences")
@@ -155,35 +140,16 @@ data class Absence(
     val type: AbsenceType,
     val isHalfDay: Boolean = false,
     val notes: String = ""
-) : Serializable {
-    val label: String get() = if (isHalfDay) "${type.displayName} (halber Tag)" else type.displayName
+) : Serializable
+
+enum class RoundingMode(val minutes: Int) {
+    EXACT(1),
+    FIVE_MIN(5),
+    FIFTEEN_MIN(15),
+    THIRTY_MIN(30)
 }
 
-enum class RoundingMode(val minutes: Int, val displayName: String) {
-    EXACT(1, "Minutengenau (keine Rundung)"),
-    FIVE_MIN(5, "Auf 5 Minuten runden"),
-    FIFTEEN_MIN(15, "Auf 15 Minuten runden"),
-    THIRTY_MIN(30, "Auf 30 Minuten runden")
-}
-
-enum class FederalState(val displayName: String) {
-    BW("Baden-Württemberg"),
-    BY("Bayern"),
-    BE("Berlin"),
-    BB("Brandenburg"),
-    HB("Bremen"),
-    HH("Hamburg"),
-    HE("Hessen"),
-    MV("Mecklenburg-Vorpommern"),
-    NI("Niedersachsen"),
-    NW("Nordrhein-Westfalen"),
-    RP("Rheinland-Pfalz"),
-    SL("Saarland"),
-    SN("Sachsen"),
-    ST("Sachsen-Anhalt"),
-    SH("Schleswig-Holstein"),
-    TH("Thüringen")
-}
+enum class FederalState { BW, BY, BE, BB, HB, HH, HE, MV, NI, NW, RP, SL, SN, ST, SH, TH }
 
 /** Only affects new entries. Anything used for calculations belongs to [WorkPeriod]. */
 @Entity(tableName = "user_profile")

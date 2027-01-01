@@ -1,12 +1,9 @@
 package net.no_12.stempler.ui.components
 
-import androidx.compose.material3.OutlinedButton
-import net.no_12.stempler.util.TimeUtils
-import net.no_12.stempler.ui.SettingsPage
-import net.no_12.stempler.ui.LocalOpenSettings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,25 +13,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import net.no_12.stempler.R
 import net.no_12.stempler.domain.CommuteSummary
 import net.no_12.stempler.domain.HomeOffice
 import net.no_12.stempler.domain.HomeOfficeSummary
 import net.no_12.stempler.domain.PlaceDays
-import kotlin.math.roundToInt
+import net.no_12.stempler.ui.LocalOpenSettings
+import net.no_12.stempler.ui.SettingsPage
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.daysText
+import net.no_12.stempler.ui.detail
+import net.no_12.stempler.ui.details
+import net.no_12.stempler.ui.distanceText
+import net.no_12.stempler.ui.label
+import net.no_12.stempler.ui.name
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 
 /** Only the days per place, for more than a year. */
 @Composable
 fun PlaceDaysCard(places: List<PlaceDays>, unknownPlaceDays: Int) {
     val allDays = places.sumOf { it.days } + unknownPlaceDays
-    AppCard(modifier = Modifier.testTag("place_days_card"), title = "Arbeitsorte") {
-        if (allDays == 0) HintText("Keine Arbeitstage in diesem Zeitraum.")
-        places.forEach { Column { WorkplaceRow(it.name, it.days, allDays) } }
+    AppCard(modifier = Modifier.testTag("place_days_card"), title = stringResource(R.string.places)) {
+        if (allDays == 0) HintText(stringResource(R.string.no_work_days))
+        places.forEach { Column { WorkplaceRow(it.name.asString(), it.days, allDays) } }
         if (unknownPlaceDays > 0) UnknownPlaceRow(unknownPlaceDays)
-        HintText("Arbeitswege und Angaben für die Steuer stehen in der Jahresansicht.")
+        HintText(stringResource(R.string.places_year_hint))
     }
 }
 
@@ -50,47 +58,47 @@ fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary
 
     AppCard(
         modifier = Modifier.testTag("workplaces_card"),
-        title = "Arbeitsorte & Steuererklärung",
+        title = stringResource(R.string.places_and_tax),
         actions = {
-            InfoToggle("Erklärung", showInfo, { showInfo = !showInfo }, "tax_info_toggle")
+            InfoToggle(stringResource(R.string.explanation), showInfo, { showInfo = !showInfo }, "tax_info_toggle")
         }
     ) {
-        if (allDays == 0) HintText("Keine Arbeitstage in diesem Zeitraum.")
+        if (allDays == 0) HintText(stringResource(R.string.no_work_days))
 
-        CommuteGroup("Erste Tätigkeitsstätte", primary, allDays, showHomes)
+        CommuteGroup(stringResource(R.string.primary_workplace), primary, allDays, showHomes)
         if (homeOffice.totalDays > 0) {
             Column(modifier = Modifier.testTag("home_office_row")) {
-                WorkplaceRow("Homeoffice", homeOffice.totalDays, allDays)
-                homeOffice.detail?.let { HintText(it) }
+                WorkplaceRow(stringResource(R.string.home_office), homeOffice.totalDays, allDays)
+                homeOffice.detail?.let { HintText(it.asString()) }
             }
         }
-        CommuteGroup(if (hasPrimaryWorkplace) "Auswärtige Arbeitsorte" else "Arbeitswege", others, allDays, showHomes)
+        CommuteGroup(if (hasPrimaryWorkplace) stringResource(R.string.other_places) else stringResource(R.string.commutes), others, allDays, showHomes)
 
         if (unknownPlaceDays > 0) {
             Column {
                 UnknownPlaceRow(unknownPlaceDays)
-                if (LocalShowPlaceWarnings.current) HintText("Trage den Ort im Kalender nach. Bis dahin können Arbeitswege und Homeoffice-Tage unvollständig sein.")
+                if (LocalShowPlaceWarnings.current) HintText(stringResource(R.string.unknown_place_hint))
             }
         }
 
         if (!hasPrimaryWorkplace && commutes.isNotEmpty()) {
             HintText(
-                "Hast du eine erste Tätigkeitsstätte? Erst wenn sie festgelegt ist, stimmen Arbeitswege und Homeoffice-Tage.",
+                stringResource(R.string.primary_workplace_question),
                 Modifier.testTag("primary_workplace_hint")
             )
             OutlinedButton(
                 onClick = { openSettings(SettingsPage.WORKING_TIME) },
                 modifier = Modifier.testTag("open_primary_workplace")
-            ) { Text("Im Zeitraum festlegen") }
+            ) { Text(stringResource(R.string.set_in_period)) }
         }
         if (commutes.any { it.isRoadMissing }) {
             OutlinedButton(
                 onClick = { openSettings(SettingsPage.PLACES) },
                 modifier = Modifier.testTag("open_road_distances")
-            ) { Text("Fehlende Strecken eintragen") }
+            ) { Text(stringResource(R.string.add_missing_roads)) }
         }
         if (homeOffice.days > HomeOffice.MAX_DAYS_PER_YEAR) {
-            HintText("Für die Homeoffice-Pauschale zählen höchstens ${HomeOffice.MAX_DAYS_PER_YEAR} Tage im Jahr.")
+            HintText(stringResource(R.string.home_office_limit, HomeOffice.MAX_DAYS_PER_YEAR))
         }
         if (showInfo) TaxInfo()
     }
@@ -100,7 +108,7 @@ fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary
 private fun UnknownPlaceRow(days: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("unknown_place_row")) {
         UnknownPlace(Modifier.weight(1f), MaterialTheme.typography.bodyMedium)
-        Text(TimeUtils.formatDays(days), style = MaterialTheme.typography.bodyMedium)
+        Text(daysText(days).asString(), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -108,11 +116,11 @@ private fun UnknownPlaceRow(days: Int) {
 private fun TaxInfo() {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("tax_info")) {
         HorizontalDivider()
-        HintText("Die Zahlen sind eine Hilfe zum Übertragen, keine Steuerberatung. Die App deckt nicht alle Aspekte einer Steuererklärung ab.")
-        HintText("Die Kilometer sind die einfache Straßenstrecke, zur ersten Tätigkeitsstätte in vollen Kilometern.")
-        HintText("Tage mit nur einer Richtung zählen für die Entfernungspauschale zur Hälfte.")
-        HintText("Auswärtige Arbeitsorte sind meist Reisekosten, dort zählen Hin- und Rückweg.")
-        HintText("Für die Homeoffice-Pauschale zählen Tage, an denen du überwiegend zu Hause gearbeitet hast und nicht in der ersten Tätigkeitsstätte warst.")
+        HintText(stringResource(R.string.tax_info_help))
+        HintText(stringResource(R.string.tax_info_km))
+        HintText(stringResource(R.string.tax_info_one_way))
+        HintText(stringResource(R.string.tax_info_travel))
+        HintText(stringResource(R.string.tax_info_home_office))
     }
 }
 
@@ -122,9 +130,9 @@ private fun CommuteGroup(title: String, commutes: List<CommuteSummary>, allDays:
     Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     commutes.forEach { commute ->
         Column {
-            WorkplaceRow(commute.location.label, commute.totalDays, allDays, commute.distanceText, commute.isRoadMissing)
-            if (showHomes) commute.home?.let { HintText("ab ${it.label}") }
-            commute.details.forEach { HintText(it) }
+            WorkplaceRow(commute.location.label.asString(), commute.totalDays, allDays, commute.distanceText?.asString(), commute.isRoadMissing)
+            if (showHomes) commute.home?.let { HintText(stringResource(R.string.from_place, it.label.asString())) }
+            commute.details.forEach { HintText(it.asString()) }
         }
     }
 }
@@ -147,7 +155,7 @@ private fun WorkplaceRow(name: String, days: Int, allDays: Int, distance: String
             )
         }
         Text(
-            TimeUtils.formatDays(days),
+            daysText(days).asString(),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.End,
             modifier = Modifier.widthIn(min = 64.dp)

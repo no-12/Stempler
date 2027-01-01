@@ -12,7 +12,6 @@ import kotlinx.coroutines.runBlocking
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.ui.Message
 import net.no_12.stempler.ui.Notifier
@@ -34,7 +33,7 @@ class EntryViewModelsTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, WorkDatabase::class.java).build()
-    private val repository = WorkRepository(db)
+    private val repository = testRepository(db)
     private val scope = CoroutineScope(Dispatchers.Main)
     private val notifier = Notifier(context)
     private val history = HistoryViewModel(repository, notifier)

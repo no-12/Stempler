@@ -1,21 +1,22 @@
 package net.no_12.stempler.ui.screens
 
-import net.no_12.stempler.ui.currentMinute
-import net.no_12.stempler.domain.Totals
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+import net.no_12.stempler.R
+import net.no_12.stempler.data.backup.AutoBackupFailure
 import net.no_12.stempler.data.backup.AutoBackupState
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.UserProfile
@@ -23,19 +24,23 @@ import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.ui.messageAt
-import net.no_12.stempler.ui.movedMessages
+import net.no_12.stempler.domain.Totals
 import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.domain.netMinutes
 import net.no_12.stempler.domain.netSeconds
-import net.no_12.stempler.ui.ClockIn
 import net.no_12.stempler.location.DevicePlace
 import net.no_12.stempler.location.PlaceSuggester
+import net.no_12.stempler.ui.ClockIn
 import net.no_12.stempler.ui.Notifier
+import net.no_12.stempler.ui.UiText
 import net.no_12.stempler.ui.asScreenState
+import net.no_12.stempler.ui.currentMinute
+import net.no_12.stempler.ui.messageAt
+import net.no_12.stempler.ui.movedMessages
+import net.no_12.stempler.ui.textOf
 import net.no_12.stempler.ui.today
-import kotlin.math.roundToInt
+import net.no_12.stempler.ui.withLines
 
 /**
  * @property uncheckedSessions end is only estimated
@@ -56,7 +61,7 @@ data class TimeTrackingUiState(
     val locations: List<WorkLocation> = emptyList(),
     val suggestion: DevicePlace? = null,
     val locatingIds: Set<Long> = emptySet(),
-    val backupFailure: String? = null,
+    val backupFailure: AutoBackupFailure? = null,
     val totals: Totals? = null
 ) {
     val period: WorkPeriod = schedule.settingsAt(today)
@@ -136,7 +141,7 @@ class TimeTrackingViewModel(
     /** After two refusals only the Android settings help. */
     fun onLocationPermissionDenied() {
         viewModelScope.launch {
-            notifier.show("Standort nicht freigegeben. Du kannst das in den Android-Einstellungen der App ändern.")
+            notifier.show(textOf(R.string.position_refused))
         }
     }
 
@@ -151,30 +156,27 @@ class TimeTrackingViewModel(
         }
     }
 
-    fun pauseWork() = changeActiveSession("Pause gestartet") { repository.pauseWork() }
+    fun pauseWork() = changeActiveSession(textOf(R.string.pause_started)) { repository.pauseWork() }
 
-    fun resumeWork() = changeActiveSession("Pause beendet – Weiter geht's!") { repository.resumeWork() }
+    fun resumeWork() = changeActiveSession(textOf(R.string.pause_ended)) { repository.resumeWork() }
 
     fun stopWork() {
         viewModelScope.launch {
             val work = repository.stopWork() ?: return@launch
             notifier.vibrate()
-            val message = if (work.after.isEndEstimated) ESTIMATED_END else "Feierabend gespeichert" + work.movedMessages()
+            val message = if (work.after.isEndEstimated) textOf(R.string.estimated_end_saved)
+            else textOf(R.string.session_saved).withLines(work.movedMessages())
             notifier.show(message, undo = { repository.undoStop(work) })
         }
     }
 
-    fun endForgottenWork() = changeActiveSession(ESTIMATED_END) { repository.endForgottenWork() }
+    fun endForgottenWork() = changeActiveSession(textOf(R.string.estimated_end_saved)) { repository.endForgottenWork() }
 
-    private fun changeActiveSession(message: String, change: suspend () -> WorkSession?) {
+    private fun changeActiveSession(message: UiText, change: suspend () -> WorkSession?) {
         viewModelScope.launch {
             change() ?: return@launch // e.g. a tag scan was faster
             notifier.vibrate()
             notifier.show(message)
         }
-    }
-
-    private companion object {
-        const val ESTIMATED_END = "Ende geschätzt, bitte prüfen"
     }
 }

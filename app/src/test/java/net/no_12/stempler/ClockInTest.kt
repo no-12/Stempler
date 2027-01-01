@@ -5,22 +5,23 @@ import android.location.LocationManager
 import android.os.Looper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import net.no_12.stempler.data.backup.AutoBackupFailure
 import net.no_12.stempler.data.backup.AutoBackupState
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.ui.ClockIn
 import net.no_12.stempler.location.DevicePlace
 import net.no_12.stempler.location.LocationHelper
 import net.no_12.stempler.location.PlaceSuggester
+import net.no_12.stempler.ui.ClockIn
 import net.no_12.stempler.ui.Notifier
 import net.no_12.stempler.ui.screens.TimeTrackingUiState
 import net.no_12.stempler.ui.screens.TimeTrackingViewModel
@@ -34,7 +35,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -42,7 +42,7 @@ class ClockInTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, WorkDatabase::class.java).build()
-    private val repository = WorkRepository(db)
+    private val repository = testRepository(db)
     private val scope = CoroutineScope(Dispatchers.Main)
     private val placeSuggester = PlaceSuggester(LocationHelper(context), repository, scope)
     private val notifier = Notifier(context)
@@ -190,8 +190,8 @@ class ClockInTest {
     fun `a backup that failed for days is reported`() {
         val day = 24 * 3_600_000L
         val now = System.currentTimeMillis()
-        autoBackup.value = AutoBackupState(isEnabled = true, enabledAt = now - 9 * day, lastSuccess = now - 4 * day, failure = "Ordner weg")
-        waitUntil { state?.backupFailure == "Ordner weg" }
+        autoBackup.value = AutoBackupState(isEnabled = true, enabledAt = now - 9 * day, lastSuccess = now - 4 * day, failure = AutoBackupFailure.FOLDER_UNREACHABLE)
+        waitUntil { state?.backupFailure == AutoBackupFailure.FOLDER_UNREACHABLE }
         autoBackup.value = autoBackup.value.copy(lastSuccess = now - 2 * day)
         waitUntil { state?.backupFailure == null }
     }

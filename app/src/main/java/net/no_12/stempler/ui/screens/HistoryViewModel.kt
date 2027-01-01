@@ -1,22 +1,26 @@
 package net.no_12.stempler.ui.screens
 
-import net.no_12.stempler.domain.VacationAccounts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.UserProfile
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
+import net.no_12.stempler.domain.AbsenceInput
+import net.no_12.stempler.domain.VacationAccounts
+import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.ui.Notifier
 import net.no_12.stempler.ui.asScreenState
 import net.no_12.stempler.ui.currentMinute
+import net.no_12.stempler.ui.daysText
+import net.no_12.stempler.ui.label
+import net.no_12.stempler.ui.textOf
 import net.no_12.stempler.ui.today
-import net.no_12.stempler.domain.AbsenceInput
-import net.no_12.stempler.domain.WorkSchedule
 
 data class HistoryUiState(
     val today: String,
@@ -50,18 +54,17 @@ class HistoryViewModel(
     fun addSession(session: WorkSession) {
         viewModelScope.launch {
             repository.insertManualSession(session)
-            notifier.show("Arbeitszeit manuell nachgetragen")
+            notifier.show(textOf(R.string.session_added))
         }
     }
 
     fun addAbsences(input: AbsenceInput) {
         viewModelScope.launch {
-            val type = input.type.displayName
+            val type = input.type.label
             notifier.show(
                 when (val days = repository.addAbsences(input)) {
-                    0 -> "Nichts eingetragen: Dort ist frei oder schon $type eingetragen"
-                    1 -> "$type für 1 Tag eingetragen"
-                    else -> "$type für $days Tage eingetragen"
+                    0 -> textOf(R.string.absences_none, type)
+                    else -> textOf(R.string.absences_added, type, daysText(days))
                 }
             )
         }

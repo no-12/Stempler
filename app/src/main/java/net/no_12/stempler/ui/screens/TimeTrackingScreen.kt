@@ -1,8 +1,5 @@
 package net.no_12.stempler.ui.screens
 
-import net.no_12.stempler.domain.Totals
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,30 +12,37 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import net.no_12.stempler.ui.components.HintText
-import net.no_12.stempler.ui.components.AbsenceCard
-import net.no_12.stempler.ui.components.AppCard
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.registeredTags
+import net.no_12.stempler.domain.Totals
+import net.no_12.stempler.domain.netMinutes
+import net.no_12.stempler.domain.workedTime
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.components.AbsenceCard
+import net.no_12.stempler.ui.components.AppCard
+import net.no_12.stempler.ui.components.BackupWarningCard
 import net.no_12.stempler.ui.components.EntryActions
 import net.no_12.stempler.ui.components.EntryEditDialogs
-import net.no_12.stempler.ui.components.rememberEntryEditState
-import net.no_12.stempler.ui.components.rememberWithLocationPermission
-import net.no_12.stempler.ui.components.UnknownPlaceCard
-import net.no_12.stempler.ui.components.BackupWarningCard
 import net.no_12.stempler.ui.components.EstimatedEndCard
 import net.no_12.stempler.ui.components.FirstSetupCard
 import net.no_12.stempler.ui.components.ForgottenWorkCard
+import net.no_12.stempler.ui.components.HintText
 import net.no_12.stempler.ui.components.StopwatchCard
+import net.no_12.stempler.ui.components.UnknownPlaceCard
 import net.no_12.stempler.ui.components.WorkSessionCard
+import net.no_12.stempler.ui.components.rememberEntryEditState
+import net.no_12.stempler.ui.components.rememberWithLocationPermission
+import net.no_12.stempler.ui.daysText
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.TimeUtils
-import net.no_12.stempler.domain.netMinutes
-import net.no_12.stempler.domain.workedTime
 
 @Composable
 fun TimeTrackingTab(
@@ -145,7 +149,7 @@ fun TimeTrackingScreen(
 
         item {
             Text(
-                text = "Heute erfasste Zeiten",
+                text = stringResource(R.string.today_entries),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -190,19 +194,19 @@ private fun TodaySummaryCard(state: TimeTrackingUiState, workedMinutes: Int) {
             fontWeight = FontWeight.Bold
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SummaryValue("Erfasst", TimeUtils.formatDuration(recorded))
+            SummaryValue(stringResource(R.string.recorded), TimeUtils.formatDuration(recorded))
             if (state.targetMinutes > 0) {
-                SummaryValue("Soll", TimeUtils.formatDuration(state.targetMinutes))
-                if (left >= 0) SummaryValue("Noch", TimeUtils.formatDuration(left), color = MaterialTheme.colorScheme.primary)
-                else SummaryValue("Mehr", "+${TimeUtils.formatDuration(-left)}", color = MaterialTheme.colorScheme.tertiary)
+                SummaryValue(stringResource(R.string.target), TimeUtils.formatDuration(state.targetMinutes))
+                if (left >= 0) SummaryValue(stringResource(R.string.remaining), TimeUtils.formatDuration(left), color = MaterialTheme.colorScheme.primary)
+                else SummaryValue(stringResource(R.string.exceeded), "+${TimeUtils.formatDuration(-left)}", color = MaterialTheme.colorScheme.tertiary)
             }
         }
-        if (state.targetMinutes == 0) HintText("Heute ist kein Arbeitstag.", Modifier.testTag("day_off"))
+        if (state.targetMinutes == 0) HintText(stringResource(R.string.no_work_day), Modifier.testTag("day_off"))
         state.targetReachedAt?.takeIf { left > 0 }?.let {
-            HintText("Soll erreicht um ${TimeUtils.formatTime(it)} Uhr", Modifier.testTag("target_reached_at"))
+            HintText(stringResource(R.string.target_reached_at, TimeUtils.formatTime(it)), Modifier.testTag("target_reached_at"))
         }
         if (state.creditedMinutes > 0) {
-            HintText("davon Abwesenheit: ${TimeUtils.formatDuration(state.creditedMinutes)}", Modifier.testTag("credited_today"))
+            HintText(stringResource(R.string.credited_absence, TimeUtils.formatDuration(state.creditedMinutes)), Modifier.testTag("credited_today"))
         }
         state.totals?.let { TotalsRow(it) }
     }
@@ -219,11 +223,11 @@ private fun TotalsRow(totals: Totals) {
     ) {
         totals.overtimeHours?.let {
             SummaryValue(
-                "Überstunden gesamt", TimeUtils.formatSignedDuration(it),
+                stringResource(R.string.total_overtime), TimeUtils.formatSignedDuration(it),
                 color = if (it < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
             )
         }
-        SummaryValue("Resturlaub", TimeUtils.formatDays(totals.vacationDays))
+        SummaryValue(stringResource(R.string.leftover_vacation), daysText(totals.vacationDays).asString())
     }
 }
 
@@ -259,14 +263,14 @@ private fun NothingRecordedCard(hasTag: Boolean) {
                 modifier = Modifier.size(36.dp)
             )
             Text(
-                text = "Noch keine Arbeitszeiten heute",
+                text = stringResource(R.string.no_entries_today),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium
             )
             HintText(
                 if (hasTag) {
-                    "Tippe auf 'Einstempeln' oder halte deinen NFC-Chip ans Handy."
-                } else "Tippe auf 'Einstempeln'."
+                    stringResource(R.string.no_entries_hint_tag)
+                } else stringResource(R.string.no_entries_hint)
             )
         }
     }

@@ -5,6 +5,20 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import java.time.YearMonth
+import net.no_12.stempler.data.model.CommuteTrips
+import net.no_12.stempler.data.model.RoadDistance
+import net.no_12.stempler.data.model.Transport
+import net.no_12.stempler.data.model.WorkLocation
+import net.no_12.stempler.data.model.WorkPeriod
+import net.no_12.stempler.data.model.WorkSession
+import net.no_12.stempler.domain.Commutes
+import net.no_12.stempler.domain.HomeOfficeSummary
+import net.no_12.stempler.domain.WorkSchedule
+import net.no_12.stempler.ui.components.WorkplacesCard
+import net.no_12.stempler.ui.details
+import net.no_12.stempler.ui.distanceText
+import net.no_12.stempler.ui.label
+import net.no_12.stempler.util.Dates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,17 +27,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import net.no_12.stempler.data.model.Transport
-import net.no_12.stempler.data.model.CommuteTrips
-import net.no_12.stempler.data.model.RoadDistance
-import net.no_12.stempler.data.model.WorkLocation
-import net.no_12.stempler.data.model.WorkPeriod
-import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.ui.components.WorkplacesCard
-import net.no_12.stempler.domain.Commutes
-import net.no_12.stempler.domain.HomeOfficeSummary
-import net.no_12.stempler.domain.WorkSchedule
-import net.no_12.stempler.util.Dates
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "de")
@@ -66,11 +69,11 @@ class CommutesTest {
     @Test
     fun `days are counted per workplace, home and transport`() {
         val year = summarize(Dates.yearRange(2026))
-        assertEquals(listOf("Office, ab Alt (archiviert)", "Kunde, ab Home", "Office, ab Home"), year.map { it.label })
+        assertEquals(listOf("Office, ab Alt (archiviert)", "Kunde, ab Home", "Office, ab Home"), year.map { it.label.string })
         assertEquals(listOf(3, 1, 1), year.map { it.days })
         assertEquals(listOf(true, false, false), year.map { it.isPrimary })
-        assertEquals(listOf("23 km", null, "7,5 km"), year.map { it.roadText })
-        assertEquals(listOf("🚗 Auto: 2 • 🚲 Fahrrad: 1", "Ohne Transportmittel: 1", "🚗 Auto: 1"), year.map { it.details.single() })
+        assertEquals(listOf(23.0, null, 7.5), year.map { it.roadKm })
+        assertEquals(listOf("🚗 Auto: 2 • 🚲 Fahrrad: 1", "Ohne Transportmittel: 1", "🚗 Auto: 1"), year.map { it.details.single().string })
 
         assertEquals(listOf(1), summarize(Dates.monthRange(YearMonth.of(2026, 1))).map { it.days })
         assertEquals(emptyList<Any>(), summarize(Dates.monthRange(YearMonth.of(2026, 3))))
@@ -118,16 +121,16 @@ class CommutesTest {
         ).single()
         assertEquals(2, office.days)
         assertEquals(3, office.oneWayDays)
-        assertEquals(listOf("Hin und zurück: 🚗 Auto: 2 Tage", "Nur eine Richtung: 🚗 Auto: 3 Tage", "Ohne Weg ab Zuhause: 1 Tag"), office.details)
+        assertEquals(listOf("Hin und zurück: 🚗 Auto: 2 Tage", "Nur eine Richtung: 🚗 Auto: 3 Tage", "Ohne Weg ab Zuhause: 1 Tag"), office.details.map { it.string })
 
         val customer = summarize(
             day(2, 4, CommuteTrips.NONE)
         ).single()
         assertEquals(0, customer.days)
         assertEquals(listOf(1, null), listOf(customer.totalDays, customer.distanceText))
-        assertEquals(listOf(6, "23 km"), listOf(office.totalDays, office.distanceText))
+        assertEquals(listOf(6, "23 km"), listOf(office.totalDays, office.distanceText?.string))
         assertFalse(customer.isRoadMissing)
-        assertEquals(listOf("Ohne Weg ab Zuhause: 1 Tag"), customer.details)
+        assertEquals(listOf("Ohne Weg ab Zuhause: 1 Tag"), customer.details.map { it.string })
 
         compose.setContent { WorkplacesCard(listOf(office, customer), HomeOfficeSummary(0, 0), hasPrimaryWorkplace = true, unknownPlaceDays = 0) }
         compose.onNodeWithText("Strecke fehlt").assertDoesNotExist()

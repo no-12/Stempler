@@ -1,6 +1,6 @@
 package net.no_12.stempler.domain
 
-import net.no_12.stempler.util.TimeUtils
+import kotlin.math.floor
 import net.no_12.stempler.data.model.CommuteDistance
 import net.no_12.stempler.data.model.CommuteTrips
 import net.no_12.stempler.data.model.RoadDistance
@@ -8,7 +8,6 @@ import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.model.commuteDistance
-import kotlin.math.floor
 
 /** Every day counts in only one of the groups. Transport null = not recorded. */
 data class CommuteSummary(
@@ -26,35 +25,12 @@ data class CommuteSummary(
 
     val totalDays: Int get() = days + oneWayDays + daysWithoutTrip
 
-    val label: String get() = location.label + home?.let { ", ab ${it.label}" }.orEmpty()
-
     /** Only full kilometers count for the commuter allowance. */
-    val roadText: String?
-        get() = distance?.takeIf { it.isRoad }?.let {
-            (if (isPrimary) it.copy(km = floor(it.km)) else it).text
-        }
+    val roadKm: Double? get() = distance?.takeIf { it.isRoad }?.let { if (isPrimary) floor(it.km) else it.km }
 
     val needsRoad: Boolean get() = days + oneWayDays > 0
 
-    val isRoadMissing: Boolean get() = needsRoad && roadText == null
-
-    val distanceText: String? get() = if (needsRoad) roadText ?: "Strecke fehlt" else null
-
-    val details: List<String>
-        get() = listOfNotNull(
-            when (days) {
-                0 -> null
-                totalDays -> transportText(daysByTransport) { "$it" }
-                else -> "Hin und zurück: ${transportText(daysByTransport) { TimeUtils.formatDays(it) }}"
-            },
-            "Nur eine Richtung: ${transportText(oneWayByTransport) { TimeUtils.formatDays(it) }}".takeIf { oneWayDays > 0 },
-            "Ohne Weg ab Zuhause: ${TimeUtils.formatDays(daysWithoutTrip)}".takeIf { daysWithoutTrip > 0 }
-        )
-
-    private fun transportText(byTransport: Map<Transport?, Int>, format: (Int) -> String): String =
-        (Transport.entries + null).mapNotNull { transport ->
-            byTransport[transport]?.let { "${transport?.label ?: "Ohne Transportmittel"}: ${format(it)}" }
-        }.joinToString(" • ")
+    val isRoadMissing: Boolean get() = needsRoad && roadKm == null
 }
 
 fun unknownPlaceDays(sessions: List<WorkSession>, from: String, to: String): Int =
@@ -101,6 +77,6 @@ object Commutes {
                     distance = home?.let { location.commuteDistance(it, roadDistances) }
                 )
             }
-            .sortedWith(compareByDescending<CommuteSummary> { it.isPrimary }.thenByDescending { it.days }.thenBy { it.label })
+            .sortedWith(compareByDescending<CommuteSummary> { it.isPrimary }.thenByDescending { it.days }.thenBy { it.location.name }.thenBy { it.home?.name })
     }
 }

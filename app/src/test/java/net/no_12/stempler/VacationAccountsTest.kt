@@ -1,20 +1,26 @@
 package net.no_12.stempler
 
-import net.no_12.stempler.domain.VacationAccount
-import net.no_12.stempler.domain.AbsenceInput
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.LeftoverExpiry
 import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkPeriod
+import net.no_12.stempler.domain.AbsenceInput
+import net.no_12.stempler.domain.VacationAccount
 import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.WorkSchedule
+import net.no_12.stempler.ui.calculationTexts
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class VacationAccountsTest {
 
     private fun vacation(from: String, to: String = from, half: Boolean = false) =
@@ -33,7 +39,7 @@ class VacationAccountsTest {
 
     @Test
     fun `the calculation explains the days left`() {
-        fun lines(account: VacationAccount) = account.calculation.map { "${it.label}: ${it.value}" }
+        fun lines(account: VacationAccount) = account.calculationTexts.map { "${it.label.string}: ${it.value}" }
         val taken = vacation("2025-06-02", "2025-06-06") + vacation("2026-02-02", "2026-02-06")
         assertEquals(
             listOf("Aus Arbeitszeit: 30", "+ Resturlaub 2025: 25", "− Verfallen am 31.03.: 20", "− Genommen oder geplant: 5", "= Rest: 30"),

@@ -18,7 +18,8 @@ class Notifier(private val context: Context) {
     /** Delivered once, so only one collector is allowed. */
     val messages: Flow<Message> = _messages.receiveAsFlow()
 
-    suspend fun show(text: String, undo: (suspend () -> Boolean)? = null) = _messages.send(Message(text, undo))
+    suspend fun show(text: UiText, undo: (suspend () -> Boolean)? = null) =
+        _messages.send(Message(text.resolve(context.resources), undo))
 
     @Suppress("DEPRECATION")
     fun vibrate() {

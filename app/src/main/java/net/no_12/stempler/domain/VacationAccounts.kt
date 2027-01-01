@@ -1,7 +1,5 @@
 package net.no_12.stempler.domain
 
-import kotlin.math.abs
-import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.LeftoverExpiry
@@ -38,21 +36,23 @@ data class VacationAccount(
     val remaining: Double get() = WorkBalance.withoutRoundingNoise(total - taken)
 
     /** Ends with [remaining]. */
-    val calculation: List<CalculationLine>
+    val calculation: List<CalculationLine<VacationItem>>
         get() = buildList {
-            fun addDays(label: String, days: Double) {
-                add(CalculationLine(label, TimeUtils.formatNumber(days)))
-            }
-            addDays("Aus Arbeitszeit", fromPeriods)
-            if (leftover > 0) addDays("+ Resturlaub ${year - 1}" + if (isPreliminary) " (voraussichtlich)" else "", leftover)
-            if (leftover < 0) addDays("− ${year - 1} zu viel genommen", -leftover)
-            if (expired > 0) addDays("− Verfallen" + leftoverUntil?.let { " am ${TimeUtils.formatDayAndMonth(it)}" }.orEmpty(), expired)
-            if (extra != 0.0) addDays("${if (extra > 0) "+" else "−"} Urlaubskorrektur", abs(extra))
-            if (lostAtChange > 0) addDays("− Verloren beim Arbeitgeberwechsel", lostAtChange)
-            if (lostAtChange < 0) addDays("+ Ausgleich beim Arbeitgeberwechsel", -lostAtChange)
-            addDays("− Genommen oder geplant", taken)
-            if (remaining < 0) addDays("= Zu viel genommen", -remaining) else addDays("= Rest", remaining)
+            add(CalculationLine(VacationItem.EARNED, fromPeriods))
+            if (leftover > 0) add(CalculationLine(VacationItem.LEFTOVER, leftover))
+            if (leftover < 0) add(CalculationLine(VacationItem.OVERDRAWN_BEFORE, -leftover))
+            if (expired > 0) add(CalculationLine(VacationItem.EXPIRED, expired))
+            if (extra > 0) add(CalculationLine(VacationItem.ADDED, extra))
+            if (extra < 0) add(CalculationLine(VacationItem.DEDUCTED, -extra))
+            if (lostAtChange > 0) add(CalculationLine(VacationItem.LOST_AT_CHANGE, lostAtChange))
+            if (lostAtChange < 0) add(CalculationLine(VacationItem.SETTLED_AT_CHANGE, -lostAtChange))
+            add(CalculationLine(VacationItem.TAKEN, taken))
+            add(if (remaining < 0) CalculationLine(VacationItem.OVERDRAWN, -remaining) else CalculationLine(VacationItem.REMAINING, remaining))
         }
+}
+
+enum class VacationItem {
+    EARNED, LEFTOVER, OVERDRAWN_BEFORE, EXPIRED, ADDED, DEDUCTED, LOST_AT_CHANGE, SETTLED_AT_CHANGE, TAKEN, OVERDRAWN, REMAINING
 }
 
 data class VacationPreview(val year: Int, val days: Double, val remaining: Double)

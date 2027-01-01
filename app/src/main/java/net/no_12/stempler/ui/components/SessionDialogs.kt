@@ -11,20 +11,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import net.no_12.stempler.data.model.Transport
-import net.no_12.stempler.data.model.CommuteTrips
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.Absence
+import net.no_12.stempler.data.model.CommuteTrips
+import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.model.currentHome
 import net.no_12.stempler.domain.SessionInput
+import net.no_12.stempler.domain.findOverlap
+import net.no_12.stempler.ui.UiText
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.label
+import net.no_12.stempler.ui.overlapMessage
+import net.no_12.stempler.ui.text
 import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
-import net.no_12.stempler.domain.findOverlap
-import net.no_12.stempler.ui.overlapMessage
 
 @Stable
 class EntryEditState(
@@ -129,10 +135,10 @@ fun EditSessionDialog(
 ) {
     val hadCommute = locations.firstOrNull { it.id == session.locationId }?.isHome == false
     SessionFormDialog(
-        title = "Arbeitszeit bearbeiten",
+        title = stringResource(R.string.session_edit_title),
         tagPrefix = "edit",
         saveTag = "save_edit_session_button",
-        saveLabel = "Speichern",
+        saveLabel = stringResource(R.string.save),
         initialInput = remember(session) { SessionInput.from(session) },
         initial = if (hadCommute) session else session.copy(transportation = defaultTransportation),
         dateEditable = false,
@@ -156,10 +162,10 @@ fun ManualSessionDialog(
     onSave: (WorkSession) -> Unit
 ) {
     SessionFormDialog(
-        title = "Arbeitszeit eintragen",
+        title = stringResource(R.string.session_add_title),
         tagPrefix = "manual",
         saveTag = "save_manual_session_button",
-        saveLabel = "Eintragen",
+        saveLabel = stringResource(R.string.add_entry),
         initialInput = remember {
             SessionInput(initialDate, "08:00", null, "16:30", "30")
         },
@@ -206,7 +212,7 @@ private fun SessionFormDialog(
     var tripsDiffer by rememberSaveable { mutableStateOf(initial.commuteTrips != null) }
     var commuteTrips by rememberSaveable { mutableStateOf(initial.commuteTrips) }
     var notes by rememberSaveable { mutableStateOf(initial.notes) }
-    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var errorMessage by rememberSaveable { mutableStateOf<UiText?>(null) }
 
     val hasCommute = locations.firstOrNull { it.id == locationId }?.isHome == false
     // For entries from before moving
@@ -234,7 +240,7 @@ private fun SessionFormDialog(
         onDismiss = onDismiss,
         confirmText = saveLabel,
         onConfirm = {
-            errorMessage = input.validate(stored = initialInput)
+            errorMessage = input.validate(stored = initialInput)?.text
                 ?: findOverlap(editedSession())?.let(::overlapMessage)
             if (errorMessage == null) onSave(editedSession())
         },
@@ -245,7 +251,7 @@ private fun SessionFormDialog(
     ) {
         if (dateEditable) {
             DateField(
-                label = "Datum",
+                label = stringResource(R.string.date),
                 date = input.date,
                 onDateChange = { date ->
                     input = input.copy(date = date, endDate = input.endDate?.takeIf { it > date })
@@ -254,28 +260,28 @@ private fun SessionFormDialog(
             )
         } else {
             Text(
-                text = "Datum: ${TimeUtils.formatDateDisplay(input.date)}",
+                text = stringResource(R.string.date_value, TimeUtils.formatDateDisplay(input.date)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary
             )
         }
 
         TimeField(
-            label = "Startzeit",
+            label = stringResource(R.string.start_time),
             time = input.startTime,
             onTimeChange = { input = input.copy(startTime = it) },
             modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_start_time_input")
         )
         TimeField(
-            label = "Endzeit",
+            label = stringResource(R.string.end_time),
             time = input.endTime,
             onTimeChange = { input = input.copy(endTime = it) },
-            emptyText = "läuft…",
+            emptyText = stringResource(R.string.session_open_end),
             modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_end_time_input")
         )
         if (input.endTime != null) {
             EndDateField(
-                label = "Enddatum (optional)",
+                label = stringResource(R.string.end_date),
                 startDate = input.date,
                 endDate = input.endDate,
                 onEndDateChange = { input = input.copy(endDate = it) },
@@ -286,7 +292,7 @@ private fun SessionFormDialog(
         OutlinedTextField(
             value = input.pauseMinutes,
             onValueChange = { input = input.copy(pauseMinutes = it) },
-            label = { Text("Pausendauer (Minuten)") },
+            label = { Text(stringResource(R.string.pause_minutes)) },
             leadingIcon = { Icon(Icons.Default.Pause, contentDescription = null) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -294,34 +300,34 @@ private fun SessionFormDialog(
         )
 
         if (locationId == null) UnknownPlace(Modifier.testTag("${tagPrefix}_unknown_place"))
-        else Text("Arbeitsort", style = MaterialTheme.typography.labelMedium)
+        else Text(stringResource(R.string.place), style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             locationOptions.forEach { option ->
                 FilterChip(
                     selected = locationId == option.id,
                     onClick = { locationId = option.id },
-                    label = { Text(option.label) },
-                    modifier = Modifier.testTag("${tagPrefix}_chip_${option.label}")
+                    label = { Text(option.label.asString()) },
+                    modifier = Modifier.testTag("${tagPrefix}_chip_${option.label.asString()}")
                 )
             }
         }
 
         if (hasCommute && homes.size > 1) {
-            Text("Zuhause (für die Entfernung)", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.session_home), style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 homes.forEach { home ->
                     FilterChip(
                         selected = homeId == home.id,
                         onClick = { homeId = home.id },
-                        label = { Text(home.label) },
-                        modifier = Modifier.testTag("${tagPrefix}_home_${home.label}")
+                        label = { Text(home.label.asString()) },
+                        modifier = Modifier.testTag("${tagPrefix}_home_${home.label.asString()}")
                     )
                 }
             }
         }
 
         if (hasCommute) {
-            Text("Transportmittel", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.transport), style = MaterialTheme.typography.labelMedium)
             TransportChips(transportation, { transportation = it }, tagPrefix)
 
             Row(
@@ -333,19 +339,19 @@ private fun SessionFormDialog(
             ) {
                 Checkbox(checked = tripsDiffer, onCheckedChange = null)
                 Text(
-                    "Weg weicht ab",
+                    stringResource(R.string.trips_differ),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
                 )
             }
             if (tripsDiffer) {
-                Text("Weg zwischen Zuhause und Arbeitsort", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.trips_title), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (listOf(null) + CommuteTrips.entries).forEach { trips ->
                         FilterChip(
                             selected = commuteTrips == trips,
                             onClick = { commuteTrips = trips },
-                            label = { Text(trips?.label ?: "Hin und zurück") },
+                            label = { Text(trips.label.asString()) },
                             modifier = Modifier.testTag("${tagPrefix}_trips_${trips?.name ?: "BOTH"}")
                         )
                     }
@@ -356,12 +362,12 @@ private fun SessionFormDialog(
         OutlinedTextField(
             value = notes,
             onValueChange = { notes = it },
-            label = { Text("Notizen (optional)") },
+            label = { Text(stringResource(R.string.notes)) },
             modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_notes_input")
         )
 
         errorMessage?.let {
-            ErrorText(it, modifier = Modifier.testTag("${tagPrefix}_error"))
+            ErrorText(it.asString(), modifier = Modifier.testTag("${tagPrefix}_error"))
         }
     }
 }

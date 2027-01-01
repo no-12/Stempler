@@ -5,24 +5,28 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.Coordinates
 import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.UserProfile
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
+import net.no_12.stempler.data.repository.DeletedLocation
 import net.no_12.stempler.data.repository.WorkRepository
+import net.no_12.stempler.domain.VacationAccounts
+import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.ui.Notifier
 import net.no_12.stempler.ui.TagReader
 import net.no_12.stempler.ui.TagReading
 import net.no_12.stempler.ui.TagTarget
+import net.no_12.stempler.ui.UiText
 import net.no_12.stempler.ui.asScreenState
+import net.no_12.stempler.ui.textOf
 import net.no_12.stempler.ui.theme.Appearance
 import net.no_12.stempler.ui.theme.AppearanceSettings
 import net.no_12.stempler.ui.today
-import net.no_12.stempler.domain.VacationAccounts
-import net.no_12.stempler.domain.WorkSchedule
 
 data class SettingsUiState(
     val today: String,
@@ -69,7 +73,7 @@ class SettingsViewModel(
         viewModelScope.launch { repository.updateProfile { it.copy(defaultTransportation = transportation) } }
     }
 
-    fun startReadingTag(target: TagTarget): String? {
+    fun startReadingTag(target: TagTarget): UiText? {
         val problem = tagReader.start(target)
         if (problem != null && target == TagTarget.AnyPlace) viewModelScope.launch { notifier.show(problem) }
         return problem
@@ -80,22 +84,22 @@ class SettingsViewModel(
     fun removeTag() {
         viewModelScope.launch {
             repository.updateProfile { it.copy(registeredTagUid = "") }
-            notifier.show("NFC-Chip entfernt")
+            notifier.show(textOf(R.string.tag_removed))
         }
     }
 
     fun savePeriod(period: WorkPeriod, extraDays: Map<Int, Double>? = null) {
         viewModelScope.launch {
             notifier.show(
-                if (repository.savePeriod(period, extraDays)) "Arbeitszeit gespeichert"
-                else "An diesem Tag beginnt schon ein anderer Zeitraum"
+                if (repository.savePeriod(period, extraDays)) textOf(R.string.period_saved)
+                else textOf(R.string.period_start_taken)
             )
         }
     }
 
     fun deletePeriod(period: WorkPeriod) {
         viewModelScope.launch {
-            if (repository.deletePeriod(period)) notifier.show("Zeitraum gelöscht")
+            if (repository.deletePeriod(period)) notifier.show(textOf(R.string.period_deleted))
         }
     }
 
@@ -106,27 +110,22 @@ class SettingsViewModel(
             val isSaved = repository.saveLocation(location, roadKm)
             if (isSaved) placeSuggester.refresh()
             notifier.show(
-                if (isSaved) "Arbeitsort '${location.name}' gespeichert" else "Arbeitsort '${location.name}' gibt es bereits"
+                if (isSaved) textOf(R.string.place_saved, location.name) else textOf(R.string.place_exists, location.name)
             )
         }
     }
 
     fun deleteLocation(location: WorkLocation) {
         viewModelScope.launch {
-            val active = repository.getActiveLocations()
-            if (location.isHome) {
-                notifier.show("Das Zuhause wird für die Entfernungen gebraucht und lässt sich nur ersetzen.")
-                return@launch
-            }
-            if (active.size <= 1) {
-                notifier.show("Mindestens ein Arbeitsort muss erhalten bleiben.")
-                return@launch
-            }
-            val isArchived = repository.deleteLocation(location)
+            val result = repository.deleteLocation(location)
             placeSuggester.refresh()
             notifier.show(
-                if (isArchived) "'${location.name}' archiviert, vorhandene Einträge behalten den Ort"
-                else "Arbeitsort '${location.name}' entfernt"
+                when (result) {
+                    DeletedLocation.REMOVED -> textOf(R.string.place_removed, location.name)
+                    DeletedLocation.ARCHIVED -> textOf(R.string.place_archived, location.name)
+                    DeletedLocation.KEPT_AS_HOME -> textOf(R.string.place_home_needed)
+                    DeletedLocation.KEPT_AS_LAST -> textOf(R.string.place_last_needed)
+                }
             )
         }
     }
@@ -137,9 +136,9 @@ class SettingsViewModel(
             if (isRestored) placeSuggester.refresh()
             notifier.show(
                 when {
-                    !isRestored -> "Arbeitsort '${location.name}' gibt es bereits"
-                    location.isHome -> "'${location.name}' ist wieder dein Zuhause"
-                    else -> "'${location.name}' ist wieder auswählbar"
+                    !isRestored -> textOf(R.string.place_exists, location.name)
+                    location.isHome -> textOf(R.string.place_home_again, location.name)
+                    else -> textOf(R.string.place_restored, location.name)
                 }
             )
         }

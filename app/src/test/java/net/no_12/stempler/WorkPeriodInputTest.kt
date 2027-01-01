@@ -1,6 +1,7 @@
 package net.no_12.stempler
 
 import net.no_12.stempler.data.model.WorkPeriod
+import net.no_12.stempler.domain.PeriodError
 import net.no_12.stempler.domain.WorkPeriodInput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -32,10 +33,10 @@ class WorkPeriodInputTest {
 
     @Test
     fun `periods keep their order and never start on the same day`() {
-        val later = "Muss vor dem nächsten Zeitraum (01.07.26) liegen"
+        val later = PeriodError.StartAfterNext("2026-07-01")
         fun startError(start: String?) = WorkPeriodInput.from(first, null).copy(validFrom = start).startError(listOf(second), isFirst = true)
         assertEquals(listOf(null, null, later), listOf(null, "2026-06-30", "2026-07-02").map(::startError))
-        assertEquals("An diesem Tag beginnt schon ein anderer Zeitraum", startError("2026-07-01"))
+        assertEquals(PeriodError.StartTaken, startError("2026-07-01"))
         assertNull(second.edit { copy(validFrom = null) })
         assertNotNull(second.edit { copy(validFrom = "2020-01-01") })
     }
@@ -45,8 +46,8 @@ class WorkPeriodInputTest {
         fun endError(period: WorkPeriod, end: String?) =
             WorkPeriodInput.from(period, null).copy(validUntil = end).endError(listOf(first, second) - period)
         assertEquals(listOf(null, null), listOf(null, "2026-06-30").map { endError(first, it) })
-        assertEquals("Am 01.07.26 beginnt schon der nächste Zeitraum", endError(first, "2026-07-01"))
-        assertEquals("Muss nach dem Beginn liegen", endError(second, "2026-06-30"))
+        assertEquals(PeriodError.EndAfterNext("2026-07-01"), endError(first, "2026-07-01"))
+        assertEquals(PeriodError.EndBeforeStart, endError(second, "2026-06-30"))
         assertNull(endError(second, "2026-07-01"))
     }
 

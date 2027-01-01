@@ -1,3 +1,643 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Stempler</string>
+
+    <!-- General -->
+    <string name="discard_title">Änderungen verwerfen?</string>
+    <string name="discard">Verwerfen</string>
+    <string name="keep_editing">Weiter bearbeiten</string>
+    <string name="discard_text">Deine Eingaben sind noch nicht gespeichert.</string>
+    <string name="delete">Löschen</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="choose_period">Zeitraum wählen</string>
+    <string name="today">Heute</string>
+    <string name="hide_subject">%1$s ausblenden</string>
+    <string name="show_subject">%1$s einblenden</string>
+    <string name="choose_year">Jahr wählen</string>
+    <string name="choose_month">Jahr und Monat wählen</string>
+    <string name="new_item">Neu</string>
+    <string name="same_as_start">Wie Startdatum</string>
+    <string name="change_named">%1$s ändern</string>
+    <string name="day">%1$s Tag</string>
+    <string name="days">%1$s Tage</string>
+    <string name="labelled">%1$s: %2$s</string>
+    <string name="both">%1$s und %2$s</string>
+    <string name="undo">Rückgängig</string>
+    <string name="edit">Bearbeiten</string>
+    <string name="select">Auswählen</string>
+    <string name="unknown_place">Arbeitsort unbekannt</string>
+    <string name="locating">Standort wird bestimmt …</string>
+    <string name="archived_name">%1$s (archiviert)</string>
+    <string name="place_with_transport">%1$s (%2$s)</string>
+    <string name="road_km">%1$s km</string>
+    <string name="straight_line_km">%1$s km Luftlinie</string>
+    <string name="half_day">%1$s (halber Tag)</string>
+    <string name="transport_car">🚗 Auto</string>
+    <string name="transport_bicycle">🚲 Fahrrad</string>
+    <string name="transport_passenger">👥 Mitfahrt</string>
+    <string name="transport_motorcycle">🏍️ Motorrad</string>
+    <string name="transport_public">🚆 Öffentliche Verkehrsmittel</string>
+    <string name="transport_walk">🚶 Zu Fuß</string>
+    <string name="transport_missing">Ohne Transportmittel</string>
+    <string name="trips_outbound">Nur Hinweg</string>
+    <string name="trips_return">Nur Rückweg</string>
+    <string name="trips_none">Kein Weg ab Zuhause</string>
+    <string name="rounding_exact">Minutengenau (keine Rundung)</string>
+    <string name="rounding_minutes">Auf %1$s Minuten runden</string>
+    <string name="unknown_not_nearby">Kein Arbeitsort in der Nähe</string>
+    <string name="unknown_no_position">Standort nicht bestimmbar</string>
+    <string name="unknown_imprecise">Standort zu ungenau</string>
+    <string name="unknown_no_permission">Standort nicht freigegeben</string>
+    <string name="state_bw">Baden-Württemberg</string>
+    <string name="state_by">Bayern</string>
+    <string name="state_be">Berlin</string>
+    <string name="state_bb">Brandenburg</string>
+    <string name="state_hb">Bremen</string>
+    <string name="state_hh">Hamburg</string>
+    <string name="state_he">Hessen</string>
+    <string name="state_mv">Mecklenburg-Vorpommern</string>
+    <string name="state_ni">Niedersachsen</string>
+    <string name="state_nw">Nordrhein-Westfalen</string>
+    <string name="state_rp">Rheinland-Pfalz</string>
+    <string name="state_sl">Saarland</string>
+    <string name="state_sn">Sachsen</string>
+    <string name="state_st">Sachsen-Anhalt</string>
+    <string name="state_sh">Schleswig-Holstein</string>
+    <string name="state_th">Thüringen</string>
+    <string name="holiday_new_year">Neujahr</string>
+    <string name="holiday_epiphany">Heilige Drei Könige</string>
+    <string name="holiday_womens_day">Internationaler Frauentag</string>
+    <string name="holiday_good_friday">Karfreitag</string>
+    <string name="holiday_easter_sunday">Ostersonntag</string>
+    <string name="holiday_easter_monday">Ostermontag</string>
+    <string name="holiday_labour_day">Tag der Arbeit</string>
+    <string name="holiday_liberation_day">Tag der Befreiung</string>
+    <string name="holiday_ascension">Christi Himmelfahrt</string>
+    <string name="holiday_whit_sunday">Pfingstsonntag</string>
+    <string name="holiday_whit_monday">Pfingstmontag</string>
+    <string name="holiday_corpus_christi">Fronleichnam</string>
+    <string name="holiday_uprising_day">Jahrestag des Volksaufstands</string>
+    <string name="holiday_assumption">Mariä Himmelfahrt</string>
+    <string name="holiday_childrens_day">Weltkindertag</string>
+    <string name="holiday_german_unity">Tag der Deutschen Einheit</string>
+    <string name="holiday_reformation">Reformationstag</string>
+    <string name="holiday_all_saints">Allerheiligen</string>
+    <string name="holiday_repentance">Buß- und Bettag</string>
+    <string name="holiday_christmas_day">1. Weihnachtstag</string>
+    <string name="holiday_second_christmas_day">2. Weihnachtstag</string>
+    <string-array name="days_of_week">
+        <item>Mo</item>
+        <item>Di</item>
+        <item>Mi</item>
+        <item>Do</item>
+        <item>Fr</item>
+        <item>Sa</item>
+        <item>So</item>
+    </string-array>
+    <!-- Not from java.time, which abbreviates differently depending on the Android version ("Mo.") -->
+    <string-array name="months">
+        <item>Jan</item>
+        <item>Feb</item>
+        <item>März</item>
+        <item>Apr</item>
+        <item>Mai</item>
+        <item>Juni</item>
+        <item>Juli</item>
+        <item>Aug</item>
+        <item>Sep</item>
+        <item>Okt</item>
+        <item>Nov</item>
+        <item>Dez</item>
+    </string-array>
+
+    <!-- Navigation -->
+    <string name="working_time_and_vacation">Arbeitszeit &amp; Urlaub</string>
+    <string name="places_and_commute">Arbeitsorte &amp; Arbeitsweg</string>
+    <string name="nav_timer">Stempeluhr</string>
+    <string name="nav_history">Kalender</string>
+    <string name="nav_stats">Übersicht</string>
+    <string name="nav_settings">Einstellungen</string>
+    <string name="nav_timer_split">Stempel-\nuhr</string>
+    <string name="nav_history_split">Kalen-\nder</string>
+    <string name="nav_stats_split">Über-\nsicht</string>
+    <string name="nav_settings_split">Einstel-\nlungen</string>
+    <string name="previous_week">Vorherige Woche</string>
+    <string name="next_week">Nächste Woche</string>
+    <string name="previous_month">Vorheriger Monat</string>
+    <string name="next_month">Nächster Monat</string>
+    <string name="previous_year">Vorheriges Jahr</string>
+    <string name="next_year">Nächstes Jahr</string>
+    <string name="previous_employer">Vorheriger Arbeitgeber</string>
+    <string name="next_employer">Nächster Arbeitgeber</string>
+
+    <!-- Stamping -->
+    <string name="nfc_missing">Dieses Gerät unterstützt kein NFC</string>
+    <string name="nfc_off">Bitte zuerst NFC in den Android-Einstellungen einschalten</string>
+    <string name="forgotten_question">Ausstempeln vergessen?</string>
+    <string name="forgotten_running">Du bist seit %1$s Uhr eingestempelt.</string>
+    <string name="forgotten_add_end">Ende nachtragen</string>
+    <string name="forgotten_title">Ausstempeln vergessen</string>
+    <string name="correct">Korrigieren</string>
+    <string name="confirm_estimate">Stimmt so</string>
+    <string name="today_entries">Heute erfasste Zeiten</string>
+    <string name="recorded">Erfasst</string>
+    <string name="target">Soll</string>
+    <string name="remaining">Noch</string>
+    <string name="exceeded">Mehr</string>
+    <string name="no_work_day">Heute ist kein Arbeitstag.</string>
+    <string name="target_reached_at">Soll erreicht um %1$s Uhr</string>
+    <string name="credited_absence">davon Abwesenheit: %1$s</string>
+    <string name="total_overtime">Überstunden gesamt</string>
+    <string name="leftover_vacation">Resturlaub</string>
+    <string name="no_entries_today">Noch keine Arbeitszeiten heute</string>
+    <string name="no_entries_hint_tag">Tippe auf \'Einstempeln\' oder halte deinen NFC-Chip ans Handy.</string>
+    <string name="no_entries_hint">Tippe auf \'Einstempeln\'.</string>
+    <string name="status_running">Arbeit läuft: %1$s</string>
+    <string name="status_paused">Pause läuft</string>
+    <string name="status_off">Nicht eingestempelt</string>
+    <string name="place_chosen">Gewählt: %1$s</string>
+    <string name="place_detected">Per Standort erkannt: %1$s</string>
+    <string name="place_choose">Arbeitsort wählen</string>
+    <string name="detect_automatically">Automatisch erkennen</string>
+    <string name="allow">Freigeben</string>
+    <string name="refresh_position">Standort aktualisieren</string>
+    <string name="timer_start">Start: %1$s</string>
+    <string name="timer_pause">Pause: %1$s min</string>
+    <string name="clock_in">EINSTEMPELN</string>
+    <string name="resume">Weiter</string>
+    <string name="pause">Pause</string>
+    <string name="clock_out">Feierabend</string>
+    <string name="backup_warning_title">Seit Tagen keine Sicherung</string>
+    <string name="open_backup">Zur Datensicherung</string>
+    <string name="clock_time">%1$s Uhr</string>
+    <string name="unknown_place_one">Eintrag vom %1$s</string>
+    <string name="unknown_place_many">%1$s Einträge ohne Arbeitsort, der älteste vom %2$s</string>
+    <string name="choose_place">Ort wählen</string>
+    <string name="position_refused">Standort nicht freigegeben. Du kannst das in den Android-Einstellungen der App ändern.</string>
+    <string name="pause_started">Pause gestartet</string>
+    <string name="pause_ended">Pause beendet – Weiter geht\'s!</string>
+    <string name="session_saved">Feierabend gespeichert</string>
+    <string name="undo_impossible">Rückgängig machen ist nicht mehr möglich</string>
+    <string name="tag_saved">NFC-Chip gespeichert</string>
+    <string name="pause_ended_short">Pause beendet</string>
+    <string name="clocked_out">Ausgestempelt und Feierabend!</string>
+    <string name="clocked_in">Eingestempelt</string>
+    <string name="clocked_in_at">Eingestempelt: %1$s</string>
+    <string name="clocked_in_unknown_place">Eingestempelt, Arbeitsort unbekannt: %1$s</string>
+    <string name="entry_shortened">Eintrag ab %1$s Uhr endet jetzt um %2$s Uhr statt um %3$s Uhr</string>
+    <string name="entry_ended">Eintrag ab %1$s Uhr endet jetzt um %2$s Uhr</string>
+    <string name="entry_moved">Eintrag ab %1$s Uhr beginnt jetzt um %2$s Uhr</string>
+    <string name="entry_ignored">Eintrag von %1$s bis %2$s Uhr zählt nicht mehr, du warst eingestempelt</string>
+    <string name="overlap">Überschneidet sich mit einem anderen Eintrag (%1$s bis %2$s Uhr)</string>
+    <string name="overlap_running">Überschneidet sich mit einem anderen Eintrag (%1$s Uhr, läuft noch)</string>
+    <string name="estimated_end_saved">Ende geschätzt, bitte prüfen</string>
+    <string name="forgotten_check_end">Ausstempeln vergessen: Bitte das Ende vom %1$s prüfen</string>
+    <string name="forgotten_estimate">Beginn: %1$s Uhr\nGeschätztes Ende: %2$s Uhr</string>
+
+    <!-- Entries -->
+    <string name="selection_end">Auswahl beenden</string>
+    <string name="selection_hint">Einträge antippen</string>
+    <string name="selection_count">%1$s ausgewählt</string>
+    <string name="session_edit_title">Arbeitszeit bearbeiten</string>
+    <string name="session_add_title">Arbeitszeit eintragen</string>
+    <string name="add_entry">Eintragen</string>
+    <string name="date">Datum</string>
+    <string name="start_time">Startzeit</string>
+    <string name="end_time">Endzeit</string>
+    <string name="session_open_end">läuft…</string>
+    <string name="end_date">Enddatum (optional)</string>
+    <string name="pause_minutes">Pausendauer (Minuten)</string>
+    <string name="place">Arbeitsort</string>
+    <string name="session_home">Zuhause (für die Entfernung)</string>
+    <string name="transport">Transportmittel</string>
+    <string name="trips_differ">Weg weicht ab</string>
+    <string name="trips_title">Weg zwischen Zuhause und Arbeitsort</string>
+    <string name="trips_both">Hin und zurück</string>
+    <string name="notes">Notizen (optional)</string>
+    <string name="session_running">läuft …</string>
+    <string name="session_pause">%1$s Min. Pause</string>
+    <string name="end_estimated">Ende geschätzt</string>
+    <string name="rounded">Gerundet %1$s</string>
+    <string name="session_added">Arbeitszeit manuell nachgetragen</string>
+    <string name="absences_none">Nichts eingetragen: Dort ist frei oder schon %1$s eingetragen</string>
+    <string name="entry_updated">Eintrag aktualisiert</string>
+    <string name="absence_updated">Abwesenheit aktualisiert</string>
+    <string name="entry_deleted">Eintrag gelöscht</string>
+    <string name="absence_deleted">Abwesenheit gelöscht</string>
+    <string name="entries_deleted">Gelöscht: %1$s</string>
+    <plurals name="sessions">
+        <item quantity="one">%1$d Arbeitszeit</item>
+        <item quantity="other">%1$d Arbeitszeiten</item>
+    </plurals>
+    <plurals name="absences">
+        <item quantity="one">%1$d Abwesenheit</item>
+        <item quantity="other">%1$d Abwesenheiten</item>
+    </plurals>
+
+    <!-- Input errors -->
+    <string name="session_invalid_pause">Pause bitte in ganzen Minuten angeben (z. B. 30)</string>
+    <string name="session_start_in_future">Der Start darf nicht in der Zukunft liegen</string>
+    <string name="session_end_before_start">Das Ende muss nach dem Start liegen. Bei Nachtschichten bitte das Enddatum anpassen.</string>
+    <string name="session_pause_too_long">Die Pause ist länger als die Arbeitszeit</string>
+    <string name="period_start_after_next">Muss vor dem nächsten Zeitraum (%1$s) liegen</string>
+    <string name="period_end_before_start">Muss nach dem Beginn liegen</string>
+    <string name="period_end_after_next">Am %1$s beginnt schon der nächste Zeitraum</string>
+
+    <!-- Absences -->
+    <string name="absence_add_title">Abwesenheit eintragen</string>
+    <string name="absence_end_before_start">Enddatum darf nicht vor Startdatum liegen</string>
+    <string name="absence_from">Von</string>
+    <string name="absence_until">Bis (optional)</string>
+    <string name="absence_preview_none">Kein Urlaubstag: Dort ist frei oder schon etwas eingetragen</string>
+    <string name="absence_edit_title">Abwesenheit bearbeiten</string>
+    <string name="save">Speichern</string>
+    <string name="date_value">Datum: %1$s</string>
+    <string name="absence_type_taken">%1$s ist an diesem Tag schon eingetragen</string>
+    <string name="absence_type">Art der Abwesenheit</string>
+    <string name="absence_half_day">Halber Tag (0,5 Tage)</string>
+    <string name="absence_notes">Notiz / Attest-Vermerk</string>
+    <string name="absences_added">%1$s für %2$s eingetragen</string>
+    <string name="vacation_preview_left">%1$s, danach noch %2$s für %3$s</string>
+    <string name="vacation_preview_overdrawn">%1$s, damit %2$s zu viel für %3$s</string>
+    <plurals name="vacation_days">
+        <item quantity="one">%1$s Urlaubstag</item>
+        <item quantity="other">%1$s Urlaubstage</item>
+    </plurals>
+
+    <!-- Calendar -->
+    <string name="filter_all">Alle</string>
+    <string name="filter_sessions">Arbeitszeiten</string>
+    <string name="filter_absences">Abwesenheiten</string>
+    <string name="select_entries">Einträge auswählen</string>
+    <string name="rounded_in_list">gerundet %1$s</string>
+    <string name="absence_types">Urlaub, Krankheit, Sonderurlaub</string>
+    <string name="holiday">Feiertag</string>
+    <string name="sickness">Krankheit</string>
+    <string name="special_leave">Sonderurlaub</string>
+    <string name="work">Arbeit</string>
+    <string name="legend">Legende</string>
+    <string name="place_unknown_short">Ort unbekannt</string>
+    <string name="calendar_holiday">Feiertag: %1$s</string>
+    <string name="calendar_work">Arbeit: %1$s</string>
+    <string name="calendar_nothing">Keine Einträge</string>
+    <string name="calendar_today">heute</string>
+    <string name="calendar_day_off">kein Arbeitstag</string>
+
+    <!-- Overview -->
+    <string name="places">Arbeitsorte</string>
+    <string name="places_year_hint">Arbeitswege und Angaben für die Steuer stehen in der Jahresansicht.</string>
+    <string name="places_and_tax">Arbeitsorte &amp; Steuererklärung</string>
+    <string name="explanation">Erklärung</string>
+    <string name="no_work_days">Keine Arbeitstage in diesem Zeitraum.</string>
+    <string name="home_office">Homeoffice</string>
+    <string name="other_places">Auswärtige Arbeitsorte</string>
+    <string name="commutes">Arbeitswege</string>
+    <string name="unknown_place_hint">Trage den Ort im Kalender nach. Bis dahin können Arbeitswege und Homeoffice-Tage unvollständig sein.</string>
+    <string name="primary_workplace_question">Hast du eine erste Tätigkeitsstätte? Erst wenn sie festgelegt ist, stimmen Arbeitswege und Homeoffice-Tage.</string>
+    <string name="set_in_period">Im Zeitraum festlegen</string>
+    <string name="add_missing_roads">Fehlende Strecken eintragen</string>
+    <string name="home_office_limit">Für die Homeoffice-Pauschale zählen höchstens %1$s Tage im Jahr.</string>
+    <string name="tax_info_help">Die Zahlen sind eine Hilfe zum Übertragen, keine Steuerberatung. Die App deckt nicht alle Aspekte einer Steuererklärung ab.</string>
+    <string name="tax_info_km">Die Kilometer sind die einfache Straßenstrecke, zur ersten Tätigkeitsstätte in vollen Kilometern.</string>
+    <string name="tax_info_one_way">Tage mit nur einer Richtung zählen für die Entfernungspauschale zur Hälfte.</string>
+    <string name="tax_info_travel">Auswärtige Arbeitsorte sind meist Reisekosten, dort zählen Hin- und Rückweg.</string>
+    <string name="tax_info_home_office">Für die Homeoffice-Pauschale zählen Tage, an denen du überwiegend zu Hause gearbeitet hast und nicht in der ersten Tätigkeitsstätte warst.</string>
+    <string name="from_place">ab %1$s</string>
+    <string name="days_title">Tage</string>
+    <string name="week">Woche</string>
+    <string name="month">Monat</string>
+    <string name="year">Jahr</string>
+    <string name="employment_total">Gesamt</string>
+    <string name="share_report">Bericht exportieren / teilen</string>
+    <string name="stats_target">Soll bisher: %1$s</string>
+    <string name="stats_absence">Abwesenheit: %1$s</string>
+    <string name="overtime">Überstunden</string>
+    <string name="stats_until">Stand: %1$s</string>
+    <string name="stats_nothing_due">Noch kein Soll fällig</string>
+    <string name="stats_paid_out">Ausgezahlt: %1$s</string>
+    <string name="stats_over_at_end">Am Ende zu viel: %1$s</string>
+    <string name="stats_left_at_end">Rest am Ende: %1$s</string>
+    <string name="stats_over">Zu viel genommen: %1$s</string>
+    <string name="stats_left">Rest: %1$s von %2$s</string>
+    <string name="stats_left_until">davon %1$s bis %2$s</string>
+    <string name="vacation_calculation_title">Urlaubstage %1$s</string>
+    <string name="rounding_varies">je nach Zeitraum</string>
+    <string name="rounding_none">keine</string>
+    <string name="minutes_short">%1$s Min.</string>
+    <string name="calculation_hide">Rechnung ausblenden</string>
+    <string name="calculation_show">Rechnung einblenden</string>
+    <string name="stats_change_note">davon %1$s nur vor dem Arbeitgeberwechsel am %2$s</string>
+    <string name="week_number">KW %1$s</string>
+    <string name="share_chooser">Bericht teilen</string>
+    <string name="stats_rounding">Rundung: %1$s</string>
+    <string name="stats_rounding_exact">Rundung: %1$s, genau %2$s</string>
+    <string name="calculation_absences">+ Abwesenheit</string>
+    <string name="calculation_target">− Soll bisher</string>
+    <string name="calculation_not_counted">− Noch nicht im Saldo</string>
+    <string name="calculation_paid_out">− Ausgezahlt</string>
+    <string name="calculation_overtime">= Überstunden</string>
+    <string name="vacation_earned">Aus Arbeitszeit</string>
+    <string name="vacation_leftover">+ Resturlaub %1$s</string>
+    <string name="vacation_leftover_preliminary">+ Resturlaub %1$s (voraussichtlich)</string>
+    <string name="vacation_overdrawn_before">− %1$s zu viel genommen</string>
+    <string name="vacation_expired">− Verfallen</string>
+    <string name="vacation_expired_on">− Verfallen am %1$s</string>
+    <string name="vacation_added">+ Urlaubskorrektur</string>
+    <string name="vacation_deducted">− Urlaubskorrektur</string>
+    <string name="vacation_lost_at_change">− Verloren beim Arbeitgeberwechsel</string>
+    <string name="vacation_settled_at_change">+ Ausgleich beim Arbeitgeberwechsel</string>
+    <string name="vacation_taken">− Genommen oder geplant</string>
+    <string name="vacation_overdrawn">= Zu viel genommen</string>
+    <string name="vacation_remaining">= Rest</string>
+    <string name="place_from_home">%1$s, ab %2$s</string>
+    <string name="road_missing">Strecke fehlt</string>
+    <string name="commute_both_ways">Hin und zurück: %1$s</string>
+    <string name="commute_one_way">Nur eine Richtung: %1$s</string>
+    <string name="commute_no_trip">Ohne Weg ab Zuhause: %1$s</string>
+    <string name="home_office_counting">Für die Homeoffice-Pauschale: %1$s</string>
+    <string name="report_heading">=== STEMPLER BERICHT ===</string>
+    <string name="report_period">Zeitraum: %1$s</string>
+    <string name="report_period_with_range">Zeitraum: %1$s (%2$s)</string>
+    <string name="report_sick_days">Krankheitstage: %1$s</string>
+    <string name="report_vacation_days">Urlaubstage: %1$s</string>
+    <string name="report_vacation_left">Resturlaub am Ende: %1$s</string>
+    <string name="report_vacation_overdrawn">Zu viel Urlaub am Ende: %1$s</string>
+    <string name="report_places">Arbeitsorte:</string>
+    <string name="report_commutes">%1$s (einfache Straßenstrecke):</string>
+    <string name="report_item">• %1$s: %2$s</string>
+
+    <!-- Settings -->
+    <string name="backup_summary">Exportieren, importieren, täglich sichern</string>
+    <string name="appearance">Darstellung</string>
+    <string name="transport_hint">Dein Standard für den Arbeitsweg, z. B. beim Stempeln per NFC.</string>
+    <string name="free_tag_title">NFC-Chip ohne festen Ort</string>
+    <string name="free_tag_hint">Optional, z. B. für deinen Türöffner: Den Arbeitsort bestimmt dann der Standort. Chips für feste Orte liest du beim Arbeitsort ein.</string>
+    <string name="tag_reading">Chip ans Handy halten …</string>
+    <string name="tag_none">Kein Chip</string>
+    <string name="tag_of_place">Dieser Chip gehört zu \'%1$s\' und stempelt dort.</string>
+    <string name="tag_stop_reading">Nicht einlesen</string>
+    <string name="tag_read">Chip einlesen</string>
+    <string name="remove">Entfernen</string>
+    <string name="back">Zurück</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="tag_removed">NFC-Chip entfernt</string>
+    <string name="period_saved">Arbeitszeit gespeichert</string>
+    <string name="period_start_taken">An diesem Tag beginnt schon ein anderer Zeitraum</string>
+    <string name="period_deleted">Zeitraum gelöscht</string>
+    <string name="place_saved">Arbeitsort \'%1$s\' gespeichert</string>
+    <string name="place_home_needed">Das Zuhause wird für die Entfernungen gebraucht und lässt sich nur ersetzen.</string>
+    <string name="place_last_needed">Mindestens ein Arbeitsort muss erhalten bleiben.</string>
+    <string name="place_archived">\'%1$s\' archiviert, vorhandene Einträge behalten den Ort</string>
+    <string name="place_removed">Arbeitsort \'%1$s\' entfernt</string>
+    <string name="place_exists">Arbeitsort \'%1$s\' gibt es bereits</string>
+    <string name="place_home_again">\'%1$s\' ist wieder dein Zuhause</string>
+    <string name="place_restored">\'%1$s\' ist wieder auswählbar</string>
+
+    <!-- Periods and places -->
+    <string name="leftover_never">Rest verfällt nie</string>
+    <string name="leftover_year_end">Rest verfällt am Jahresende</string>
+    <string name="leftover_until">Rest bis %1$s</string>
+    <string name="period_summary">%1$s Std. / Tag, %2$s</string>
+    <string name="period_short_summary">%1$s • %2$s Urlaubstage</string>
+    <string name="setup_title">Passt deine Arbeitszeit?</string>
+    <string name="setup_hint">Damit rechnet die App. Ändern kannst du es jederzeit in den Einstellungen.</string>
+    <string name="adjust">Anpassen</string>
+    <string name="working_time">Arbeitszeit</string>
+    <string name="periods_hint">Ändert sich etwas, lege einen neuen Zeitraum an. Frühere Tage rechnen dann weiter mit den alten Werten.</string>
+    <string name="current">Aktuell</string>
+    <string name="period_delete">Zeitraum löschen</string>
+    <string name="period_delete_next">Für diese Tage gelten dann die Werte des Zeitraums danach.</string>
+    <string name="period_delete_previous">Für diese Tage gelten dann die Werte des Zeitraums davor.</string>
+    <string name="period_delete_gap">Nach dem %1$s gibt es dann kein Soll und keinen Urlaub, bis ein neuer Zeitraum beginnt.</string>
+    <string name="period_delete_title">Zeitraum löschen?</string>
+    <string name="period_new">Neuer Zeitraum</string>
+    <string name="period_edit">Zeitraum bearbeiten</string>
+    <string name="period_start_optional">Beginn (optional)</string>
+    <string name="period_valid_from">Gültig ab</string>
+    <string name="range_open">Von Anfang an</string>
+    <string name="period_clear_start">Beginn entfernen</string>
+    <string name="period_start_hint">Trage hier deinen Jobbeginn ein, wenn du mitten im Jahr angefangen hast. Davor gibt es kein Soll und keinen Urlaub.</string>
+    <string name="period_hours">Soll-Stunden / Tag</string>
+    <string name="period_hours_error">Bitte eine Zahl bis 24 eingeben, z. B. 7,5</string>
+    <string name="work_days">Arbeitstage</string>
+    <string name="rounding">Rundung</string>
+    <string name="vacation">Urlaub</string>
+    <string name="period_vacation">Urlaubstage / Jahr</string>
+    <string name="period_vacation_error">Bitte ganze Tage eingeben, z. B. 30</string>
+    <string name="period_vacation_monthly">= %1$s Tage pro Monat</string>
+    <string name="period_leftover">Resturlaub verfällt</string>
+    <string name="never">Nie</string>
+    <string name="at_year_end">Am Jahresende</string>
+    <string name="after_cutoff">Im Folgejahr nach einem Stichtag</string>
+    <string name="cutoff_date">Stichtag im Folgejahr</string>
+    <string name="holidays">Feiertage</string>
+    <string name="federal_state">Bundesland</string>
+    <string name="holidays_nationwide_only">Nur bundesweite Feiertage</string>
+    <string name="federal_state_hint">Feiertage, die nur in manchen Gemeinden gelten (z. B. Mariä Himmelfahrt in Bayern), bitte als Sonderurlaub eintragen.</string>
+    <string name="tax">Steuer</string>
+    <string name="primary_workplace">Erste Tätigkeitsstätte</string>
+    <string name="none">Keine</string>
+    <string name="primary_workplace_hint">Der Ort, dem dein Arbeitgeber dich dauerhaft zugeordnet hat. Wichtig für die Entfernungspauschale.</string>
+    <string name="hide">Ausblenden</string>
+    <string name="show">Einblenden</string>
+    <string name="more_fields">Weitere Angaben</string>
+    <string name="more_fields_short">Name, Ende und ausgezahlte Überstunden</string>
+    <string name="more_fields_all">Name, Ende, Arbeitgeberwechsel, Auszahlung und Urlaubskorrektur</string>
+    <string name="period_name">Name (optional)</string>
+    <string name="period_name_hint">Z. B. der Arbeitgeber oder „Teilzeit“</string>
+    <string name="period_end">Ende (optional)</string>
+    <string name="period_end_open">Offen</string>
+    <string name="period_clear_end">Ende entfernen</string>
+    <string name="period_end_hint">Der letzte Tag, der noch zählt. Danach gibt es kein Soll und keinen Urlaub, bis ein neuer Zeitraum beginnt.</string>
+    <string name="new_employer">Neuer Arbeitgeber</string>
+    <string name="new_employer_hint">Der Resturlaub beginnt an diesem Tag bei null, auch wenn vorher zu viel genommen wurde. Was offen war, muss der alte Arbeitgeber in der Regel auszahlen.</string>
+    <string name="period_paid_out">Ausgezahlte Überstunden (optional)</string>
+    <string name="period_paid_out_error">Bitte eine Zahl eingeben, z. B. 40 oder 12,5</string>
+    <string name="period_paid_out_hint">Alle Stunden zusammen. Sie werden in der Übersicht unter „Gesamt“ abgezogen.</string>
+    <string name="vacation_correction">Urlaubskorrektur</string>
+    <string name="add_year">Jahr hinzufügen</string>
+    <string name="extra_days">Zusatztage %1$s</string>
+    <string name="extra_days_error">Bitte eine Zahl eingeben, z. B. 2 oder -1,5</string>
+    <string name="extra_days_ignored">Liegt nicht in diesem Zeitraum und zählt deshalb nicht</string>
+    <string name="extra_days_remove">Korrektur für %1$s entfernen</string>
+    <string name="extra_days_hint">Z. B. 2 oder -1,5. Nicht genommener Urlaub wird automatisch übertragen, nur Resturlaub aus der Zeit vor deinem ersten Eintrag gehört hierher.</string>
+    <string name="delete_named">%1$s löschen</string>
+    <string name="restore">Wiederherstellen</string>
+    <string name="warn_unknown_place">Vor unbekanntem Arbeitsort warnen</string>
+    <string name="warn_unknown_place_hint">Ausgeschaltet steht „Arbeitsort unbekannt“ nur noch unauffällig am Eintrag und in der Übersicht.</string>
+    <string name="place_delete_title">Arbeitsort löschen?</string>
+    <string name="place_delete_text">\'%1$s\' ist dann nicht mehr auswählbar, der NFC-Chip wird entfernt. Gibt es schon Einträge dazu, wird der Arbeitsort archiviert und lässt sich wiederherstellen.</string>
+    <string name="home">Zuhause</string>
+    <string name="former_home">Früheres Zuhause</string>
+    <string name="position_known">Standort hinterlegt</string>
+    <string name="position_known_no_home">Standort hinterlegt, Zuhause fehlt noch</string>
+    <string name="archived">Archiviert</string>
+    <string name="with_tag">Mit NFC-Chip</string>
+    <string name="place_not_detected">Wird beim Einstempeln nicht erkannt</string>
+    <string name="place_new">Neuer Arbeitsort</string>
+    <string name="place_edit">Arbeitsort bearbeiten</string>
+    <string name="name">Name</string>
+    <string name="name_taken">Diesen Namen gibt es schon</string>
+    <string name="place_name_hint">Z. B. Zweigstelle oder Kunde X</string>
+    <string name="place_name_scope">Gilt auch für alle vorhandenen Einträge</string>
+    <string name="place_is_home">Zuhause (keine Anreise)</string>
+    <string name="place_replaces_home">Ersetzt \'%1$s\'. Das bisherige Zuhause wird archiviert und verliert seinen NFC-Chip, vorhandene Einträge bleiben gleich. Straßenstrecken ab dem neuen Zuhause trägst du bei den Arbeitsstätten ein.</string>
+    <string name="position">Standort</string>
+    <string name="no_position">Kein Standort</string>
+    <string name="place_move_hint">Eine Änderung gilt auch für vorhandene Einträge. Nach einem Umzug lege den Ort neu an und lösche diesen, vorhandene Einträge behalten ihn.</string>
+    <string name="position_change">Standort ändern</string>
+    <string name="road_distance">Straßenstrecke</string>
+    <string name="road_distance_hint">Kürzeste Straßenverbindung, einfache Fahrt. Ohne Angabe zeigt die App die Luftlinie.</string>
+    <string name="nfc_tag">NFC-Chip</string>
+    <string name="tag_moves">Gehört bisher zu \'%1$s\' und zieht beim Speichern hierher um.</string>
+    <string name="km_error">Bitte Kilometer eingeben, z. B. 23,4</string>
+    <string name="km_too_short">Kürzer als die %1$s, bitte prüfen</string>
+    <string name="from_place_label">Ab %1$s</string>
+    <string name="km_unit">km</string>
+    <string name="range">%1$s – %2$s</string>
+    <string name="range_from">Ab %1$s</string>
+    <string name="range_until">Bis %1$s</string>
+    <string name="period_details">%1$s Urlaubstage / Jahr, %2$s • %3$s • %4$s</string>
+    <string name="holidays_nationwide">bundesweite Feiertage</string>
+    <string name="period_delete_loses_hours">Eingetragene ausgezahlte Überstunden gehen verloren.</string>
+    <string name="period_delete_loses_corrections">Eingetragene Urlaubskorrekturen gehen verloren.</string>
+    <string name="period_delete_loses_both">Eingetragene ausgezahlte Überstunden und Urlaubskorrekturen gehen verloren.</string>
+    <string name="period_delete_recalculated">Überstunden und Urlaub werden neu berechnet.</string>
+    <string name="archived_show">%1$s archiviert – anzeigen</string>
+    <string name="archived_hide">%1$s archiviert – ausblenden</string>
+    <string name="place_move_hint_home">Eingetragene Straßenstrecken bleiben gleich.</string>
+    <string name="place_move_hint_primary">War er deine erste Tätigkeitsstätte, lege auch bei „Arbeitszeit“ einen neuen Zeitraum an.</string>
+
+    <!-- Map -->
+    <string name="address_not_found">Keine Adresse gefunden</string>
+    <string name="address_search_failed">Adresssuche nicht erreichbar</string>
+    <string name="position_failed">Standort konnte nicht ermittelt werden (Ortung prüfen)</string>
+    <string name="position_no_permission">Ohne Berechtigung ist der Standort nicht bekannt</string>
+    <string name="position_set">Standort festlegen</string>
+    <string name="apply">Übernehmen</string>
+    <string name="distance_from_home">%1$s von Zuhause</string>
+    <string name="address_hint">Adresse oder Ort suchen</string>
+    <string name="search">Suchen</string>
+    <string name="map_my_position">Mein Standort</string>
+    <string name="map_zoom_in">Vergrößern</string>
+    <string name="map_zoom_out">Verkleinern</string>
+    <string name="map_hint">Zum Festlegen auf die Karte tippen</string>
+    <string name="latitude">Breitengrad</string>
+    <string name="longitude">Längengrad</string>
+    <string name="map_attribution">© OpenStreetMap-Mitwirkende</string>
+
+    <!-- Backup -->
+    <string name="backup">Datensicherung</string>
+    <string name="backup_hint">Speichert alle Daten in einer SQL-Datei, die auch ohne die App lesbar ist. Auf Wunsch wird sie mit einem Passwort verschlüsselt.</string>
+    <string name="export_data">Exportieren</string>
+    <string name="import_data">Importieren</string>
+    <string name="export_title">Daten exportieren</string>
+    <string name="export_text">Als Nächstes wählst du, wo die Datei gespeichert wird.</string>
+    <string name="next">Weiter</string>
+    <string name="backup_daily_hint">Behält die letzten Stände in einem Ordner deiner Wahl</string>
+    <string name="backup_failed">Sicherung fehlgeschlagen: %1$s</string>
+    <string name="backup_now">Jetzt sichern</string>
+    <string name="backup_change_folder">Ordner ändern</string>
+    <string name="backup_change_count">Anzahl ändern</string>
+    <string name="backup_daily">Täglich sichern</string>
+    <string name="backup_daily_text">Als Nächstes wählst du einen Ordner. Er liegt auf dem Handy und schützt nicht, wenn es verloren geht. Gleiche ihn dafür mit einer Cloud ab.</string>
+    <string name="backup_choose_folder">Ordner wählen</string>
+    <string name="backup_change_password">Passwort ändern</string>
+    <string name="backup_password_text">Gilt für neue Sicherungen. Vorhandene behalten ihr bisheriges Passwort.</string>
+    <string name="backup_count_title">Anzahl der Stände</string>
+    <string name="backup_count_text">Je Tag mit Änderungen entsteht ein Stand. Gibt es mehr als hier erlaubt, wird der älteste gelöscht.</string>
+    <string name="backup_count_label">Stände behalten</string>
+    <string name="backup_count_range">%1$s bis %2$s</string>
+    <string name="backup_count_deleted">Älteste Stände, die gelöscht werden: %1$s</string>
+    <string name="backup_status_count">Vorhandene Stände: %1$s von höchstens %2$s</string>
+    <string name="backup_status_folder">Ordner: %1$s</string>
+    <string name="backup_status_readable">Ohne Passwort, für jeden mit Zugriff lesbar</string>
+    <string name="backup_status_encrypted">Mit Passwort verschlüsselt</string>
+    <string name="import_title">Alle Daten ersetzen?</string>
+    <string name="import_confirm">Ersetzen</string>
+    <string name="import_content">Inhalt der Datei:\n%1$s</string>
+    <string name="import_warning">Die Daten in der App (Arbeitszeiten: %1$s) und alle Einstellungen werden damit ersetzt. Das lässt sich nicht rückgängig machen.</string>
+    <string name="password_use">Mit Passwort schützen</string>
+    <string name="password_too_short">Mindestens %1$s Zeichen</string>
+    <string name="password_repeat">Passwort wiederholen</string>
+    <string name="password_mismatch">Stimmt nicht überein</string>
+    <string name="password_warning">Bewahre das Passwort sicher auf. Ohne es ist die Datei verloren, niemand kann sie wiederherstellen.</string>
+    <string name="password_none_hint">Jeder mit Zugriff auf die Datei kann sie lesen, auch Krankheitstage, Notizen und Standorte.</string>
+    <string name="encrypted_title">Datei ist verschlüsselt</string>
+    <string name="open">Öffnen</string>
+    <string name="password">Passwort</string>
+    <string name="password_wrong">Passwort falsch oder Datei beschädigt</string>
+    <string name="password_hide">Passwort verbergen</string>
+    <string name="password_show">Passwort anzeigen</string>
+    <string name="file_not_saved">Die Datei konnte nicht gespeichert werden.</string>
+    <string name="exported">Daten exportiert</string>
+    <string name="exported_encrypted">Daten verschlüsselt exportiert</string>
+    <string name="backed_up">Daten gesichert</string>
+    <string name="backup_run_failed">Die Sicherung ist fehlgeschlagen.</string>
+    <string name="interrupted">Das wurde unterbrochen. Bitte versuche es noch einmal.</string>
+    <string name="file_not_read">Die Datei konnte nicht gelesen werden.</string>
+    <string name="import_failed">Der Import ist fehlgeschlagen, es wurde nichts geändert.</string>
+    <string name="imported">Daten importiert</string>
+    <string name="setting_not_saved">Die Einstellung konnte nicht gespeichert werden.</string>
+    <string name="backup_status_last">Zuletzt gesichert: %1$s Uhr</string>
+    <string name="backup_status_never">Zuletzt gesichert: noch nie</string>
+    <string name="backup_folder_unreachable">Der Ordner ist nicht erreichbar. Bitte wähle ihn neu.</string>
+    <string name="backup_password_unreadable">Das Passwort ist nicht mehr lesbar. Bitte lege es neu fest.</string>
+    <string name="backup_too_large">Die Datei ist zu groß.</string>
+    <string name="backup_not_written">Die Datei konnte nicht geschrieben werden. Ist genug Speicher frei?</string>
+    <string name="backup_not_read">Die Daten konnten nicht gelesen werden.</string>
+    <string name="import_impossible">Import nicht möglich: %1$s</string>
+    <string name="import_sessions">Arbeitszeiten: %1$s</string>
+    <string name="import_sessions_in_range">Arbeitszeiten: %1$s (%2$s bis %3$s)</string>
+    <string name="import_absences">Abwesenheiten: %1$s</string>
+    <string name="import_places">Arbeitsorte: %1$s</string>
+    <string name="import_warnings">Auffällig:\n%1$s</string>
+    <string name="import_overlaps">Überschneidungen mit anderen Einträgen: %1$s</string>
+    <string name="import_end_before_start">Ende liegt vor dem Beginn: %1$s</string>
+    <string name="import_pause_too_long">Pause länger als die Arbeitszeit: %1$s</string>
+    <string name="import_date_mismatch">Datum passt nicht zum Beginn: %1$s</string>
+    <string name="import_not_a_backup">Das ist keine Sicherung von Stempler.</string>
+    <string name="import_incomplete">Die Sicherung ist unvollständig.</string>
+    <string name="import_damaged">Die Sicherung ist beschädigt.</string>
+    <string name="import_unreadable">Die Datei ist nicht lesbar. Wurde sie bearbeitet, speichere sie als UTF-8.</string>
+    <string name="import_too_large">Die Datei ist zu groß für eine Sicherung.</string>
+    <string name="import_newer_version">Die Sicherung stammt aus einer neueren Version der App.</string>
+    <string name="import_wrong_structure">Der Aufbau der Sicherung passt nicht zur App.</string>
+    <string name="import_several_running">Mehrere Arbeitszeiten ohne Ende.</string>
+    <string name="import_same_period_start">Mehrere Zeiträume beginnen am selben Tag.</string>
+    <string name="import_several_homes">Mehrere Orte sind das aktive Zuhause.</string>
+    <string name="import_same_place_name">Mehrere aktive Arbeitsorte heißen gleich.</string>
+    <string name="import_entry_problem">%1$s, Nummer %2$s: %3$s.</string>
+    <string name="entry_invalid_value">ungültiger Wert in %1$s</string>
+    <string name="entry_unknown_value">unbekannter Wert in %1$s</string>
+    <string name="entry_invalid_date">ungültiges Datum</string>
+    <string name="entry_end_before_start">Ende liegt vor dem Beginn</string>
+    <string name="entry_invalid_paid_out">ungültige ausgezahlte Überstunden</string>
+    <string name="entry_invalid_expiry">ungültiger Verfall</string>
+    <string name="entry_invalid_work_days">ungültige Wochentage</string>
+    <string name="entry_missing_period">der Zeitraum dazu fehlt</string>
+    <string name="entry_missing_place">der Ort dazu fehlt</string>
+
+    <!-- Saved or exported -->
+    <string name="office">Büro</string>
+    <string name="dump_session">%1$s bis %2$s, %3$s</string>
+    <string name="dump_session_running">%1$s läuft, %2$s</string>
+    <!-- Quoted to keep spaces and line breaks. Every line must stay an SQL comment. -->
+    <string name="dump_header">"-- Stempler: alle Daten, exportiert am %1$s
+-- Zum Wiederherstellen in der App: Einstellungen &gt; Datensicherung &gt; Importieren
+--
+-- work_locations        Arbeitsorte und Zuhause (isHome = 1)
+-- road_distances        Straßenstrecke zwischen Zuhause und Arbeitsort in km
+-- work_periods          Vereinbarte Arbeitszeit, Urlaub und Bundesland ab einem Datum (validFrom), auf Wunsch bis validUntil. paidOutHours: ausgezahlte Überstunden.
+--                       Mit isNewEmployer = 1 beginnt der Resturlaub an diesem Tag bei null.
+-- work_sessions         Arbeitszeiten. Zeiten (...Millis) in Millisekunden seit 1.1.1970 UTC,
+--                       hinter jedem Eintrag steht die Ortszeit. Ohne locationId ist der Ort unbekannt.
+-- absences              Urlaub, Krankheit und Sonderurlaub
+-- vacation_adjustments  Zusätzliche Urlaubstage je Zeitraum und Jahr
+-- user_profile          Einstellungen für neue Einträge
+-- Wochentage: 1 = Montag bis 7 = Sonntag. Ja/Nein: 1/0.
+"</string>
 </resources>

@@ -1,5 +1,6 @@
 package net.no_12.stempler.domain
 
+import java.io.Serializable
 import net.no_12.stempler.data.model.FederalState
 import net.no_12.stempler.data.model.MAX_PAID_OUT_HOURS
 import net.no_12.stempler.data.model.RoundingMode
@@ -7,7 +8,13 @@ import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.util.parseDecimal
-import java.io.Serializable
+
+sealed interface PeriodError {
+    data object StartTaken : PeriodError
+    data class StartAfterNext(val next: String) : PeriodError
+    data object EndBeforeStart : PeriodError
+    data class EndAfterNext(val next: String) : PeriodError
+}
 
 /**
  * A period as it is being edited. Texts are kept as typed, their parsed values are null if invalid.
@@ -39,22 +46,21 @@ data class WorkPeriodInput(
     val areExtraDaysValid: Boolean get() = extraDays.orEmpty().values.all { parseExtraDays(it) != null }
 
     /** @param isFirst the first period must stay the first */
-    fun startError(others: List<WorkPeriod>, isFirst: Boolean): String? {
+    fun startError(others: List<WorkPeriod>, isFirst: Boolean): PeriodError? {
         val next = others.mapNotNull { it.validFrom }.minOrNull().takeIf { isFirst }
         return when {
-            others.any { it.validFrom == validFrom } -> "An diesem Tag beginnt schon ein anderer Zeitraum"
-            next != null && validFrom.orEmpty() > next ->
-                "Muss vor dem nächsten Zeitraum (${TimeUtils.formatShortDate(next)}) liegen"
+            others.any { it.validFrom == validFrom } -> PeriodError.StartTaken
+            next != null && validFrom.orEmpty() > next -> PeriodError.StartAfterNext(next)
             else -> null
         }
     }
 
-    fun endError(others: List<WorkPeriod>): String? {
+    fun endError(others: List<WorkPeriod>): PeriodError? {
         val next = nextStart(others)
         return when {
             validUntil == null -> null
-            validUntil < validFrom.orEmpty() -> "Muss nach dem Beginn liegen"
-            next != null && validUntil >= next -> "Am ${TimeUtils.formatShortDate(next)} beginnt schon der nächste Zeitraum"
+            validUntil < validFrom.orEmpty() -> PeriodError.EndBeforeStart
+            next != null && validUntil >= next -> PeriodError.EndAfterNext(next)
             else -> null
         }
     }

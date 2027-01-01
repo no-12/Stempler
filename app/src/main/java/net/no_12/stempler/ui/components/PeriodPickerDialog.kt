@@ -6,11 +6,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import net.no_12.stempler.domain.PeriodUnit
-import net.no_12.stempler.util.TimeUtils
 import java.time.YearMonth
+import net.no_12.stempler.R
+import net.no_12.stempler.domain.PeriodUnit
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.monthName
 
 class PeriodJump(val shown: YearMonth, val years: IntRange, val onSelect: (YearMonth) -> Unit)
 
@@ -25,7 +28,7 @@ fun PeriodPickerDialog(unit: PeriodUnit, jump: PeriodJump, onDismiss: () -> Unit
         onDismiss()
     }
 
-    AppDialog(title = if (unit == PeriodUnit.YEAR) "Jahr wählen" else "Jahr und Monat wählen", onDismiss = onDismiss) {
+    AppDialog(title = if (unit == PeriodUnit.YEAR) stringResource(R.string.choose_year) else stringResource(R.string.choose_month), onDismiss = onDismiss) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             jump.years.forEach { option ->
                 FilterChip(
@@ -44,7 +47,7 @@ fun PeriodPickerDialog(unit: PeriodUnit, jump: PeriodJump, onDismiss: () -> Unit
                         selected = month == shown,
                         onClick = { select(month) },
                         label = {
-                            Text(TimeUtils.formatMonthName(month), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1)
+                            Text(monthName(month).asString(), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1)
                         },
                         modifier = Modifier.weight(1f).testTag("pick_month_${month.monthValue}")
                     )

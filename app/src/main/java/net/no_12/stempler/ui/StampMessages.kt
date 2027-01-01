@@ -1,5 +1,6 @@
 package net.no_12.stempler.ui
 
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
@@ -7,24 +8,27 @@ import net.no_12.stempler.data.repository.StartedWork
 import net.no_12.stempler.data.repository.StoppedWork
 import net.no_12.stempler.util.TimeUtils
 
-fun StartedWork.messageAt(location: WorkLocation, transportation: Transport? = session.transportation): String =
-    "Eingestempelt: ${location.nameWith(transportation)}" + shortenedMessages()
+/** The first line says what happened, the others what it changed. */
+fun UiText.withLines(lines: List<UiText>): UiText = (listOf(this) + lines).joined("\n")
 
-fun StartedWork.shortenedMessages(): String = shortened.joinToString("") { entry ->
-    "\nEintrag ab ${TimeUtils.formatTime(entry.startTimeMillis)} Uhr endet jetzt um ${TimeUtils.formatTime(session.startTimeMillis)} Uhr" +
-        entry.endTimeMillis?.let { " statt um ${TimeUtils.formatTime(it)} Uhr" }.orEmpty()
-}
+fun StartedWork.messageAt(location: WorkLocation, transportation: Transport? = session.transportation): UiText =
+    textOf(R.string.clocked_in_at, location.nameWith(transportation)).withLines(shortenedMessages())
 
-fun StoppedWork.movedMessages(): String = moved.joinToString("") { "\n" + movedMessage(it, end) }
-
-private fun movedMessage(entry: WorkSession, end: Long): String {
+fun StartedWork.shortenedMessages(): List<UiText> = shortened.map { entry ->
     val start = TimeUtils.formatTime(entry.startTimeMillis)
-    val entryEnd = entry.endTimeMillis
-    return if (entryEnd != null && entryEnd > end) "Eintrag ab $start Uhr beginnt jetzt um ${TimeUtils.formatTime(end)} Uhr"
-    else "Eintrag von $start bis ${entryEnd?.let(TimeUtils::formatTime)} Uhr zählt nicht mehr, du warst eingestempelt"
+    val newEnd = TimeUtils.formatTime(session.startTimeMillis)
+    entry.endTimeMillis?.let { textOf(R.string.entry_shortened, start, newEnd, TimeUtils.formatTime(it)) }
+        ?: textOf(R.string.entry_ended, start, newEnd)
 }
 
-fun overlapMessage(other: WorkSession): String {
-    val end = other.endTimeMillis?.let { "bis ${TimeUtils.formatTime(it)} Uhr" } ?: "Uhr, läuft noch"
-    return "Überschneidet sich mit einem anderen Eintrag (${TimeUtils.formatDateAndTime(other.startTimeMillis)} $end)"
+fun StoppedWork.movedMessages(): List<UiText> = moved.map { entry ->
+    val start = TimeUtils.formatTime(entry.startTimeMillis)
+    val entryEnd = checkNotNull(entry.endTimeMillis)
+    if (entryEnd > end) textOf(R.string.entry_moved, start, TimeUtils.formatTime(end))
+    else textOf(R.string.entry_ignored, start, TimeUtils.formatTime(entryEnd))
+}
+
+fun overlapMessage(other: WorkSession): UiText {
+    val start = TimeUtils.formatDateAndTime(other.startTimeMillis)
+    return other.endTimeMillis?.let { textOf(R.string.overlap, start, TimeUtils.formatTime(it)) } ?: textOf(R.string.overlap_running, start)
 }

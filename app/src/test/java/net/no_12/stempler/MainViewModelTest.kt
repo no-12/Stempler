@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.nfc.NfcAdapter
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -12,6 +13,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import net.no_12.stempler.data.local.WorkDatabase
+import net.no_12.stempler.location.LocationHelper
+import net.no_12.stempler.location.PlaceSuggester
+import net.no_12.stempler.ui.ClockIn
+import net.no_12.stempler.ui.MainViewModel
+import net.no_12.stempler.ui.Notifier
+import net.no_12.stempler.ui.TagReader
+import net.no_12.stempler.ui.TagTarget
+import net.no_12.stempler.ui.theme.Appearance
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -20,17 +30,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
-import net.no_12.stempler.data.local.WorkDatabase
-import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.ui.ClockIn
-import net.no_12.stempler.location.LocationHelper
-import net.no_12.stempler.location.PlaceSuggester
-import net.no_12.stempler.ui.MainViewModel
-import net.no_12.stempler.ui.Notifier
-import net.no_12.stempler.ui.TagReader
-import net.no_12.stempler.ui.TagTarget
-import net.no_12.stempler.ui.theme.Appearance
-import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -38,7 +37,7 @@ class MainViewModelTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, WorkDatabase::class.java).build()
-    private val repository = WorkRepository(db)
+    private val repository = testRepository(db)
     private val scope = CoroutineScope(Dispatchers.Main)
     private val tagReader = TagReader(context)
     private val notifier = Notifier(context)

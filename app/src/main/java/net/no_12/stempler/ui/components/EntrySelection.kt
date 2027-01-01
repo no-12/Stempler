@@ -1,5 +1,6 @@
 package net.no_12.stempler.ui.components
 
+import androidx.annotation.PluralsRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -12,10 +13,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import java.io.Serializable
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.WorkSession
-import java.io.Serializable
+import net.no_12.stempler.ui.UiText
+import net.no_12.stempler.ui.countedText
+import net.no_12.stempler.ui.joined
+import net.no_12.stempler.ui.textOf
 
 data class EntrySelection(
     val sessionIds: Set<Long> = emptySet(),
@@ -23,11 +30,10 @@ data class EntrySelection(
 ) : Serializable {
     val count get() = sessionIds.size + absenceIds.size
 
-    val label: String
+    val label: UiText
         get() = listOfNotNull(
-            counted(sessionIds.size, "Arbeitszeit", "Arbeitszeiten"),
-            counted(absenceIds.size, "Abwesenheit", "Abwesenheiten")
-        ).joinToString(" und ")
+            counted(R.plurals.sessions, sessionIds.size), counted(R.plurals.absences, absenceIds.size)
+        ).let { if (it.size == 2) textOf(R.string.both, it[0], it[1]) else it.joined("") }
 
     fun toggle(session: WorkSession) = copy(sessionIds = sessionIds.toggled(session.id))
 
@@ -40,18 +46,22 @@ data class EntrySelection(
 
     private fun Set<Long>.toggled(id: Long) = if (id in this) this - id else this + id
 
-    private fun counted(count: Int, one: String, many: String) =
-        if (count == 0) null else "$count ${if (count == 1) one else many}"
+    private fun counted(@PluralsRes id: Int, count: Int): UiText? = if (count == 0) null else countedText(id, count)
 }
 
 data class CardSelection(val isActive: Boolean, val isSelected: Boolean, val onToggle: () -> Unit)
 
 @OptIn(ExperimentalFoundationApi::class)
-internal fun Modifier.selectableCard(selection: CardSelection, onClick: (() -> Unit)?): Modifier =
+internal fun Modifier.selectableCard(
+    selection: CardSelection,
+    editLabel: String,
+    selectLabel: String,
+    onClick: (() -> Unit)?
+): Modifier =
     if (selection.isActive) toggleable(selection.isSelected) { selection.onToggle() }
     else combinedClickable(
-        onClickLabel = "Bearbeiten",
-        onLongClickLabel = "Auswählen",
+        onClickLabel = editLabel,
+        onLongClickLabel = selectLabel,
         onLongClick = selection.onToggle,
         onClick = onClick ?: {}
     )
@@ -60,10 +70,10 @@ internal fun Modifier.selectableCard(selection: CardSelection, onClick: (() -> U
 fun SelectionBar(selection: EntrySelection, onDelete: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier = modifier.fillMaxWidth().testTag("selection_bar"), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onCancel, modifier = Modifier.testTag("cancel_selection")) {
-            Icon(Icons.Default.Close, contentDescription = "Auswahl beenden")
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.selection_end))
         }
         Text(
-            if (selection.count == 0) "Einträge antippen" else "${selection.count} ausgewählt",
+            if (selection.count == 0) stringResource(R.string.selection_hint) else stringResource(R.string.selection_count, selection.count),
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.weight(1f).testTag("selection_count")
         )
@@ -75,7 +85,7 @@ fun SelectionBar(selection: EntrySelection, onDelete: () -> Unit, onCancel: () -
         ) {
             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Löschen")
+            Text(stringResource(R.string.delete))
         }
     }
 }

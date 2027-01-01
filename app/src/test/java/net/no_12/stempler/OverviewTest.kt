@@ -1,16 +1,14 @@
 package net.no_12.stempler
 
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertHasNoClickAction
-import androidx.compose.ui.test.performScrollTo
-import net.no_12.stempler.domain.selectableYears
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -20,6 +18,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -27,13 +26,6 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.RoadDistance
@@ -42,17 +34,30 @@ import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.ui.screens.StatisticsScreen
-import net.no_12.stempler.ui.screens.StatisticsUiState
 import net.no_12.stempler.domain.Overview
 import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
-import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.Totals
+import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.domain.WorkedTime
+import net.no_12.stempler.domain.selectableYears
 import net.no_12.stempler.domain.workedTime
+import net.no_12.stempler.ui.calculationTexts
+import net.no_12.stempler.ui.name
+import net.no_12.stempler.ui.screens.StatisticsScreen
+import net.no_12.stempler.ui.screens.StatisticsUiState
+import net.no_12.stempler.ui.subtitle
+import net.no_12.stempler.ui.text
+import net.no_12.stempler.ui.title
 import net.no_12.stempler.util.Dates
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h640dp")
@@ -119,12 +124,12 @@ class OverviewTest {
             Arbeitsort unbekannt: 1 Tag
 
             """.trimIndent(),
-            week.text
+            week.text.string
         )
         assertEquals(7, week.weekDays.size)
         assertEquals(listOf("2026-12-29"), week.weekDays.filter { it.day.isPlaceUnknown }.map { it.day.date })
         val month = report(PeriodUnit.MONTH, "2026-12-30", "2027-01-10", sessions, locations)
-        assertEquals("Zeitraum: Dezember 2026", month.text.lines()[1])
+        assertEquals("Zeitraum: Dezember 2026", month.text.string.lines()[1])
         assertEquals(0, month.weekDays.size)
     }
 
@@ -171,7 +176,7 @@ class OverviewTest {
     fun `the overtime can be calculated from the lines shown`() {
         fun lines(sessions: List<WorkSession>, absences: List<Absence>, today: String) =
             Overview.calculate(sessions, absences, schedule, "2026-12-28", "2027-01-03", today, now = System.currentTimeMillis())
-                .calculation.map { "${it.label}: ${it.value}" }
+                .calculationTexts.map { "${it.label.string}: ${it.value}" }
 
         val monday = session(1, "2026-12-28", 9.0)
         assertEquals(listOf("Arbeitszeit: 9h 00m", "− Soll bisher: 8h 00m", "= Überstunden: 1h 00m"), lines(listOf(monday), emptyList(), "2026-12-29"))
@@ -236,8 +241,11 @@ class OverviewTest {
         assertEquals("2025-12-01", PeriodUnit.YEAR.move(today, -1, today, schedule))
         assertEquals(today, PeriodUnit.YEAR.move("2025-12-01", 1, today, schedule))
         assertEquals("2026-02-01" to "2026-02-28", PeriodUnit.MONTH.rangeAt("2026-02-10", schedule))
-        assertEquals("Februar 2026", PeriodUnit.MONTH.titleAt("2026-02-10", schedule))
+        assertEquals("Februar 2026", titleAt(PeriodUnit.MONTH, "2026-02-10", schedule))
     }
+
+    private fun titleAt(unit: PeriodUnit, date: String, schedule: WorkSchedule) =
+        unit.title(date, schedule.employment(schedule.employmentAt(date))).string
 
     private val employments = WorkSchedule(
         listOf(
@@ -255,7 +263,7 @@ class OverviewTest {
         assertEquals(today, unit.move("2020-01-01", 1, today, employments))
         assertEquals("2026-12-29", unit.move("2020-01-01", 1, "2026-12-01", employments))
         assertEquals(listOf(true, false), listOf(-1, 1).map { unit.canMove(today, it, employments) })
-        assertEquals("Bis 28.12.26" to "Neu AG", unit.titleAt("2020-01-01", employments) to unit.titleAt(today, employments))
+        assertEquals("Bis 28.12.26" to "Neu AG", titleAt(unit, "2020-01-01", employments) to titleAt(unit, today, employments))
         assertEquals("2026-12-29" to "2100-12-31", unit.rangeAt(today, employments))
     }
 
@@ -271,7 +279,7 @@ class OverviewTest {
         )
         val unit = PeriodUnit.EMPLOYMENT
         assertEquals("2026-12-28" to "2100-12-31", unit.rangeAt(today, schedule))
-        assertEquals("Ab 28.12.26" to "Alt", unit.titleAt(today, schedule) to unit.titleAt("2026-12-01", schedule))
+        assertEquals("Ab 28.12.26" to "Alt", titleAt(unit, today, schedule) to titleAt(unit, "2026-12-01", schedule))
         assertEquals("2026-12-27", unit.move(today, -1, today, schedule))
         assertEquals(today, unit.move("2026-12-27", 1, today, schedule))
 
@@ -295,22 +303,22 @@ class OverviewTest {
         )
         fun employment(date: String) = create(PeriodUnit.EMPLOYMENT, date)
         val old = employment("2026-12-28")
-        assertEquals("Bis 28.12.26" to null, old.title to old.subtitle)
+        assertEquals("Bis 28.12.26" to null, old.title.string to old.subtitle)
         assertEquals(14.0, old.overview.workedTime.roundedHours, 0.0)
         assertEquals(2.5, old.overview.overtimeHours, 0.0)
-        assertEquals(listOf("− Ausgezahlt: 3h 30m", "= Überstunden: 2h 30m"), old.overview.calculation.takeLast(2).map { "${it.label}: ${it.value}" })
+        assertEquals(listOf("− Ausgezahlt: 3h 30m", "= Überstunden: 2h 30m"), old.overview.calculationTexts.takeLast(2).map { "${it.label.string}: ${it.value}" })
         assertEquals(0.0, create(PeriodUnit.YEAR, "2026-12-28").overview.paidOutHours, 0.0)
         assertEquals(24.0, old.vacationAtEnd!!, 0.0)
-        assertEquals(listOf("Office" to 2), old.placeDays!!.map { it.name to it.days })
+        assertEquals(listOf("Office" to 2), old.placeDays!!.map { it.name.string to it.days })
 
         val new = employment("2027-01-10")
-        assertEquals("Neu AG" to "Ab 29.12.26", new.title to new.subtitle)
+        assertEquals("Neu AG" to "Ab 29.12.26", new.title.string to new.subtitle?.string)
         assertEquals(2.0, new.overview.vacationDays, 0.0)
         assertEquals(null, new.vacationAtEnd)
         assertEquals(0.0, new.overview.paidOutHours, 0.0)
-        assertEquals(listOf("Office" to 3, "Homeoffice" to 1), new.placeDays!!.map { it.name to it.days })
-        assertTrue("\nArbeitsorte:\n• Office: 3 Tage\n• Homeoffice: 1 Tag\n" in new.text)
-        assertTrue("Straßenstrecke" !in new.text)
+        assertEquals(listOf("Office" to 3, "Homeoffice" to 1), new.placeDays!!.map { it.name.string to it.days })
+        assertTrue("\nArbeitsorte:\n• Office: 3 Tage\n• Homeoffice: 1 Tag\n" in new.text.string)
+        assertTrue("Straßenstrecke" !in new.text.string)
     }
 
     @Test

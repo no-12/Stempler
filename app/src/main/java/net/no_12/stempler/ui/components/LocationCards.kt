@@ -8,10 +8,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import net.no_12.stempler.data.model.Coordinates
+import java.util.Locale
+import net.no_12.stempler.R
 import net.no_12.stempler.data.model.CommuteDistance
+import net.no_12.stempler.data.model.Coordinates
 import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.commuteDistance
@@ -19,10 +22,13 @@ import net.no_12.stempler.data.model.currentHome
 import net.no_12.stempler.data.model.distanceKmTo
 import net.no_12.stempler.data.model.findByTag
 import net.no_12.stempler.data.model.normalizeTagUid
+import net.no_12.stempler.ui.UiText
+import net.no_12.stempler.ui.asString
+import net.no_12.stempler.ui.label
+import net.no_12.stempler.ui.text
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.util.parseDecimal
-import java.util.Locale
 
 private fun WorkLocation.positionText(): String? =
     if (latitude != null && longitude != null) String.format(Locale.GERMAN, "%.4f, %.4f", latitude, longitude) else null
@@ -33,7 +39,7 @@ private fun WorkLocation.tagText(): String? = tagUid.takeIf { normalizeTagUid(it
 class LocationTagReader(
     val isReading: Boolean,
     val readUid: String?,
-    val start: () -> String?,
+    val start: () -> UiText?,
     val stop: () -> Unit
 )
 
@@ -56,7 +62,7 @@ fun LocationsCard(
     val (archived, active) = locations.partition { it.isArchived }
 
     SettingsListCard(
-        title = "Arbeitsorte",
+        title = stringResource(R.string.places),
         hint = null,
         onAdd = { editing = WorkLocation(name = "") },
         testTag = "locations_card",
@@ -66,7 +72,7 @@ fun LocationsCard(
             LocationRow(location, active, roadDistances, onEdit = { editing = location }) {
                 // The home can only be replaced
                 if (active.size > 1 && !location.isHome) {
-                    DeleteButton("${location.name} löschen", { deleting = location }, "delete_location_${location.id}")
+                    DeleteButton(stringResource(R.string.delete_named, location.name), { deleting = location }, "delete_location_${location.id}")
                 }
             }
         }
@@ -76,25 +82,25 @@ fun LocationsCard(
                 onClick = { showArchived = !showArchived },
                 modifier = Modifier.testTag("toggle_archived_locations")
             ) {
-                Text("${archived.size} archiviert – ${if (showArchived) "ausblenden" else "anzeigen"}")
+                Text(stringResource(if (showArchived) R.string.archived_hide else R.string.archived_show, archived.size))
             }
             if (showArchived) archived.forEach { location ->
                 LocationRow(location, active, roadDistances, onEdit = { editing = location }) {
                     TextButton(
                         onClick = { onRestore(location) },
                         modifier = Modifier.testTag("restore_location_${location.id}")
-                    ) { Text("Wiederherstellen") }
+                    ) { Text(stringResource(R.string.restore)) }
                 }
             }
         }
 
         HorizontalDivider()
         SwitchRow(
-            title = "Vor unbekanntem Arbeitsort warnen",
+            title = stringResource(R.string.warn_unknown_place),
             isChecked = showWarnings,
             onChange = onShowWarningsChange,
             testTag = "place_warnings_switch",
-            hint = "Ausgeschaltet steht „Arbeitsort unbekannt“ nur noch unauffällig am Eintrag und in der Übersicht."
+            hint = stringResource(R.string.warn_unknown_place_hint)
         )
     }
 
@@ -117,8 +123,8 @@ fun LocationsCard(
 
     deleting?.let { location ->
         DeleteSettingDialog(
-            title = "Arbeitsort löschen?",
-            text = "'${location.name}' ist dann nicht mehr auswählbar, der NFC-Chip wird entfernt. Gibt es schon Einträge dazu, wird der Arbeitsort archiviert und lässt sich wiederherstellen.",
+            title = stringResource(R.string.place_delete_title),
+            text = stringResource(R.string.place_delete_text, location.name),
             onConfirm = {
                 onDelete(location)
                 deleting = null
@@ -140,22 +146,22 @@ private fun LocationRow(
     val distance = active.currentHome()?.takeIf { !location.isHome }?.let { location.commuteDistance(it, roadDistances) }
     SettingsRow(
         title = location.name,
-        badge = "Zuhause".takeIf { location.isHome && !location.isArchived && location.name != it },
+        badge = stringResource(R.string.home).takeIf { location.isHome && !location.isArchived && location.name != it },
         summary = when {
-            location.isHome && location.isArchived -> "Früheres Zuhause"
-            distance != null -> "${distance.text} von Zuhause"
-            location.positionText() == null -> "Kein Standort"
-            location.isHome -> "Standort hinterlegt"
-            else -> "Standort hinterlegt, Zuhause fehlt noch"
+            location.isHome && location.isArchived -> stringResource(R.string.former_home)
+            distance != null -> stringResource(R.string.distance_from_home, distance.text.asString())
+            location.positionText() == null -> stringResource(R.string.no_position)
+            location.isHome -> stringResource(R.string.position_known)
+            else -> stringResource(R.string.position_known_no_home)
         },
         details = when {
-            location.isArchived -> "Archiviert"
-            location.tagText() != null -> "Mit NFC-Chip"
+            location.isArchived -> stringResource(R.string.archived)
+            location.tagText() != null -> stringResource(R.string.with_tag)
             else -> null
         },
         onEdit = onEdit,
         testTag = "location_${location.id}",
-        warning = "Wird beim Einstempeln nicht erkannt"
+        warning = stringResource(R.string.place_not_detected)
             .takeIf { LocalShowPlaceWarnings.current && !location.isArchived && location.positionText() == null },
         action = action
     )
@@ -182,7 +188,7 @@ private fun LocationDialog(
     }
     var draft by rememberSaveable { mutableStateOf(location) }
     var showPicker by rememberSaveable { mutableStateOf(false) }
-    var tagError by rememberSaveable { mutableStateOf<String?>(null) }
+    var tagError by rememberSaveable { mutableStateOf<UiText?>(null) }
 
     LaunchedEffect(tagReader.readUid) {
         tagReader.readUid?.let {
@@ -199,9 +205,9 @@ private fun LocationDialog(
     val isNameTaken = !location.isArchived && others.any { !(draft.isHome && it.isHome) && it.name.equals(draft.name.trim(), ignoreCase = true) }
 
     AppDialog(
-        title = if (location.id == 0L) "Neuer Arbeitsort" else "Arbeitsort bearbeiten",
+        title = if (location.id == 0L) stringResource(R.string.place_new) else stringResource(R.string.place_edit),
         onDismiss = onDismiss,
-        confirmText = "Speichern",
+        confirmText = stringResource(R.string.save),
         onConfirm = {
             val roadKm = if (draft.isHome) emptyMap() else roadTexts.mapValues { parseRoadKm(it.value) }
             onSave(draft.copy(name = draft.name.trim()), roadKm)
@@ -214,15 +220,15 @@ private fun LocationDialog(
         OutlinedTextField(
             value = draft.name,
             onValueChange = { draft = draft.copy(name = it) },
-            label = { Text("Name") },
+            label = { Text(stringResource(R.string.name)) },
             singleLine = true,
             isError = isNameTaken,
             supportingText = {
                 Text(
                     when {
-                        isNameTaken -> "Diesen Namen gibt es schon"
-                        location.id == 0L -> "Z. B. Zweigstelle oder Kunde X"
-                        else -> "Gilt auch für alle vorhandenen Einträge"
+                        isNameTaken -> stringResource(R.string.name_taken)
+                        location.id == 0L -> stringResource(R.string.place_name_hint)
+                        else -> stringResource(R.string.place_name_scope)
                     }
                 )
             },
@@ -235,36 +241,36 @@ private fun LocationDialog(
                     onCheckedChange = { draft = draft.copy(isHome = it) },
                     modifier = Modifier.testTag("location_home")
                 )
-                Text("Zuhause (keine Anreise)", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.place_is_home), style = MaterialTheme.typography.bodyMedium)
             }
             if (draft.isHome && currentHome != null) {
                 HintText(
-                    "Ersetzt '${currentHome.name}'. Das bisherige Zuhause wird archiviert und verliert seinen NFC-Chip, vorhandene Einträge bleiben gleich. Straßenstrecken ab dem neuen Zuhause trägst du bei den Arbeitsstätten ein.",
+                    stringResource(R.string.place_replaces_home, currentHome.name),
                     modifier = Modifier.testTag("location_replaces_home")
                 )
             }
         }
 
-        Text("Standort", style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.position), style = MaterialTheme.typography.labelMedium)
         Text(
-            draft.positionText() ?: "Kein Standort",
+            draft.positionText() ?: stringResource(R.string.no_position),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag("location_position")
         )
         if (location.id != 0L) {
             HintText(
-                "Eine Änderung gilt auch für vorhandene Einträge. Nach einem Umzug lege den Ort neu an und lösche diesen, vorhandene Einträge behalten ihn." +
-                    (if (location.isHome) " Eingetragene Straßenstrecken bleiben gleich." else " War er deine erste Tätigkeitsstätte, lege auch bei „Arbeitszeit“ einen neuen Zeitraum an.")
+                stringResource(R.string.place_move_hint) + " " +
+                    stringResource(if (location.isHome) R.string.place_move_hint_home else R.string.place_move_hint_primary)
             )
         }
         OutlinedButton(
             onClick = { showPicker = true },
             modifier = Modifier.testTag("location_set_position")
-        ) { Text(if (draft.positionText() == null) "Standort festlegen" else "Standort ändern") }
+        ) { Text(if (draft.positionText() == null) stringResource(R.string.position_set) else stringResource(R.string.position_change)) }
 
         if (!draft.isHome && roadHomes.isNotEmpty()) {
-            Text("Straßenstrecke", style = MaterialTheme.typography.labelMedium)
-            HintText("Kürzeste Straßenverbindung, einfache Fahrt. Ohne Angabe zeigt die App die Luftlinie.")
+            Text(stringResource(R.string.road_distance), style = MaterialTheme.typography.labelMedium)
+            HintText(stringResource(R.string.road_distance_hint))
             roadHomes.forEach { home ->
                 RoadDistanceField(
                     home = home,
@@ -276,28 +282,28 @@ private fun LocationDialog(
         }
 
         if (!location.isArchived) {
-            Text("NFC-Chip", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.nfc_tag), style = MaterialTheme.typography.labelMedium)
             Text(
-                if (tagReader.isReading) "Chip ans Handy halten …" else draft.tagText() ?: "Kein Chip",
+                if (tagReader.isReading) stringResource(R.string.tag_reading) else draft.tagText() ?: stringResource(R.string.tag_none),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag("location_tag")
             )
             others.findByTag(draft.tagUid)?.let {
-                HintText("Gehört bisher zu '${it.name}' und zieht beim Speichern hierher um.")
+                HintText(stringResource(R.string.tag_moves, it.name))
             }
-            tagError?.let { ErrorText(it) }
+            tagError?.let { ErrorText(it.asString()) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = {
                         if (tagReader.isReading) tagReader.stop() else tagError = tagReader.start()
                     },
                     modifier = Modifier.testTag("location_read_tag")
-                ) { Text(if (tagReader.isReading) "Nicht einlesen" else "Chip einlesen") }
+                ) { Text(if (tagReader.isReading) stringResource(R.string.tag_stop_reading) else stringResource(R.string.tag_read)) }
                 if (draft.tagText() != null && !tagReader.isReading) {
                     OutlinedButton(
                         onClick = { draft = draft.copy(tagUid = "") },
                         modifier = Modifier.testTag("location_remove_tag")
-                    ) { Text("Entfernen") }
+                    ) { Text(stringResource(R.string.remove)) }
                 }
             }
         }
@@ -324,17 +330,17 @@ private fun parseRoadKm(text: String): Double? = parseDecimal(text)?.takeIf { it
 private fun RoadDistanceField(home: WorkLocation, text: String, straightLineKm: Double?, onChange: (String) -> Unit) {
     val km = parseRoadKm(text)
     val isInvalid = text.isNotBlank() && km == null
-    val straightLine = straightLineKm?.let { CommuteDistance(it, isRoad = false).text }
+    val straightLine = straightLineKm?.let { CommuteDistance(it, isRoad = false).text.asString() }
     val hint = when {
-        isInvalid -> "Bitte Kilometer eingeben, z. B. 23,4"
-        km != null && straightLineKm != null && km < straightLineKm -> "Kürzer als die $straightLine, bitte prüfen"
+        isInvalid -> stringResource(R.string.km_error)
+        km != null && straightLine != null && km < straightLineKm -> stringResource(R.string.km_too_short, straightLine)
         else -> straightLine
     }
     OutlinedTextField(
         value = text,
         onValueChange = onChange,
-        label = { Text("Ab ${home.label}") },
-        suffix = { Text("km") },
+        label = { Text(stringResource(R.string.from_place_label, home.label.asString())) },
+        suffix = { Text(stringResource(R.string.km_unit)) },
         singleLine = true,
         isError = isInvalid,
         supportingText = hint?.let { { Text(it) } },
