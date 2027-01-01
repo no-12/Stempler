@@ -1,5 +1,7 @@
 package net.no_12.stempler.ui.screens
 
+import net.no_12.stempler.domain.VacationAccount
+import net.no_12.stempler.domain.CalculationLine
 import net.no_12.stempler.ui.components.ChoiceRow
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -30,10 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import net.no_12.stempler.ui.components.KpiCard
 import net.no_12.stempler.data.model.RoundingMode
-import net.no_12.stempler.domain.Overview
 import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
-import net.no_12.stempler.ui.components.changeNote
 import net.no_12.stempler.ui.components.PeriodJump
 import net.no_12.stempler.ui.components.PeriodSwitcher
 import net.no_12.stempler.ui.components.PlaceDaysCard
@@ -143,6 +143,7 @@ private fun KeyFigures(report: PeriodReport) {
     val overtime = overview.overtimeHours
     val account = report.vacation
     var showCalculation by rememberSaveable { mutableStateOf(false) }
+    var showVacation by rememberSaveable { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         KpiRow { modifier ->
@@ -175,16 +176,10 @@ private fun KeyFigures(report: PeriodReport) {
                     .copy(alpha = 0.5f),
                 modifier = modifier.testTag("kpi_overtime"),
                 onClick = { showCalculation = !showCalculation },
-                trailing = {
-                    Icon(
-                        if (showCalculation) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (showCalculation) "Rechnung ausblenden" else "Rechnung einblenden",
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                trailing = { ExpandIcon(showCalculation) }
             )
         }
-        if (showCalculation) CalculationCard(overview)
+        if (showCalculation) CalculationCard(overview.calculation, "overtime_calculation")
         KpiRow { modifier ->
             KpiCard(
                 label = "Krankheit",
@@ -208,9 +203,12 @@ private fun KeyFigures(report: PeriodReport) {
                     },
                     account.changeNote()
                 ),
-                modifier = modifier.testTag("kpi_vacation_days")
+                modifier = modifier.testTag("kpi_vacation_days"),
+                onClick = { showVacation = !showVacation },
+                trailing = { ExpandIcon(showVacation) }
             )
         }
+        if (showVacation) CalculationCard(account.calculation, "vacation_calculation", title = "Urlaubstage ${account.year}")
     }
 }
 
@@ -220,9 +218,16 @@ private fun roundingText(modes: Set<RoundingMode>): String {
 }
 
 @Composable
-private fun CalculationCard(overview: Overview) {
-    AppCard(modifier = Modifier.testTag("overtime_calculation"), isCompact = true, spacing = 4.dp) {
-        val lines = overview.calculation
+private fun ExpandIcon(isExpanded: Boolean) = Icon(
+    if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+    contentDescription = if (isExpanded) "Rechnung ausblenden" else "Rechnung einblenden",
+    modifier = Modifier.size(20.dp)
+)
+
+@Composable
+private fun CalculationCard(lines: List<CalculationLine>, testTag: String, title: String? = null) {
+    AppCard(modifier = Modifier.testTag(testTag), isCompact = true, spacing = 4.dp) {
+        title?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
         lines.forEachIndexed { index, line ->
             val isResult = index == lines.lastIndex
             if (isResult) HorizontalDivider()
@@ -236,6 +241,11 @@ private fun CalculationCard(overview: Overview) {
             }
         }
     }
+}
+
+/** Null unless days are lost at a future change of employer. */
+private fun VacationAccount.changeNote(): String? = employerChange?.takeIf { openUntilChange > 0 }?.let {
+    "davon ${TimeUtils.formatDays(openUntilChange)} nur vor dem Arbeitgeberwechsel am ${TimeUtils.formatDayAndMonth(it)}"
 }
 
 @Composable

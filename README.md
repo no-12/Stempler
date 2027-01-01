@@ -32,7 +32,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - „Weg weicht ab“ für Tage ohne normalen Hin- und Rückweg: nur Hinweg, nur Rückweg oder kein Weg ab Zuhause.
 
 **Übersicht** (Woche, Monat, Jahr und Gesamt, blättern per Pfeil oder Wischen, Tippen auf den Titel springt zu jedem Jahr und Monat, „Heute“ führt zurück)
-- Arbeitszeit, Überstunden, Urlaub und Krankheit, in der Woche auch jeder einzelne Tag. Tippen auf „Überstunden“ zeigt die Rechnung.
+- Arbeitszeit, Überstunden, Urlaub und Krankheit, in der Woche auch jeder einzelne Tag. Tippen auf „Überstunden“ oder „Urlaub“ zeigt die Rechnung, beim Urlaub für das ganze Jahr mit Übertrag, Verfall und Korrekturen.
 - „Gesamt“ fasst alle Zeiträume bei einem Arbeitgeber zusammen, mit dem Resturlaub am Ende und den Tagen je Arbeitsort.
 - Karte „Arbeitsorte & Steuererklärung“: Tage und Anteil je Arbeitsort mit den Angaben für die Steuer, siehe unten.
 - Bericht zum Teilen als Text.
@@ -42,7 +42,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Ein Zeitraum endet mit dem nächsten oder an einem festen Tag. Danach gibt es kein Soll und keinen Urlaub.
 - Ein Zeitraum kann einen Namen haben und als „Neuer Arbeitgeber“ markiert sein. Dann beginnt der Resturlaub an diesem Tag bei null.
 - Ausgezahlte Überstunden trägt man beim Zeitraum ein. Sie werden nur in der Übersicht unter „Gesamt“ und auf der Stempeluhr abgezogen, Woche, Monat und Jahr zeigen die geleisteten Überstunden.
-- Urlaubsanspruch je Jahr, monatsweise berechnet, mit automatischem Übertrag. Zu viel genommener Urlaub wird im Folgejahr abgezogen, aber nicht beim nächsten Arbeitgeber. Zusatztage trägt man beim Zeitraum für einzelne Jahre ein.
+- Der Urlaubsanspruch je Jahr wird monatsweise berechnet, mit automatischem Übertrag. Zu viel genommener Urlaub wird im Folgejahr abgezogen, aber nicht beim nächsten Arbeitgeber. Zusatztage trägt man beim Zeitraum für einzelne Jahre ein.
 - Urlaub und Sonderurlaub gibt es auch für halbe Tage, Krankheit nur für ganze.
 - Krankheit und Sonderurlaub im Urlaub verbrauchen keinen Urlaub. Dafür trägt man sie zusätzlich zum Urlaub ein.
 - Arbeitsorte mit Standort, NFC-Chip und Straßenstrecke ab Zuhause. Es gibt genau ein aktives Zuhause, frühere Orte bleiben archiviert.

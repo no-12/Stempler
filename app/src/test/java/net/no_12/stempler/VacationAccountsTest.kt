@@ -1,5 +1,6 @@
 package net.no_12.stempler
 
+import net.no_12.stempler.domain.VacationAccount
 import net.no_12.stempler.domain.AbsenceInput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,6 +30,29 @@ class VacationAccountsTest {
         extra: List<VacationAdjustment> = emptyList(),
         firstYear: Int? = 2025
     ) = VacationAccounts(WorkSchedule(listOf(WorkPeriod(leftoverExpiry = expiry))), extra, absences, firstYear, today)
+
+    @Test
+    fun `the calculation explains the days left`() {
+        fun lines(account: VacationAccount) = account.calculation.map { "${it.label}: ${it.value}" }
+        val taken = vacation("2025-06-02", "2025-06-06") + vacation("2026-02-02", "2026-02-06")
+        assertEquals(
+            listOf("Aus Arbeitszeit: 30", "+ Resturlaub 2025: 25", "− Verfallen am 31.03.: 20", "− Genommen oder geplant: 5", "= Rest: 30"),
+            lines(accounts(taken, "2026-12-29").of(2026))
+        )
+        assertEquals(
+            listOf("Aus Arbeitszeit: 30", "+ Resturlaub 2026 (voraussichtlich): 30", "− Genommen oder geplant: 0", "= Rest: 60"),
+            lines(accounts(taken, "2026-12-29").of(2027))
+        )
+        val corrected = listOf(VacationAdjustment(0, 2025, -40.0), VacationAdjustment(0, 2026, -25.5))
+        assertEquals(
+            listOf("Aus Arbeitszeit: 30", "− 2025 zu viel genommen: 10", "− Urlaubskorrektur: 25,5", "− Genommen oder geplant: 0", "= Zu viel genommen: 5,5"),
+            lines(accounts(emptyList(), "2026-12-29", extra = corrected).of(2026))
+        )
+        assertEquals(
+            listOf("Aus Arbeitszeit: 30", "+ Resturlaub 2025: 5", "− Verfallen am 28.02.: 5", "− Verloren beim Arbeitgeberwechsel: 5", "− Genommen oder geplant: 0", "= Rest: 25"),
+            lines(afterChange("2026-03-01", year2025).of(2026))
+        )
+    }
 
     @Test
     fun `the preview of an absence is what it changes`() {
@@ -187,7 +211,7 @@ class VacationAccountsTest {
         val old = WorkPeriod(1, leftoverExpiry = null)
         fun remaining(next: WorkPeriod, extraFor: Long = 2) = VacationAccounts(
             WorkSchedule(listOf(old, next)), listOf(VacationAdjustment(extraFor, 2026, 1.0)), year2025 + vacation("2026-02-02", "2026-02-06") + vacation("2026-06-08"), 2025, "2026-12-29"
-        ).remainingAtEnd(old)
+        ).accountAtEnd(old).remaining
         assertEquals(5.0, remaining(WorkPeriod(2, validFrom = "2026-03-01", isNewEmployer = true)), 0.0)
         assertEquals(6.0, remaining(WorkPeriod(2, validFrom = "2026-03-01", isNewEmployer = true), extraFor = 1), 0.0)
         assertEquals(6.0, remaining(WorkPeriod(2, validFrom = "2026-03-01"), extraFor = 1), 0.0)

@@ -14,7 +14,7 @@ data class DayHours(val day: CalendarDay, val workedHours: Double, val targetHou
 data class PlaceDays(val name: String, val days: Int)
 
 /**
- * @property vacationAtEnd only for a former employer
+ * @property isOver for a former employer, [vacation] is what was left at the end
  * @property placeDays only for a whole employment, the details for the tax return apply to a year
  */
 data class PeriodReport(
@@ -22,7 +22,7 @@ data class PeriodReport(
     val subtitle: String?,
     val overview: Overview,
     val vacation: VacationAccount,
-    val vacationAtEnd: Double?,
+    val isOver: Boolean,
     val roundingModes: Set<RoundingMode>,
     val weekDays: List<DayHours>,
     val commutes: List<CommuteSummary>,
@@ -31,6 +31,8 @@ data class PeriodReport(
     val hasPrimaryWorkplace: Boolean,
     val placeDays: List<PlaceDays>?
 ) {
+    val vacationAtEnd: Double? get() = vacation.remaining.takeIf { isOver }
+
     val text: String
         get() = buildString {
             appendLine("=== STEMPLER BERICHT ===")
@@ -84,6 +86,7 @@ data class PeriodReport(
             val isWeek = unit == PeriodUnit.WEEK
             val employment = if (unit == PeriodUnit.PROFILE) schedule.employmentAt(date) else null
             val (from, to) = if (employment == null) range else range.limitedTo(sessions.map { it.date } + absences.map { it.date } + today)
+            val isOver = employment != null && range.second < today
             val commutes = Commutes.summarize(sessions, locations, roadDistances, schedule, from, to)
             val homeOffice = HomeOffice.summarize(sessions, locations, schedule, from, to, now)
             return PeriodReport(
@@ -95,8 +98,8 @@ data class PeriodReport(
                 },
                 overview = Overview.calculate(sessions, absences, schedule, from, to, today, now)
                     .copy(paidOutHours = employment.orEmpty().sumOf { it.paidOutHours }),
-                vacation = vacationAccounts.of(Dates.yearOf(date)),
-                vacationAtEnd = employment?.takeIf { range.second < today }?.let { vacationAccounts.remainingAtEnd(it.last()) },
+                vacation = if (employment != null && isOver) vacationAccounts.accountAtEnd(employment.last()) else vacationAccounts.of(Dates.yearOf(date)),
+                isOver = isOver,
                 roundingModes = schedule.roundingModes(from, to),
                 weekDays = if (isWeek) dayHours(sessions, absences, schedule, from, to, now) else emptyList(),
                 commutes = commutes,
