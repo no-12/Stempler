@@ -22,10 +22,8 @@ import net.no_12.stempler.R
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.registeredTags
-import net.no_12.stempler.domain.Totals
 import net.no_12.stempler.domain.netMinutes
 import net.no_12.stempler.domain.workedTime
-import net.no_12.stempler.ui.asString
 import net.no_12.stempler.ui.components.AbsenceCard
 import net.no_12.stempler.ui.components.AppCard
 import net.no_12.stempler.ui.components.BackupWarningCard
@@ -40,7 +38,6 @@ import net.no_12.stempler.ui.components.UnknownPlaceCard
 import net.no_12.stempler.ui.components.WorkSessionCard
 import net.no_12.stempler.ui.components.rememberEntryEditState
 import net.no_12.stempler.ui.components.rememberWithLocationPermission
-import net.no_12.stempler.ui.daysText
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 import net.no_12.stempler.util.TimeUtils
 
@@ -208,26 +205,6 @@ private fun TodaySummaryCard(state: TimeTrackingUiState, workedMinutes: Int) {
         if (state.creditedMinutes > 0) {
             HintText(stringResource(R.string.credited_absence, TimeUtils.formatDuration(state.creditedMinutes)), Modifier.testTag("credited_today"))
         }
-        state.totals?.let { TotalsRow(it) }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TotalsRow(totals: Totals) {
-    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.testTag("totals")
-    ) {
-        totals.overtimeHours?.let {
-            SummaryValue(
-                stringResource(R.string.total_overtime), TimeUtils.formatSignedDuration(it),
-                color = if (it < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
-            )
-        }
-        SummaryValue(stringResource(R.string.leftover_vacation), daysText(totals.vacationDays).asString())
     }
 }
 

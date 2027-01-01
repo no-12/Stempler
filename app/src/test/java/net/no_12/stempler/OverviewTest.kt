@@ -37,7 +37,6 @@ import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.domain.Overview
 import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
-import net.no_12.stempler.domain.Totals
 import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.domain.WorkedTime
@@ -286,10 +285,6 @@ class OverviewTest {
         val accounts = VacationAccounts(schedule, emptyList(), absences, 2026, today)
         val report = PeriodReport.create(unit, today, today, 0, schedule, accounts, sessions, absences, emptyList(), emptyList())
         assertEquals(1.5, report.overview.paidOutHours, 0.0)
-        val totals = Totals.calculate(sessions, absences, schedule, accounts, today, 0)!!
-        assertEquals(report.overview.overtimeHours, totals.overtimeHours!!, 0.0)
-        assertEquals(accounts.of(2027).remaining, totals.vacationDays, 0.0)
-        assertEquals(null, Totals.calculate(emptyList(), emptyList(), schedule, accounts, today, 0))
     }
 
     @Test

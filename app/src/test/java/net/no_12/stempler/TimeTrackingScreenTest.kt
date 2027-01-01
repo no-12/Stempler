@@ -27,7 +27,6 @@ import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
-import net.no_12.stempler.domain.Totals
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.location.DevicePlace
 import net.no_12.stempler.ui.screens.TimeTrackingScreen
@@ -95,7 +94,7 @@ class TimeTrackingScreenTest {
     }
 
     @Test
-    fun `the button stays in place and totals are shown once something is recorded`() {
+    fun `the button stays in place when warnings appear`() {
         val estimated = WorkSession(1, "2026-09-21", 0, 3_600_000L, isEndEstimated = true)
         var state by mutableStateOf(TimeTrackingUiState("2026-09-22"))
         compose.setContent {
@@ -103,15 +102,10 @@ class TimeTrackingScreenTest {
         }
         fun top() = compose.onNodeWithTag("start_work_button").getUnclippedBoundsInRoot().top
         val before = top()
-        compose.onNodeWithTag("totals").assertDoesNotExist()
         state = state.copy(
-            sessions = listOf(estimated), uncheckedSessions = listOf(estimated), backupFailure = AutoBackupFailure.NOT_WRITTEN, totals = Totals(-1.5, 12.5)
+            sessions = listOf(estimated), uncheckedSessions = listOf(estimated), backupFailure = AutoBackupFailure.NOT_WRITTEN
         )
         assertEquals(before, top())
-        compose.onNodeWithTag("time_tracking_screen").performScrollToNode(hasTestTag("totals"))
-        fun total(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("totals")))
-        total("Überstunden gesamt").assertTextEquals("Überstunden gesamt", "−1h 30m")
-        total("Resturlaub").assertTextEquals("Resturlaub", "12,5 Tage")
     }
 
     @Test

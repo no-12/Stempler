@@ -148,8 +148,6 @@
     <string name="no_work_day">Heute ist kein Arbeitstag.</string>
     <string name="target_reached_at">Soll erreicht um %1$s Uhr</string>
     <string name="credited_absence">davon Abwesenheit: %1$s</string>
-    <string name="total_overtime">Überstunden gesamt</string>
-    <string name="leftover_vacation">Resturlaub</string>
     <string name="no_entries_today">Noch keine Arbeitszeiten heute</string>
     <string name="no_entries_hint_tag">Tippe auf \'Einstempeln\' oder halte deinen NFC-Chip ans Handy.</string>
     <string name="no_entries_hint">Tippe auf \'Einstempeln\'.</string>
