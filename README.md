@@ -171,4 +171,6 @@ Jede Änderung an den Entities in `data/model` braucht:
 3. die beim Bauen erzeugte Schemadatei aus `app/schemas` im Commit
 4. bei einer neuen Tabelle auch `BackupData`, `BackupDao` und `SqlDump.TABLES`, sonst fehlt sie in der Datensicherung
 
-Gezählt wird ab Version 1. Vorabversionen aus der Entwicklung (Datenbankversion 2 bis 18) haben eine andere App-ID. Stempler ist für Android deshalb kein Update, sondern eine neue App: Sie wird daneben installiert und startet leer. Die alten Daten lassen sich nicht übernehmen. Fehlt nach einer Änderung die Migration, startet die App nach dem Update nicht. Das ist Absicht, damit keine Arbeitszeiten gelöscht werden.
+Gezählt wird ab Version 1. Die Zwischenstände 2 bis 7 gab es nur in Testversionen, ihre Migrationen sind zu einer von 1 auf 8 zusammengefasst. Datenbanken und Sicherungen mit diesen Ständen lassen sich nicht mehr öffnen.
+
+Vorabversionen aus der Entwicklung (Datenbankversion 2 bis 18) haben eine andere App-ID. Stempler ist für Android deshalb kein Update, sondern eine neue App: Sie wird daneben installiert und startet leer. Die alten Daten lassen sich nicht übernehmen. Fehlt nach einer Änderung die Migration, startet die App nach dem Update nicht. Das ist Absicht, damit keine Arbeitszeiten gelöscht werden.
