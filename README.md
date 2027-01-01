@@ -115,11 +115,36 @@ Danach:
 ./gradlew :app:lintDebug
 ```
 
-Der Release-Build ist verkleinert (R8). Er braucht einen eigenen Schlüssel, siehe `signingConfigs` in `app/build.gradle.kts`.
+Der Release-Build ist verkleinert (R8). Er braucht einen eigenen Schlüssel, siehe [Veröffentlichen](#veröffentlichen).
 
 Bei jedem Push baut GitHub Actions die App, führt Tests und Lint aus und verkleinert den Code wie im Release. Dabei wird auch geprüft, ob die Schemadateien der Datenbank eingecheckt sind.
 
 Eine App lässt sich nur aktualisieren, wenn der Schlüssel gleich bleibt. Mit einem neuen `debug.keystore` muss eine vorhandene Installation vorher deinstalliert werden, dabei gehen die Daten verloren.
+
+## Veröffentlichen
+
+Den Upload-Schlüssel einmalig erzeugen. Datei und Passwort außerhalb des Projekts sichern, nie einchecken. Beide Passwörter müssen gleich sein:
+
+```sh
+keytool -genkeypair -keystore my-upload-key.jks -storetype PKCS12 -alias upload \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Stempler"
+base64 -w0 my-upload-key.jks   # macOS: base64 -i my-upload-key.jks
+```
+
+In GitHub unter „Settings → Secrets and variables → Actions“ anlegen:
+
+| Secret | Inhalt |
+|---|---|
+| `UPLOAD_KEYSTORE_BASE64` | Ausgabe von `base64` |
+| `UPLOAD_KEYSTORE_PASSWORD` | Passwort des Schlüssels |
+
+Danach baut „Actions → Release → Run workflow“ nach allen Tests ein signiertes App-Bundle (`.aab`). Es hängt als Datei am Lauf und wird in der Play Console hochgeladen. GitHub bietet den Workflow erst an, wenn er auf `main` liegt.
+
+Der `versionCode` ist die Nummer des Laufs und steigt so von selbst. „Re-run“ behält die Nummer. Wurde sie schon hochgeladen, einen neuen Lauf starten. Der sichtbare `versionName` steht in `app/build.gradle.kts`.
+
+Die Datenschutzerklärung liegt in `docs/datenschutz.html`. Google Play braucht sie unter einer öffentlichen Adresse. Ändert sich, welche Daten die App speichert oder überträgt, muss auch sie angepasst werden.
+
+Die Version aus dem Play Store hat einen anderen Schlüssel als ein Debug-Build. Vor dem Wechsel die Daten exportieren, die alte App deinstallieren und die Daten danach importieren.
 
 ## Texte
 
