@@ -69,6 +69,8 @@ class WorkDatabaseMigrationTest {
     private fun absence(id: Int, from: String, to: String, type: String = "URLAUB", half: Int = 0, notes: String = "") =
         "INSERT INTO absences VALUES ($id, '$from', '$to', '$type', $half, '$notes')"
 
+    private fun location(id: Int, isHome: Int) = "INSERT INTO work_locations VALUES ($id, 'L$id', 50.0, 8.0, $isHome, '', 0)"
+
     @Test
     fun `an absence becomes one entry for every day`() {
         create(
@@ -106,10 +108,9 @@ class WorkDatabaseMigrationTest {
     }
 
     @Test
-    fun `sessions keep everything when their location may be unknown`() {
-        fun location(id: Int, isHome: Int) = "INSERT INTO work_locations VALUES ($id, 'L$id', 50.0, 8.0, $isHome, '', 0)"
+    fun `sessions keep everything and their pauses become seconds`() {
         create(
-            2, location(1, 1), location(2, 0),
+            1, location(1, 1), location(2, 0),
             "INSERT INTO work_sessions VALUES (3, '2026-06-01', 10, 20, 30, 40, 2, 'Auto', 'It''s ä', '04:5B', 1, 'RETURN', 1)",
             "INSERT INTO work_sessions VALUES (7, '2026-06-02', 50, NULL, 0, NULL, 1, NULL, '', NULL, NULL, NULL, 0)"
         )
@@ -131,29 +132,8 @@ class WorkDatabaseMigrationTest {
     }
 
     @Test
-    fun `pauses become seconds and nothing else changes`() {
-        create(
-            3, "INSERT INTO work_locations VALUES (1, 'L1', 50.0, 8.0, 1, '', 0)", "INSERT INTO work_locations VALUES (2, 'L2', 50.0, 8.0, 0, '', 0)",
-            "INSERT INTO work_sessions VALUES (3, '2026-06-01', 10, 20, 45, 40, 2, 'Auto', 'x', '04:5B', 1, 'RETURN', 1)",
-            "INSERT INTO work_sessions VALUES (7, '2026-06-02', 50, NULL, 0, NULL, NULL, NULL, '', NULL, NULL, NULL, 0)"
-        )
-        val db = WorkDatabase.buildDatabase(context, name)
-        try {
-            assertEquals(
-                listOf(
-                    WorkSession(3, "2026-06-01", 10, 20, 45 * 60, 40, 2, Transport.CAR, "x", "04:5B", 1, CommuteTrips.RETURN, true),
-                    WorkSession(7, "2026-06-02", 50)
-                ),
-                runBlocking { db.backupDao().readAll().sessions }
-            )
-        } finally {
-            db.close()
-        }
-    }
-
-    @Test
     fun `periods get an empty name, no change of employer, no end and no payout`() {
-        create(4, period(1, null, "1,2"), period(2, "2026-03-01", "1,2,3"))
+        create(1, period(1, null, "1,2"), period(2, "2026-03-01", "1,2,3"))
         val db = WorkDatabase.buildDatabase(context, name)
         try {
             val periods = runBlocking { db.backupDao().readAll().periods }
@@ -169,7 +149,7 @@ class WorkDatabaseMigrationTest {
     @Test
     fun `extra vacation moves to the last period of its year`() {
         create(
-            6, period(1, "2024-06-01", "1,2"), period(2, "2026-03-01", "1,2,3"),
+            1, period(1, "2024-06-01", "1,2"), period(2, "2026-03-01", "1,2,3"),
             "INSERT INTO vacation_adjustments VALUES (2023, 9.0), (2025, -1.5), (2026, 2.0), (2027, 3.0)"
         )
         val db = WorkDatabase.buildDatabase(context, name)
@@ -185,7 +165,7 @@ class WorkDatabaseMigrationTest {
 
     @Test
     fun `an invalid pause of a backup stays invalid for its check`() {
-        create(3, "INSERT INTO work_sessions VALUES (7, '2026-06-02', 50, NULL, 'abc', NULL, NULL, NULL, '', NULL, NULL, NULL, 0)")
+        create(1, "INSERT INTO work_sessions VALUES (7, '2026-06-02', 50, NULL, 'abc', NULL, 1, NULL, '', NULL, NULL, NULL, 0)", location(1, 1))
         val db = WorkDatabase.buildDatabase(context, name)
         try {
             val error = assertThrows(InvalidBackupException::class.java) { runBlocking(Dispatchers.IO) { checkRawValues(db) } }
