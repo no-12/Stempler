@@ -46,7 +46,7 @@ fun WeekDaysCard(days: List<DayHours>) {
                         drawStopIndicator = {}
                     )
                     Text(
-                        if (isWorked) TimeUtils.formatDecimalHours(worked) else "–",
+                        if (isWorked) TimeUtils.formatDuration(worked) else "–",
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.End,
                         modifier = Modifier.widthIn(min = 60.dp)

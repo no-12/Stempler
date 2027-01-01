@@ -52,12 +52,13 @@ object TimeUtils {
         return "${hours}h ${mins.toString().padStart(2, '0')}m"
     }
 
-    /** E.g. "+2h 30m" */
-    fun formatSignedDuration(hours: Double): String {
+    fun formatDuration(hours: Double): String {
         val minutes = (hours * 60).roundToInt()
-        val sign = if (minutes > 0) "+" else if (minutes < 0) "−" else ""
-        return sign + formatDuration(abs(minutes))
+        return (if (minutes < 0) "−" else "") + formatDuration(abs(minutes))
     }
+
+    /** E.g. "+2h 30m" */
+    fun formatSignedDuration(hours: Double): String = (if (hours * 60 >= 0.5) "+" else "") + formatDuration(hours)
 
     /** "30" or "4:50" */
     fun formatPause(seconds: Int): String =
@@ -72,12 +73,6 @@ object TimeUtils {
 
     private fun formatDecimal(value: Double, maxDecimals: Int): String =
         DecimalFormat("0." + "#".repeat(maxDecimals), DecimalFormatSymbols(Locale.GERMAN)).format(value)
-
-    fun formatDecimalHours(hours: Double): String {
-        return String.format(Locale.GERMAN, "%.2f h", hours)
-    }
-
-    fun formatSignedHours(hours: Double): String = (if (hours > 0) "+" else "") + formatDecimalHours(hours)
 
     fun parseWorkDaysCsv(csv: String): Set<Int> {
         return csv.split(",")

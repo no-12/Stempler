@@ -1,5 +1,7 @@
 package net.no_12.stempler.ui.components
 
+import net.no_12.stempler.ui.SettingsPage
+import net.no_12.stempler.ui.LocalOpenSettings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -46,7 +48,11 @@ fun WarningIcon(size: Dp, modifier: Modifier = Modifier) = Icon(
 )
 
 @Composable
-fun UnknownPlace(modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.titleSmall) {
+fun UnknownPlace(
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleSmall,
+    text: String = UNKNOWN_PLACE
+) {
     val isWarning = LocalShowPlaceWarnings.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -55,7 +61,7 @@ fun UnknownPlace(modifier: Modifier = Modifier, style: TextStyle = MaterialTheme
     ) {
         if (isWarning) WarningIcon(16.dp)
         Text(
-            UNKNOWN_PLACE,
+            text,
             style = style,
             fontWeight = if (isWarning) FontWeight.Bold else null,
             color = if (isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
@@ -64,11 +70,12 @@ fun UnknownPlace(modifier: Modifier = Modifier, style: TextStyle = MaterialTheme
 }
 
 @Composable
-fun BackupWarningCard(failure: String) = WarningCard(
-    testTag = "backup_warning_card",
-    title = "Seit Tagen keine Sicherung",
-    text = "$failure Das geht in den Einstellungen unter „Datensicherung“."
-)
+fun BackupWarningCard(failure: String) {
+    val openSettings = LocalOpenSettings.current
+    WarningCard(testTag = "backup_warning_card", title = "Seit Tagen keine Sicherung", text = failure) {
+        Button(onClick = { openSettings(SettingsPage.BACKUP) }, modifier = Modifier.testTag("open_backup")) { Text("Zur Datensicherung") }
+    }
+}
 
 @Composable
 fun UnknownPlaceCard(sessions: List<WorkSession>, onChoose: (WorkSession) -> Unit) {

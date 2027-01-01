@@ -249,7 +249,7 @@ class ProfileScreenTest {
 
         schedule = WorkSchedule(listOf(full, saved))
         scrollTo("period_2")
-        compose.onNodeWithText("Ausgezahlt: 12,50 h", substring = true).assertExists()
+        compose.onNodeWithText("Ausgezahlt: 12h 30m", substring = true).assertExists()
         scrollTo("add_period_button").performClick()
         compose.onNodeWithTag("period_paid_out").performScrollTo().assert(hasText("12,5").not())
         compose.onNodeWithText("Abbrechen").performClick()

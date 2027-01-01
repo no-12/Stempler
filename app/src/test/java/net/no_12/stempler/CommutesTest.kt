@@ -84,7 +84,7 @@ class CommutesTest {
         compose.onNodeWithText("23 km").assertExists()
         compose.onNodeWithText("3 Tage").assertExists()
         compose.onNodeWithText("Strecke fehlt").assertExists()
-        compose.onNodeWithText("Fehlende Strecken trägst du in den Einstellungen", substring = true).assertExists()
+        compose.onNodeWithTag("open_road_distances").assertExists()
         compose.onNodeWithTag("primary_workplace_hint").assertDoesNotExist()
     }
 

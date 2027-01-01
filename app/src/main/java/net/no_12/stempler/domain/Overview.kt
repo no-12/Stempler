@@ -6,7 +6,7 @@ import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.TimeUtils
 
 data class CalculationLine(val label: String, val hours: Double) {
-    val value: String get() = TimeUtils.formatDecimalHours(hours)
+    val value: String get() = TimeUtils.formatDuration(hours)
 }
 
 /** @property paidOutHours only for a whole employment. Weeks, months and years show the overtime as it was worked. */

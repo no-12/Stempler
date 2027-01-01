@@ -157,6 +157,15 @@ class MainAppTest {
         compose.onNodeWithTag("locations_card").assertExists()
     }
 
+    @Test
+    fun `hints lead to the settings they are about`() {
+        waitFor("detection_hint")
+        compose.onNodeWithTag("detection_hint").performClick()
+        waitFor("locations_card")
+        compose.onNodeWithTag("settings_back").performClick()
+        compose.onNodeWithTag("settings_PLACES").assertExists()
+    }
+
     private fun rotate() {
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()

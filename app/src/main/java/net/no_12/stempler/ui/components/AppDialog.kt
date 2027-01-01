@@ -1,5 +1,9 @@
 package net.no_12.stempler.ui.components
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import android.view.WindowManager
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,7 +25,37 @@ import androidx.compose.ui.window.DialogWindowProvider
 
 // All dialogs use this file, so that their buttons always stay visible.
 
-/** @param confirmText null if the content itself confirms */
+/** True once any of [values] differs from what it was at first. They must have a stable string representation. */
+@Composable
+fun hasChanged(vararg values: Any?): Boolean {
+    val current = values.joinToString("\u0000")
+    val initial = rememberSaveable { current }
+    return current != initial
+}
+
+/** Going back or tapping beside a dialog happens by mistake, so entered data is only discarded after asking. */
+@Composable
+private fun rememberGuardedDismiss(hasChanges: Boolean, onDismiss: () -> Unit): () -> Unit {
+    var isAsking by rememberSaveable { mutableStateOf(false) }
+    if (isAsking) AppDialog(
+        title = "Änderungen verwerfen?",
+        onDismiss = { isAsking = false },
+        confirmText = "Verwerfen",
+        onConfirm = onDismiss,
+        isDestructive = true,
+        confirmTestTag = "discard_changes",
+        dismissText = "Weiter bearbeiten",
+        dismissTestTag = "keep_editing"
+    ) {
+        Text("Deine Eingaben sind noch nicht gespeichert.")
+    }
+    return { if (hasChanges) isAsking = true else onDismiss() }
+}
+
+/**
+ * @param confirmText null if the content itself confirms
+ * @param hasChanges asks before closing the dialog by accident, see [hasChanged]
+ */
 @Composable
 fun AppDialog(
     title: String,
@@ -34,10 +68,11 @@ fun AppDialog(
     dismissText: String = "Abbrechen",
     dismissTestTag: String = "dismiss_dialog",
     onDelete: (() -> Unit)? = null,
+    hasChanges: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = rememberGuardedDismiss(hasChanges, onDismiss),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f))
@@ -61,8 +96,8 @@ fun AppDialog(
 }
 
 @Composable
-fun FullSizeDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(decorFitsSystemWindows = false)) {
+fun FullSizeDialog(onDismiss: () -> Unit, hasChanges: Boolean = false, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = rememberGuardedDismiss(hasChanges, onDismiss), properties = DialogProperties(decorFitsSystemWindows = false)) {
         WideDialogWindow()
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) { content() }
     }

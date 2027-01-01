@@ -1,5 +1,8 @@
 package net.no_12.stempler.ui.components
 
+import androidx.compose.material3.OutlinedButton
+import net.no_12.stempler.ui.SettingsPage
+import net.no_12.stempler.ui.LocalOpenSettings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,6 +44,7 @@ fun PlaceDaysCard(places: List<PlaceDays>, unknownPlaceDays: Int) {
 /** @param hasPrimaryWorkplace false if none is set for the whole time */
 @Composable
 fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary, hasPrimaryWorkplace: Boolean, unknownPlaceDays: Int) {
+    val openSettings = LocalOpenSettings.current
     var showInfo by rememberSaveable { mutableStateOf(false) }
     val (primary, others) = commutes.partition { it.isPrimary }
     // One day can have several places
@@ -79,12 +83,19 @@ fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary
 
         if (!hasPrimaryWorkplace && commutes.isNotEmpty()) {
             HintText(
-                "Hast du eine erste Tätigkeitsstätte, lege sie in den Einstellungen unter „Arbeitszeit“ fest. Erst dann stimmen Arbeitswege und Homeoffice-Tage.",
+                "Hast du eine erste Tätigkeitsstätte? Erst wenn sie festgelegt ist, stimmen Arbeitswege und Homeoffice-Tage.",
                 Modifier.testTag("primary_workplace_hint")
             )
+            OutlinedButton(
+                onClick = { openSettings(SettingsPage.WORKING_TIME) },
+                modifier = Modifier.testTag("open_primary_workplace")
+            ) { Text("Im Zeitraum festlegen") }
         }
         if (commutes.any { it.isRoadMissing }) {
-            HintText("Fehlende Strecken trägst du in den Einstellungen beim Arbeitsort ein.")
+            OutlinedButton(
+                onClick = { openSettings(SettingsPage.PLACES) },
+                modifier = Modifier.testTag("open_road_distances")
+            ) { Text("Fehlende Strecken eintragen") }
         }
         if (homeOffice.days > HomeOffice.MAX_DAYS_PER_YEAR) {
             HintText("Für die Homeoffice-Pauschale zählen höchstens ${HomeOffice.MAX_DAYS_PER_YEAR} Tage im Jahr.")

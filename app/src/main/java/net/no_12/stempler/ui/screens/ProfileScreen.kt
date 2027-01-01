@@ -1,5 +1,7 @@
 package net.no_12.stempler.ui.screens
 
+import androidx.compose.runtime.MutableState
+import net.no_12.stempler.ui.SettingsPage
 import net.no_12.stempler.ui.components.ChoiceRow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -44,7 +46,7 @@ import net.no_12.stempler.ui.theme.ThemeMode
 import net.no_12.stempler.util.Dates
 
 @Composable
-fun ProfileTab(viewModel: ProfileViewModel = viewModel()) {
+fun ProfileTab(page: MutableState<SettingsPage?>, viewModel: ProfileViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ProfileScreen(
         state = state ?: return,
@@ -59,7 +61,8 @@ fun ProfileTab(viewModel: ProfileViewModel = viewModel()) {
         onRestoreLocation = viewModel::restoreLocation,
         onStartReadingTag = viewModel::startReadingTag,
         onStopReadingTag = viewModel::stopReadingTag,
-        backupSection = { BackupSection() }
+        backupSection = { BackupSection() },
+        openPage = page
     )
 }
 
@@ -78,7 +81,8 @@ fun ProfileScreen(
     onRestoreLocation: (WorkLocation) -> Unit,
     onStartReadingTag: (TagTarget) -> String?,
     onStopReadingTag: () -> Unit,
-    backupSection: @Composable () -> Unit = {}
+    backupSection: @Composable () -> Unit = {},
+    openPage: MutableState<SettingsPage?> = rememberSaveable { mutableStateOf(null) }
 ) {
     val today = state.today
     val profile = state.profile
@@ -89,7 +93,7 @@ fun ProfileScreen(
     val deviceCoordinates = state.deviceCoordinates
     val tagReading = state.tagReading
     val appearance = state.appearance
-    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    var page by openPage
     BackHandler(enabled = page != null) { page = null }
     // A tag scanned later is meant to stamp
     LifecycleStartEffect(page) {
@@ -212,12 +216,6 @@ fun ProfileScreen(
             )
         }
     }
-}
-
-private enum class SettingsPage(val title: String, val icon: ImageVector) {
-    WORKING_TIME("Arbeitszeit & Urlaub", Icons.Default.Schedule),
-    PLACES("Arbeitsorte & Arbeitsweg", Icons.Default.LocationOn),
-    BACKUP("Datensicherung", Icons.Default.Save)
 }
 
 @Composable

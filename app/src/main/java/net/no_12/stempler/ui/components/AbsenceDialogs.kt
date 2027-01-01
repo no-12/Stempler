@@ -48,7 +48,8 @@ fun AddAbsenceDialog(
             )
         },
         confirmTestTag = "save_absence_button",
-        dismissTestTag = "cancel_absence_button"
+        dismissTestTag = "cancel_absence_button",
+        hasChanges = hasChanged(startDate, endDate, type, isHalfDay, notes)
     ) {
         AbsenceTypeChips(type, onSelect = { type = it })
 
@@ -96,7 +97,8 @@ fun EditAbsenceDialog(
         confirmEnabled = !isTypeTaken,
         confirmTestTag = "save_absence_button",
         dismissTestTag = "cancel_absence_button",
-        onDelete = onDelete
+        onDelete = onDelete,
+        hasChanges = hasChanged(draft)
     ) {
         Text(
             text = "Datum: ${TimeUtils.formatDateDisplay(absence.date)}",

@@ -150,11 +150,13 @@ private fun KeyFigures(report: PeriodReport) {
             KpiCard(
                 label = "Arbeitszeit",
                 icon = Icons.Default.Schedule,
-                value = TimeUtils.formatDecimalHours(overview.workedTime.roundedHours),
+                value = TimeUtils.formatDuration(overview.workedTime.roundedHours),
                 hints = listOfNotNull(
-                    "Soll bisher: ${TimeUtils.formatDecimalHours(balance.targetHours)}".takeIf { balance.targetHours > 0 },
-                    "Abwesenheit: ${TimeUtils.formatDecimalHours(balance.creditedHours)}".takeIf { balance.creditedHours > 0 },
-                    "Rundung: ${roundingText(report.roundingModes)}"
+                    "Soll bisher: ${TimeUtils.formatDuration(balance.targetHours)}".takeIf { balance.targetHours > 0 },
+                    "Abwesenheit: ${TimeUtils.formatDuration(balance.creditedHours)}".takeIf { balance.creditedHours > 0 },
+                    "Rundung: ${roundingText(report.roundingModes)}" + overview.workedTime.let {
+                        if (it.netMinutes == it.roundedMinutes) "" else ", genau ${TimeUtils.formatDuration(it.netMinutes)}"
+                    }
                 ),
                 valueColor = MaterialTheme.colorScheme.primary,
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
@@ -163,10 +165,10 @@ private fun KeyFigures(report: PeriodReport) {
             KpiCard(
                 label = "Überstunden",
                 icon = if (overtime >= 0) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
-                value = TimeUtils.formatSignedHours(overtime),
+                value = TimeUtils.formatSignedDuration(overtime),
                 hints = listOfNotNull(
                     balance.countedUntil?.let { "Stand: ${TimeUtils.formatShortDate(it)}" } ?: "Noch kein Soll fällig",
-                    "Ausgezahlt: ${TimeUtils.formatDecimalHours(overview.paidOutHours)}".takeIf { overview.paidOutHours > 0 }
+                    "Ausgezahlt: ${TimeUtils.formatDuration(overview.paidOutHours)}".takeIf { overview.paidOutHours > 0 }
                 ),
                 iconTint = overtimeColor(overtime),
                 valueColor = overtimeColor(overtime),
@@ -233,10 +235,6 @@ private fun CalculationCard(overview: Overview) {
                 Text(line.label, style = MaterialTheme.typography.bodyMedium, fontWeight = weight, modifier = Modifier.weight(1f))
                 Text(line.value, style = MaterialTheme.typography.bodyMedium, fontWeight = weight)
             }
-        }
-        val worked = overview.workedTime
-        if (worked.netMinutes != worked.roundedMinutes) {
-            HintText("Arbeitszeit ohne Rundung: ${TimeUtils.formatDecimalHours(worked.netHours)}")
         }
     }
 }
