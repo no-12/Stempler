@@ -133,7 +133,7 @@ keytool -genkeypair -keystore my-upload-key.jks -storetype PKCS12 -alias upload 
 base64 -w0 my-upload-key.jks   # macOS: base64 -i my-upload-key.jks
 ```
 
-In GitHub unter „Settings → Secrets and variables → Actions“ anlegen:
+In GitHub unter „Settings → Environments“ die Umgebung `release` anlegen, mit diesen „Environment secrets“. Beschränkt man die Umgebung auf bestimmte Branches und Tags, muss die Tag-Regel `v*` dabei sein:
 
 | Secret | Inhalt |
 |---|---|
