@@ -242,7 +242,8 @@ private fun SessionFormDialog(
         },
         confirmTestTag = saveTag,
         dismissTestTag = "cancel_${tagPrefix}_session_button",
-        onDelete = onDelete
+        onDelete = onDelete,
+        hasChanges = hasChanged(input, locationId, homeId, transportation, tripsDiffer, commuteTrips, notes)
     ) {
         if (dateEditable) {
             DateField(

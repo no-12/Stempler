@@ -244,7 +244,8 @@ class TimeTrackingScreenTest {
         compose.onNodeWithText("Arbeit läuft: Arbeitsort unbekannt").assertExists()
         compose.onNodeWithTag("unknown_place_card").assertDoesNotExist()
         showWarnings = true
-        compose.onNodeWithTag("choose_unknown_place").performScrollTo().performClick()
+        compose.onNodeWithTag("time_tracking_screen").performScrollToNode(hasTestTag("unknown_place_card"))
+        compose.onNodeWithTag("choose_unknown_place").performClick()
         compose.onNodeWithTag("edit_unknown_place").assertExists()
         compose.onNodeWithTag("edit_chip_Office").performScrollTo().performClick()
         compose.onNodeWithTag("edit_unknown_place").assertDoesNotExist()
@@ -318,11 +319,11 @@ class TimeTrackingScreenTest {
         }
         compose.onNodeWithText("Arbeitsort wählen").assertExists()
         compose.onNodeWithTag("detection_hint").assertExists()
-        compose.onNodeWithText("Arbeitsort unbekannt").assertDoesNotExist()
+        compose.onNodeWithText("Standort nicht freigegeben").assertDoesNotExist()
         compose.onNodeWithTag("allow_location_button").assertDoesNotExist()
 
         locations = listOf(places[0], places[1].copy(latitude = 50.0, longitude = 8.0))
-        compose.onNodeWithText("Arbeitsort unbekannt").assertExists()
+        compose.onNodeWithText("Standort nicht freigegeben").assertExists()
         compose.onNodeWithTag("allow_location_button").assertExists()
         compose.onNodeWithTag("detection_hint").assertDoesNotExist()
     }

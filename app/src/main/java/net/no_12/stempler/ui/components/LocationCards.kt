@@ -207,7 +207,8 @@ private fun LocationDialog(
         },
         confirmEnabled = draft.name.isNotBlank() && !isNameTaken &&
             (draft.isHome || roadTexts.values.all { it.isBlank() || parseRoadKm(it) != null }),
-        confirmTestTag = "save_location"
+        confirmTestTag = "save_location",
+        hasChanges = hasChanged(draft, roadTexts)
     ) {
         OutlinedTextField(
             value = draft.name,

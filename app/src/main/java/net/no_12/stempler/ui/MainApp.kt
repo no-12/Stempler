@@ -44,8 +44,15 @@ fun MainApp(
     modifier: Modifier = Modifier
 ) {
     var currentScreen by rememberSaveable { mutableStateOf(AppScreen.TIMER) }
+    val settingsPage = rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     // Every tab stays as it was left
     val tabStates = rememberSaveableStateHolder()
+    val openSettings: (SettingsPage) -> Unit = remember {
+        {
+            settingsPage.value = it
+            currentScreen = AppScreen.PROFILE
+        }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
@@ -114,11 +121,13 @@ fun MainApp(
                 .padding(innerPadding)
         ) {
             tabStates.SaveableStateProvider(currentScreen.name) {
-                when (currentScreen) {
-                    AppScreen.TIMER -> TimeTrackingTab()
-                    AppScreen.HISTORY -> HistoryTab()
-                    AppScreen.STATS -> StatisticsTab()
-                    AppScreen.PROFILE -> ProfileTab()
+                CompositionLocalProvider(LocalOpenSettings provides openSettings) {
+                    when (currentScreen) {
+                        AppScreen.TIMER -> TimeTrackingTab()
+                        AppScreen.HISTORY -> HistoryTab()
+                        AppScreen.STATS -> StatisticsTab()
+                        AppScreen.PROFILE -> ProfileTab(settingsPage)
+                    }
                 }
             }
         }

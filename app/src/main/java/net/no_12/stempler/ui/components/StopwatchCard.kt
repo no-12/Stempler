@@ -1,5 +1,7 @@
 package net.no_12.stempler.ui.components
 
+import net.no_12.stempler.ui.SettingsPage
+import net.no_12.stempler.ui.LocalOpenSettings
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -159,6 +161,7 @@ private fun PlaceChoice(
     val foundLocation = locations.firstOrNull { it.id == (suggestion as? DevicePlace.Known)?.location?.id }
     val isPlaceMissing = chosenLocation == null && suggestion is DevicePlace.Unknown
     val isDetectionSetUp = locations.any { it.latitude != null && it.longitude != null }
+    val openSettings = LocalOpenSettings.current
     val needsPermission = isPlaceMissing && isDetectionSetUp && suggestion == DevicePlace.Unknown.NO_PERMISSION
 
     Column(
@@ -167,10 +170,15 @@ private fun PlaceChoice(
         modifier = Modifier.fillMaxWidth()
     ) {
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            modifier = Modifier.heightIn(min = 48.dp) // the same with and without a button
         ) {
             if (isPlaceMissing && isDetectionSetUp) {
-                UnknownPlace(Modifier.align(Alignment.CenterVertically), MaterialTheme.typography.bodySmall)
+                UnknownPlace(
+                    Modifier.align(Alignment.CenterVertically),
+                    MaterialTheme.typography.bodySmall,
+                    text = (suggestion as DevicePlace.Unknown).reason
+                )
             } else {
                 Icon(
                     imageVector = Icons.Default.LocationOn,
@@ -188,8 +196,12 @@ private fun PlaceChoice(
                     fontWeight = FontWeight.Medium
                 )
             }
-            if (needsPermission) {
-                TextButton(onClick = onRefreshLocation, modifier = Modifier.testTag("allow_location_button")) { Text("Standort freigeben") }
+            if (isPlaceMissing && !isDetectionSetUp) {
+                TextButton(onClick = { openSettings(SettingsPage.PLACES) }, modifier = Modifier.testTag("detection_hint")) {
+                    Text("Automatisch erkennen")
+                }
+            } else if (needsPermission) {
+                TextButton(onClick = onRefreshLocation, modifier = Modifier.testTag("allow_location_button")) { Text("Freigeben") }
             } else if (isDetectionSetUp) IconButton(
                 onClick = {
                     onChoose(null)
@@ -203,16 +215,6 @@ private fun PlaceChoice(
                     modifier = Modifier.size(20.dp)
                 )
             }
-        }
-
-        if (isPlaceMissing && !isDetectionSetUp) {
-            HintText(
-                "Soll die App ihn selbst erkennen, lege in den Einstellungen unter „Arbeitsorte“ die Standorte fest.",
-                Modifier.testTag("detection_hint"),
-                TextAlign.Center
-            )
-        } else if (chosenLocation == null && suggestion is DevicePlace.Unknown && !needsPermission) {
-            HintText(suggestion.reason, textAlign = TextAlign.Center)
         }
 
         Row(

@@ -285,7 +285,7 @@ class WorkBalanceTest {
     fun `summing up odd targets leaves no rest`() {
         val schedule = WorkSchedule(listOf(WorkPeriod(dailyTargetHours = 7.7, roundingMode = RoundingMode.EXACT)))
         val sessions = (1..5).map { WorkSession(date = "2026-06-0$it", startTimeMillis = 0, endTimeMillis = 462 * 60_000L, locationId = 1) }
-        assertEquals("0,00 h", TimeUtils.formatDecimalHours(balance(sessions, today = "2026-06-06", schedule = schedule).overtimeHours))
+        assertEquals("0h 00m", TimeUtils.formatDuration(balance(sessions, today = "2026-06-06", schedule = schedule).overtimeHours))
     }
 
     @Test

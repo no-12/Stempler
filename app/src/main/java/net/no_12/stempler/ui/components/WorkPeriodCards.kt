@@ -99,7 +99,7 @@ fun WorkPeriodsCard(
                 details = period.details() +
                     " • Neuer Arbeitgeber".takeIf { period.isNewEmployer && period != schedule.periods.first() }.orEmpty() +
                     locations.firstOrNull { it.id == period.primaryWorkplaceId }?.let { " • Erste Tätigkeitsstätte: ${it.label}" }.orEmpty() +
-                    if (period.paidOutHours > 0) " • Ausgezahlt: ${TimeUtils.formatDecimalHours(period.paidOutHours)}" else "",
+                    if (period.paidOutHours > 0) " • Ausgezahlt: ${TimeUtils.formatDuration(period.paidOutHours)}" else "",
                 onEdit = { editing = period },
                 testTag = "period_${period.id}",
                 action = {

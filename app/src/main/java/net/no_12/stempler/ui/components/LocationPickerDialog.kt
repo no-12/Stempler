@@ -1,5 +1,6 @@
 package net.no_12.stempler.ui.components
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,9 +70,11 @@ fun LocationPickerDialog(
 ) {
     val context = LocalContext.current
     val addressSearch = remember(context) { AddressSearch(context) }
-    FullSizeDialog(onDismiss) {
+    var isPinChanged by rememberSaveable { mutableStateOf(false) }
+    FullSizeDialog(onDismiss, hasChanges = isPinChanged) {
         LocationPicker(
-            location, deviceCoordinates, homeCoordinates, onLocateDevice, addressSearch::search, onDismiss, onSave
+            location, deviceCoordinates, homeCoordinates, onLocateDevice, addressSearch::search, onDismiss, onSave,
+            onPinChange = { isPinChanged = it }
         )
     }
 }
@@ -84,7 +87,8 @@ internal fun LocationPicker(
     onLocateDevice: suspend () -> Pair<Double, Double>?,
     onSearchAddress: suspend (String) -> List<FoundAddress>,
     onDismiss: () -> Unit,
-    onSave: (latitude: Double, longitude: Double) -> Unit
+    onSave: (latitude: Double, longitude: Double) -> Unit,
+    onPinChange: (isChanged: Boolean) -> Unit = {}
 ) {
     val savedPosition = location.latitude?.let { latitude -> location.longitude?.let { latitude to it } }
     var pin by rememberSaveable { mutableStateOf(savedPosition) }
@@ -102,6 +106,8 @@ internal fun LocationPicker(
     var message by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var isBusy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pin) { onPinChange(pin != savedPosition) }
 
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()

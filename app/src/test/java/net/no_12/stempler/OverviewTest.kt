@@ -101,10 +101,10 @@ class OverviewTest {
             """
             === STEMPLER BERICHT ===
             Zeitraum: KW 53 (28.12.26 – 03.01.27)
-            Arbeitszeit: 16,00 h
-            + Abwesenheit: 16,00 h
-            − Soll bisher: 32,00 h
-            = Überstunden: 0,00 h
+            Arbeitszeit: 16h 00m
+            + Abwesenheit: 16h 00m
+            − Soll bisher: 32h 00m
+            = Überstunden: 0h 00m
             Stand: 03.01.27
             Krankheitstage: 0
             Urlaubstage: 2
@@ -173,17 +173,17 @@ class OverviewTest {
                 .calculation.map { "${it.label}: ${it.value}" }
 
         val monday = session(1, "2026-12-28", 9.0)
-        assertEquals(listOf("Arbeitszeit: 9,00 h", "− Soll bisher: 8,00 h", "= Überstunden: 1,00 h"), lines(listOf(monday), emptyList(), "2026-12-29"))
+        assertEquals(listOf("Arbeitszeit: 9h 00m", "− Soll bisher: 8h 00m", "= Überstunden: 1h 00m"), lines(listOf(monday), emptyList(), "2026-12-29"))
         val now = System.currentTimeMillis()
         val running = WorkSession(3, "2026-12-29", now - 3_600_000L, null, locationId = 1)
         assertEquals(
-            listOf("Arbeitszeit: 13,00 h", "− Soll bisher: 8,00 h", "− Noch nicht im Saldo: 4,00 h", "= Überstunden: 1,00 h"),
+            listOf("Arbeitszeit: 13h 00m", "− Soll bisher: 8h 00m", "− Noch nicht im Saldo: 4h 00m", "= Überstunden: 1h 00m"),
             lines(listOf(monday, session(2, "2026-12-29", 3.0), running), emptyList(), "2026-12-29")
         )
-        val credited = listOf("Arbeitszeit: 9,00 h", "+ Abwesenheit: 8,00 h", "− Soll bisher: 16,00 h", "= Überstunden: 1,00 h")
+        val credited = listOf("Arbeitszeit: 9h 00m", "+ Abwesenheit: 8h 00m", "− Soll bisher: 16h 00m", "= Überstunden: 1h 00m")
         assertEquals(credited, lines(listOf(monday), absences("2026-12-29"), "2026-12-29"))
         assertEquals(
-            listOf("Arbeitszeit: 9,00 h", "− Soll bisher: 8,00 h", "= Überstunden: 1,00 h"), lines(listOf(monday), absences("2026-12-29", half = true), "2026-12-29")
+            listOf("Arbeitszeit: 9h 00m", "− Soll bisher: 8h 00m", "= Überstunden: 1h 00m"), lines(listOf(monday), absences("2026-12-29", half = true), "2026-12-29")
         )
         val sickInVacation = absences("2026-12-29") + absences("2026-12-29", type = AbsenceType.KRANKHEIT)
         assertEquals(credited, lines(listOf(monday), sickInVacation, "2026-12-30"))
@@ -278,7 +278,7 @@ class OverviewTest {
         assertEquals("Bis 28.12.26" to null, old.title to old.subtitle)
         assertEquals(14.0, old.overview.workedTime.roundedHours, 0.0)
         assertEquals(2.5, old.overview.overtimeHours, 0.0)
-        assertEquals(listOf("− Ausgezahlt: 3,50 h", "= Überstunden: 2,50 h"), old.overview.calculation.takeLast(2).map { "${it.label}: ${it.value}" })
+        assertEquals(listOf("− Ausgezahlt: 3h 30m", "= Überstunden: 2h 30m"), old.overview.calculation.takeLast(2).map { "${it.label}: ${it.value}" })
         assertEquals(0.0, create(PeriodUnit.YEAR, "2026-12-28").overview.paidOutHours, 0.0)
         assertEquals(24.0, old.vacationAtEnd!!, 0.0)
         assertEquals(listOf("Office" to 2), old.placeDays!!.map { it.name to it.days })
@@ -353,11 +353,11 @@ class OverviewTest {
         fun assertDay(day: String, vararg texts: String) = texts.forEach {
             compose.onNode(hasText(it) and hasAnyAncestor(hasTestTag("week_day_$day"))).assertExists()
         }
-        assertDay("2026-12-28", "Mo, 28.12.", "9,00 h")
-        assertDay("2026-12-29", "Di, 29.12.", "7,00 h")
+        assertDay("2026-12-28", "Mo, 28.12.", "9h 00m")
+        assertDay("2026-12-29", "Di, 29.12.", "7h 00m")
         assertDay("2026-12-31", "–", "Urlaub")
         assertDay("2027-01-01", "–", "Neujahr")
-        assertDay("2027-01-02", "Sa, 02.01.", "2,00 h")
+        assertDay("2027-01-02", "Sa, 02.01.", "2h 00m")
 
         compose.onNodeWithTag("statistics_screen").performScrollToNode(hasTestTag("period_next"))
         compose.onNodeWithTag("period_next").performClick()

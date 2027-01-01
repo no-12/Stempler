@@ -1,5 +1,9 @@
 package net.no_12.stempler
 
+import androidx.compose.ui.test.assertIsOn
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import org.robolectric.shadows.ShadowDialog
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -99,6 +103,33 @@ class DialogsTest {
         compose.onNodeWithTag("confirm_date_picker").performClick()
         compose.onNodeWithTag("save_absence_button").performClick()
         assertEquals("2026-12-21" to "2026-12-23", saved.last().let { it.from to it.to })
+    }
+
+    @Test
+    fun `going back asks before entered data is lost`() {
+        var isDismissed = false
+        compose.setContent { AddAbsenceDialog(initialDate = "2026-12-21", onDismiss = { isDismissed = true }, onSave = {}) }
+        compose.waitForIdle()
+        val dialog = ShadowDialog.getLatestDialog()
+        fun goBack() {
+            compose.runOnIdle { dialog.onBackPressed() }
+            compose.waitForIdle()
+        }
+        compose.onNodeWithTag("absence_half_day_checkbox").performScrollTo().performClick()
+        goBack()
+        assertFalse(isDismissed)
+        compose.onNodeWithTag("keep_editing").performClick()
+        compose.onNodeWithTag("discard_changes").assertDoesNotExist()
+        compose.onNodeWithTag("absence_half_day_checkbox").assertIsOn()
+        goBack()
+        compose.onNodeWithTag("discard_changes").performClick()
+        assertTrue(isDismissed)
+
+        isDismissed = false
+        compose.onNodeWithTag("keep_editing").performClick()
+        compose.onNodeWithTag("absence_half_day_checkbox").performClick()
+        goBack()
+        assertTrue("nothing to lose", isDismissed)
     }
 
     @Test

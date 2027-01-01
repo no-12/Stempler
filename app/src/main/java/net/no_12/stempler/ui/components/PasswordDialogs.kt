@@ -43,7 +43,8 @@ fun ChoosePasswordDialog(
         confirmText = confirmText,
         onConfirm = { onConfirm(password.takeIf { isProtected }) },
         confirmEnabled = !isProtected || (!isTooShort && password == repetition),
-        confirmTestTag = "confirm_password_choice"
+        confirmTestTag = "confirm_password_choice",
+        hasChanges = password.isNotEmpty()
     ) {
         Text(text)
         SwitchRow("Mit Passwort schützen", isProtected, { isProtected = it }, testTag = "use_password")
