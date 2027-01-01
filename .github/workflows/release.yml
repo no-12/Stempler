@@ -63,3 +63,24 @@ jobs:
           name: stempler-${{ env.VERSION_NAME }}-${{ github.run_number }}
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+
+  # A job of its own, so that the build cannot write to the repository
+  attach:
+    needs: bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Attach the bundle to the release
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name "stempler-${TAG#v}-$GITHUB_RUN_NUMBER"
+          mv app-release.aab "stempler-${TAG#v}.aab"
+          # It already exists if the tag was created together with a release on GitHub
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes
+          gh release upload "$TAG" "stempler-${TAG#v}.aab" --clobber

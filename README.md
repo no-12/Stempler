@@ -140,7 +140,7 @@ In GitHub unter „Settings → Environments“ die Umgebung `release` anlegen, 
 | `UPLOAD_KEYSTORE_BASE64` | Ausgabe von `base64` |
 | `UPLOAD_KEYSTORE_PASSWORD` | Passwort des Schlüssels |
 
-Ein Release beginnt mit einem Tag auf `main`:
+Ein Release beginnt mit einem Tag auf `main`, im Terminal oder auf GitHub unter „Releases → Draft a new release“:
 
 ```sh
 git switch main && git pull
@@ -148,7 +148,7 @@ git tag v1.2.0
 git push origin v1.2.0
 ```
 
-GitHub Actions baut daraus nach allen Tests ein signiertes App-Bundle (`.aab`). Es hängt als Datei am Lauf „Release“ und wird in der Play Console hochgeladen.
+GitHub Actions baut daraus nach allen Tests ein signiertes App-Bundle (`.aab`). Es hängt danach am Release auf GitHub und wird in der Play Console hochgeladen. Gibt es zum Tag noch kein Release, legt der Workflow es an.
 
 Der sichtbare `versionName` kommt aus dem Tag, hier `1.2.0`. Der `versionCode` ist die Nummer des Laufs und steigt so von selbst. „Re-run“ behält die Nummer. Wurde sie schon hochgeladen, braucht es einen neuen Tag. Lokale Builds haben immer Version `1.0` und Code 1.
 
