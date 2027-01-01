@@ -42,7 +42,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Ein Zeitraum endet mit dem nächsten oder an einem festen Tag. Danach gibt es kein Soll und keinen Urlaub.
 - Ein Zeitraum kann einen Namen haben und als „Neuer Arbeitgeber“ markiert sein. Dann beginnt der Resturlaub an diesem Tag bei null.
 - Ausgezahlte Überstunden trägt man beim Zeitraum ein. Sie werden nur in der Übersicht unter „Profil“ abgezogen, Woche, Monat und Jahr zeigen die geleisteten Überstunden.
-- Urlaubsanspruch je Jahr, monatsweise berechnet, mit automatischem Übertrag. Zusatztage gelten für einen Zeitraum und ein Jahr.
+- Urlaubsanspruch je Jahr, monatsweise berechnet, mit automatischem Übertrag. Zusatztage trägt man beim Zeitraum für einzelne Jahre ein.
 - Urlaub und Sonderurlaub gibt es auch für halbe Tage, Krankheit nur für ganze.
 - Krankheit und Sonderurlaub im Urlaub verbrauchen keinen Urlaub. Dafür trägt man sie zusätzlich zum Urlaub ein.
 - Arbeitsorte mit Standort, NFC-Chip und Straßenstrecke ab Zuhause. Es gibt genau ein aktives Zuhause, frühere Orte bleiben archiviert.

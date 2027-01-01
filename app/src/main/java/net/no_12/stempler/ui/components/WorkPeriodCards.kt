@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -15,7 +16,6 @@ import net.no_12.stempler.data.model.LeftoverExpiry
 import net.no_12.stempler.data.model.MAX_PAID_OUT_HOURS
 import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.data.model.WorkLocation
-import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.util.Dates
@@ -63,8 +63,8 @@ fun FirstSetupCard(schedule: WorkSchedule, locations: List<WorkLocation>, today:
             locations = locations,
             today = today,
             onDismiss = { isEditing = false },
-            onSave = {
-                onSave(it)
+            onSave = { changed, _ ->
+                onSave(changed)
                 isEditing = false
             }
         )
@@ -77,7 +77,7 @@ fun WorkPeriodsCard(
     vacationAccounts: VacationAccounts,
     locations: List<WorkLocation>,
     today: String,
-    onSave: (WorkPeriod) -> Unit,
+    onSave: (WorkPeriod, extraDays: Map<Int, Double>?) -> Unit,
     onDelete: (WorkPeriod) -> Unit
 ) {
     var editing by rememberSaveable { mutableStateOf<WorkPeriod?>(null) }
@@ -117,9 +117,11 @@ fun WorkPeriodsCard(
             others = schedule.periods.filter { it.id != period.id },
             locations = locations,
             today = today,
+            extraDays = vacationAccounts.extraDaysOf(period),
+            firstYear = vacationAccounts.firstYear,
             onDismiss = { editing = null },
-            onSave = {
-                onSave(it)
+            onSave = { changed, extraDays ->
+                onSave(changed, extraDays)
                 editing = null
             }
         )
@@ -134,7 +136,7 @@ fun WorkPeriodsCard(
         }
         val lost = listOfNotNull(
             "ausgezahlte Überstunden".takeIf { period.paidOutHours > 0 },
-            "Zusatztage".takeIf { vacationAccounts.hasExtraDays(period) }
+            "Urlaubskorrekturen".takeIf { vacationAccounts.extraDaysOf(period).isNotEmpty() }
         ).takeIf { it.isNotEmpty() }?.joinToString(" und ", "Eingetragene ", " gehen verloren. ").orEmpty()
         DeleteSettingDialog(
             title = "Zeitraum löschen?",
@@ -149,6 +151,7 @@ fun WorkPeriodsCard(
     }
 }
 
+/** @param extraDays null hides the correction of the vacation */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkPeriodDialog(
@@ -157,7 +160,9 @@ fun WorkPeriodDialog(
     locations: List<WorkLocation>,
     today: String,
     onDismiss: () -> Unit,
-    onSave: (WorkPeriod) -> Unit
+    onSave: (WorkPeriod, extraDays: Map<Int, Double>?) -> Unit,
+    extraDays: Map<Int, Double>? = null,
+    firstYear: Int? = null
 ) {
     var name by rememberSaveable { mutableStateOf(period.name) }
     var isNewEmployer by rememberSaveable { mutableStateOf(period.isNewEmployer) }
@@ -171,7 +176,9 @@ fun WorkPeriodDialog(
     var primaryWorkplaceId by rememberSaveable { mutableStateOf(period.primaryWorkplaceId) }
     var vacation by rememberSaveable { mutableStateOf(period.yearlyVacationAllowance.toString()) }
     var paidOut by rememberSaveable { mutableStateOf(if (period.paidOutHours == 0.0) "" else TimeUtils.formatForInput(period.paidOutHours)) }
+    var extraTexts by rememberSaveable { mutableStateOf(extraDays.orEmpty().mapValues { formatSigned(it.value) }) }
 
+    val parsedExtra = extraTexts.mapValues { parseExtraDays(it.value) }
     val parsedPaidOut = if (paidOut.isBlank()) 0.0 else parseDecimal(paidOut)?.takeIf { it in 0.0..MAX_PAID_OUT_HOURS }
     val parsedHours = parseDecimal(hours)?.takeIf { it > 0 && it <= 24 }
     val parsedVacation = vacation.trim().toIntOrNull()?.takeIf { it in 0..366 }
@@ -213,11 +220,12 @@ fun WorkPeriodDialog(
                     isNewEmployer = isNewEmployer && !isFirst,
                     validUntil = validUntil,
                     paidOutHours = parsedPaidOut
-                )
+                ),
+                extraDays?.let { parsedExtra.mapValues { it.value ?: 0.0 } }
             )
         },
         confirmEnabled = dateError == null && endError == null && parsedHours != null && parsedVacation != null &&
-            parsedPaidOut != null && workDays.isNotEmpty(),
+            parsedPaidOut != null && parsedExtra.values.none { it == null } && workDays.isNotEmpty(),
         confirmTestTag = "save_period"
     ) {
         OutlinedTextField(
@@ -353,6 +361,16 @@ fun WorkPeriodDialog(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth().testTag("period_vacation")
         )
+        if (extraDays != null) {
+            val currentYear = Dates.yearOf(today)
+            val startYear = validFrom?.let(Dates::yearOf) ?: minOf(firstYear ?: currentYear, currentYear)
+            val endYear = (validUntil ?: nextStart?.let { Dates.plusDays(it, -1) })?.let(Dates::yearOf)
+            ExtraDaysFields(
+                texts = extraTexts,
+                years = startYear..(endYear ?: maxOf(startYear, currentYear + 1)),
+                onChange = { extraTexts = it }
+            )
+        }
         DropdownField(
             label = "Resturlaub verfällt",
             options = listOf(
@@ -401,17 +419,62 @@ fun WorkPeriodDialog(
     }
 }
 
+private fun parseExtraDays(text: String): Double? =
+    if (text.isBlank()) 0.0 else parseDecimal(text)?.takeIf { it in -366.0..366.0 }
+
 @Composable
-fun VacationCard(
-    accounts: VacationAccounts,
-    schedule: WorkSchedule,
-    initialYear: Int,
-    onSaveAdjustments: (List<VacationAdjustment>) -> Unit
-) {
+private fun ExtraDaysFields(texts: Map<Int, String>, years: IntRange, onChange: (Map<Int, String>) -> Unit) {
+    var showYears by remember { mutableStateOf(false) }
+    val newYears = years.reversed() - texts.keys
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Urlaubskorrektur", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+        Box {
+            TextButton(
+                onClick = { showYears = true },
+                enabled = newYears.isNotEmpty(),
+                modifier = Modifier.testTag("period_add_extra")
+            ) { Text("Jahr hinzufügen") }
+            DropdownMenu(expanded = showYears, onDismissRequest = { showYears = false }) {
+                newYears.forEach { year ->
+                    DropdownMenuItem(
+                        text = { Text("$year") },
+                        onClick = {
+                            onChange(texts + (year to ""))
+                            showYears = false
+                        },
+                        modifier = Modifier.testTag("extra_year_$year")
+                    )
+                }
+            }
+        }
+    }
+    texts.toSortedMap().forEach { (year, text) ->
+        val isInvalid = parseExtraDays(text) == null
+        OutlinedTextField(
+            value = text,
+            onValueChange = { onChange(texts + (year to it)) },
+            label = { Text("Zusatztage $year") },
+            singleLine = true,
+            isError = isInvalid,
+            supportingText = when {
+                isInvalid -> ({ Text("Bitte eine Zahl eingeben, z. B. 2 oder -1,5") })
+                year !in years -> ({ Text("Liegt nicht in diesem Zeitraum und zählt deshalb nicht") })
+                else -> null
+            },
+            trailingIcon = { DeleteButton("Korrektur für $year entfernen", { onChange(texts - year) }, "remove_extra_$year") },
+            modifier = Modifier.fillMaxWidth().testTag("period_extra_$year")
+        )
+    }
+    if (texts.isNotEmpty()) {
+        HintText("Z. B. 2 oder -1,5. Nicht genommener Urlaub wird automatisch übertragen, nur Resturlaub aus der Zeit vor deinem ersten Eintrag gehört hierher.")
+    }
+}
+
+@Composable
+fun VacationCard(accounts: VacationAccounts, initialYear: Int) {
     var year by rememberSaveable { mutableIntStateOf(initialYear) }
-    var showDialog by rememberSaveable { mutableStateOf(false) }
     val account = accounts.of(year)
-    val extraDays = accounts.extraDays(year)
 
     AppCard(
         modifier = Modifier.testTag("vacation_card"),
@@ -426,64 +489,7 @@ fun VacationCard(
             modifier = Modifier.testTag("vacation_total")
         )
         HintText(account.breakdown(), modifier = Modifier.testTag("vacation_breakdown"))
-        if (extraDays.isNotEmpty()) {
-            TextButton(
-                onClick = { showDialog = true },
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.testTag("vacation_adjust")
-            ) { Text("Zusatztage eintragen") }
-        }
-    }
-
-    if (showDialog) {
-        ExtraDaysDialog(
-            year, extraDays, schedule,
-            onDismiss = { showDialog = false },
-            onSave = {
-                onSaveAdjustments(it)
-                showDialog = false
-            }
-        )
-    }
-}
-
-@Composable
-private fun ExtraDaysDialog(
-    year: Int,
-    extraDays: Map<WorkPeriod, Double>,
-    schedule: WorkSchedule,
-    onDismiss: () -> Unit,
-    onSave: (List<VacationAdjustment>) -> Unit
-) {
-    val periods = extraDays.keys.toList()
-    var texts by rememberSaveable { mutableStateOf(extraDays.values.map { if (it == 0.0) "" else formatSigned(it) }) }
-    val days = texts.map { text -> if (text.isBlank()) 0.0 else parseDecimal(text)?.takeIf { it in -366.0..366.0 } }
-
-    AppDialog(
-        title = "Zusatztage $year",
-        onDismiss = onDismiss,
-        confirmText = "Speichern",
-        onConfirm = { onSave(periods.zip(days.filterNotNull()) { period, count -> VacationAdjustment(period.id, year, count) }) },
-        confirmEnabled = days.none { it == null },
-        confirmTestTag = "save_vacation_adjustment"
-    ) {
-        periods.forEachIndexed { index, period ->
-            OutlinedTextField(
-                value = texts[index],
-                onValueChange = { new -> texts = texts.mapIndexed { i, text -> if (i == index) new else text } },
-                label = { Text(if (periods.size == 1) "Tage mehr oder weniger" else schedule.titleOf(period)) },
-                singleLine = true,
-                isError = days[index] == null,
-                supportingText = if (days[index] == null) {
-                    { Text("Bitte eine Zahl eingeben, z. B. 2 oder -1,5") }
-                } else null,
-                modifier = Modifier.fillMaxWidth().testTag("vacation_adjustment_${period.id}")
-            )
-        }
-        HintText("Z. B. 2 oder -1,5. Nicht genommener Urlaub wird automatisch übertragen, nur Resturlaub aus der Zeit vor deinem ersten Eintrag gehört hierher.")
-        if (periods.drop(1).any { it.isNewEmployer }) {
-            HintText("Beim Arbeitgeberwechsel verfallen auch nicht genommene Zusatztage des alten Arbeitgebers.")
-        }
+        HintText("Korrigieren kannst du den Urlaub oben im Zeitraum.")
     }
 }
 

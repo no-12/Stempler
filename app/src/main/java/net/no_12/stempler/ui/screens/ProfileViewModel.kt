@@ -8,7 +8,6 @@ import kotlinx.coroutines.launch
 import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.UserProfile
-import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.repository.WorkRepository
@@ -84,10 +83,10 @@ class ProfileViewModel(
         }
     }
 
-    fun savePeriod(period: WorkPeriod) {
+    fun savePeriod(period: WorkPeriod, extraDays: Map<Int, Double>? = null) {
         viewModelScope.launch {
             notifier.show(
-                if (repository.savePeriod(period)) "Arbeitszeit gespeichert"
+                if (repository.savePeriod(period, extraDays)) "Arbeitszeit gespeichert"
                 else "An diesem Tag beginnt schon ein anderer Zeitraum"
             )
         }
@@ -96,13 +95,6 @@ class ProfileViewModel(
     fun deletePeriod(period: WorkPeriod) {
         viewModelScope.launch {
             if (repository.deletePeriod(period)) notifier.show("Zeitraum gelöscht")
-        }
-    }
-
-    fun saveVacationAdjustments(adjustments: List<VacationAdjustment>) {
-        viewModelScope.launch {
-            repository.saveVacationAdjustments(adjustments)
-            notifier.show("Zusatztage gespeichert")
         }
     }
 

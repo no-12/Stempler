@@ -42,7 +42,7 @@ class VacationAccounts(
     private val schedule: WorkSchedule = WorkSchedule(),
     private val adjustments: List<VacationAdjustment> = emptyList(),
     private val absences: List<Absence> = emptyList(),
-    private val firstYear: Int? = null,
+    val firstYear: Int? = null,
     private val today: String = Dates.today()
 ) {
     private val currentYear = Dates.yearOf(today)
@@ -50,17 +50,12 @@ class VacationAccounts(
 
     fun of(year: Int): VacationAccount = accounts.getOrPut(year) { calculate(year) }
 
-    /** For every period in this year. */
-    fun extraDays(year: Int): Map<WorkPeriod, Double> = Dates.yearRange(year).let { (from, to) -> extraDays(from, to) }
+    /** By year. */
+    fun extraDaysOf(period: WorkPeriod): Map<Int, Double> =
+        adjustments.filter { it.periodId == period.id }.associate { it.year to it.days }
 
-    fun hasExtraDays(period: WorkPeriod): Boolean = adjustments.any { it.periodId == period.id }
-
-    private fun extraDays(from: String, to: String): Map<WorkPeriod, Double> {
-        val year = Dates.yearOf(from)
-        return schedule.periodsIn(from, to).associateWith { period ->
-            adjustments.firstOrNull { it.periodId == period.id && it.year == year }?.days ?: 0.0
-        }
-    }
+    private fun extraDays(from: String, to: String): Double =
+        schedule.periodsIn(from, to).sumOf { extraDaysOf(it)[Dates.yearOf(from)] ?: 0.0 }
 
     /** What was left on the last day of a period that is over. */
     fun remainingAtEnd(period: WorkPeriod): Double {
@@ -91,7 +86,7 @@ class VacationAccounts(
         val (past, future) = unused.entries.partition { it.key <= today }
         return VacationAccount(
             fromPeriods = schedule.vacationEntitlement(from, to),
-            extra = extraDays(from, to).values.sum(),
+            extra = extraDays(from, to),
             leftover = leftover,
             leftoverUntil = until,
             openLeftover = if (until == null || isOver) 0.0 else leftover - takenInTime,
@@ -110,7 +105,7 @@ class VacationAccounts(
         var leftover = takenLeftover
         return changes.filter { it > yearStart }.associateWith { change ->
             val end = Dates.plusDays(change, -1)
-            val unused = schedule.vacationEntitlement(start, end) + extraDays(start, end).values.sum() - (daysTaken(start, end) - leftover)
+            val unused = schedule.vacationEntitlement(start, end) + extraDays(start, end) - (daysTaken(start, end) - leftover)
             start = change
             leftover = 0.0
             unused.coerceAtLeast(0.0)
