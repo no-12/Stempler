@@ -3,15 +3,12 @@ package net.no_12.stempler.ui.screens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
@@ -24,7 +21,6 @@ import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.domain.Totals
 import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.domain.netMinutes
@@ -35,7 +31,6 @@ import net.no_12.stempler.ui.ClockIn
 import net.no_12.stempler.ui.Notifier
 import net.no_12.stempler.ui.UiText
 import net.no_12.stempler.ui.asScreenState
-import net.no_12.stempler.ui.currentMinute
 import net.no_12.stempler.ui.messageAt
 import net.no_12.stempler.ui.movedMessages
 import net.no_12.stempler.ui.textOf
@@ -46,7 +41,6 @@ import net.no_12.stempler.ui.withLines
  * @property uncheckedSessions end is only estimated
  * @property suggestion null while determined for the first time
  * @property locatingIds location is still being determined
- * @property totals null until something is recorded
  * @property creditedMinutes part of the target covered by absences
  */
 data class TimeTrackingUiState(
@@ -61,8 +55,7 @@ data class TimeTrackingUiState(
     val locations: List<WorkLocation> = emptyList(),
     val suggestion: DevicePlace? = null,
     val locatingIds: Set<Long> = emptySet(),
-    val backupFailure: AutoBackupFailure? = null,
-    val totals: Totals? = null
+    val backupFailure: AutoBackupFailure? = null
 ) {
     val period: WorkPeriod = schedule.settingsAt(today)
 
@@ -87,16 +80,7 @@ class TimeTrackingViewModel(
     private val notifier: Notifier
 ) : ViewModel() {
 
-    private class Device(
-        val suggestion: DevicePlace?, val locatingIds: Set<Long>, val autoBackup: AutoBackupState, val totals: Totals?
-    )
-
-    private val totals: Flow<Totals?> = combine(
-        combine(repository.allSessions, repository.allAbsences, ::Pair),
-        repository.schedule, repository.vacationAccounts(today), today, currentMinute
-    ) { (sessions, absences), schedule, accounts, today, now ->
-        Totals.calculate(sessions, absences, schedule, accounts, today, now)
-    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+    private class Device(val suggestion: DevicePlace?, val locatingIds: Set<Long>, val autoBackup: AutoBackupState)
 
     val uiState: StateFlow<TimeTrackingUiState?> = combine(
         combine(
@@ -114,15 +98,14 @@ class TimeTrackingViewModel(
         },
         repository.allAbsences,
         repository.allLocations,
-        combine(placeSuggester.suggestion, clockIn.locating, autoBackup, totals, ::Device)
+        combine(placeSuggester.suggestion, clockIn.locating, autoBackup, ::Device)
     ) { state, absences, locations, device ->
         state.copy(
             todayAbsences = absences.filter { it.date == state.today },
             locations = locations,
             suggestion = device.suggestion,
             locatingIds = device.locatingIds,
-            backupFailure = device.autoBackup.failure.takeIf { device.autoBackup.isOverdue(System.currentTimeMillis()) },
-            totals = device.totals
+            backupFailure = device.autoBackup.failure.takeIf { device.autoBackup.isOverdue(System.currentTimeMillis()) }
         )
     }.asScreenState(viewModelScope)
 
