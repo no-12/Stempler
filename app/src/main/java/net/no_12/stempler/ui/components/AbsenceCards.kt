@@ -41,7 +41,7 @@ fun AbsenceCard(
                 }
             }
             Text(
-                text = TimeUtils.formatDaysWithUnit(effectiveDays),
+                text = TimeUtils.formatDays(effectiveDays),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )

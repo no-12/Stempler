@@ -21,7 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
 import net.no_12.stempler.ui.screens.HistoryTab
-import net.no_12.stempler.ui.screens.ProfileTab
+import net.no_12.stempler.ui.screens.SettingsTab
 import net.no_12.stempler.ui.screens.StatisticsTab
 import net.no_12.stempler.ui.screens.TimeTrackingTab
 
@@ -33,7 +33,7 @@ enum class AppScreen(val title: String, private val splitAt: Int, val icon: Imag
     TIMER("Stempeluhr", 7, Icons.Default.Timer),
     HISTORY("Kalender", 5, Icons.Default.CalendarMonth),
     STATS("Übersicht", 4, Icons.Default.BarChart),
-    PROFILE("Einstellungen", 7, Icons.Default.Settings);
+    SETTINGS("Einstellungen", 7, Icons.Default.Settings);
 
     val splitTitle: String get() = title.take(splitAt) + "-\n" + title.drop(splitAt)
 }
@@ -50,7 +50,7 @@ fun MainApp(
     val openSettings: (SettingsPage) -> Unit = remember {
         {
             settingsPage.value = it
-            currentScreen = AppScreen.PROFILE
+            currentScreen = AppScreen.SETTINGS
         }
     }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -126,7 +126,7 @@ fun MainApp(
                         AppScreen.TIMER -> TimeTrackingTab()
                         AppScreen.HISTORY -> HistoryTab()
                         AppScreen.STATS -> StatisticsTab()
-                        AppScreen.PROFILE -> ProfileTab(settingsPage)
+                        AppScreen.SETTINGS -> SettingsTab(settingsPage)
                     }
                 }
             }

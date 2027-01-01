@@ -3,7 +3,6 @@ package net.no_12.stempler
 import android.content.Context
 import android.content.pm.PackageManager
 import android.nfc.NfcAdapter
-import android.os.Looper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CoroutineScope
@@ -15,7 +14,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -24,7 +22,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.location.ClockIn
+import net.no_12.stempler.ui.ClockIn
 import net.no_12.stempler.location.LocationHelper
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.ui.MainViewModel
@@ -60,14 +58,7 @@ class MainViewModelTest {
         db.close()
     }
 
-    private fun waitUntil(condition: () -> Boolean) {
-        val end = System.nanoTime() + 20_000_000_000
-        while (!condition() && System.nanoTime() < end) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(5)
-        }
-        assertTrue("Messages: $messages", condition())
-    }
+    private fun waitUntil(condition: () -> Boolean) = waitUntil({ "Messages: $messages" }, condition)
 
     private fun scanAfter(seconds: Long) {
         ShadowSystemClock.advanceBy(Duration.ofSeconds(seconds))

@@ -12,9 +12,9 @@ class MapCameraTest {
 
     @Test
     fun `position and offset match`() {
-        val (latitude, longitude) = camera.positionAt(300.0, -200.0)
-        assertTrue(latitude > 50.0 && longitude > 8.0)
-        val (x, y) = camera.offsetOf(latitude, longitude)
+        val position = camera.positionAt(300.0, -200.0)
+        assertTrue(position.latitude > 50.0 && position.longitude > 8.0)
+        val (x, y) = camera.offsetOf(position)
         assertEquals(300.0, x, 1e-3)
         assertEquals(-200.0, y, 1e-3)
     }
@@ -25,8 +25,8 @@ class MapCameraTest {
         val zoomed = camera.zoomedBy(3.0, 300.0, -200.0)
         val after = zoomed.positionAt(300.0, -200.0)
         assertTrue(zoomed.zoom > 16.8)
-        assertEquals(before.first, after.first, 1e-7)
-        assertEquals(before.second, after.second, 1e-7)
+        assertEquals(before.latitude, after.latitude, 1e-7)
+        assertEquals(before.longitude, after.longitude, 1e-7)
     }
 
     @Test

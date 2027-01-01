@@ -80,7 +80,7 @@ fun BackupWarningCard(failure: String) {
 @Composable
 fun UnknownPlaceCard(sessions: List<WorkSession>, onChoose: (WorkSession) -> Unit) {
     val oldest = sessions.first()
-    val since = "${TimeUtils.formatDate(oldest.startTimeMillis)}, ${TimeUtils.formatTime(oldest.startTimeMillis)} Uhr"
+    val since = "${TimeUtils.formatDateAndTime(oldest.startTimeMillis)} Uhr"
     WarningCard(
         testTag = "unknown_place_card",
         title = UNKNOWN_PLACE,

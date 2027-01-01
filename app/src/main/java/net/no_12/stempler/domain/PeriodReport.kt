@@ -39,16 +39,16 @@ data class PeriodReport(
             appendLine("Zeitraum: $title" + subtitle?.let { " ($it)" }.orEmpty())
             overview.calculation.forEach { appendLine("${it.label}: ${it.value}") }
             overview.balance.countedUntil?.let { appendLine("Stand: ${TimeUtils.formatShortDate(it)}") }
-            appendLine("Krankheitstage: ${TimeUtils.formatDays(overview.sickDays)}")
-            appendLine("Urlaubstage: ${TimeUtils.formatDays(overview.vacationDays)}")
-            vacationAtEnd?.let { appendLine(if (it < 0) "Zu viel Urlaub am Ende: ${TimeUtils.formatDays(-it)}" else "Resturlaub am Ende: ${TimeUtils.formatDays(it)}") }
+            appendLine("Krankheitstage: ${TimeUtils.formatNumber(overview.sickDays)}")
+            appendLine("Urlaubstage: ${TimeUtils.formatNumber(overview.vacationDays)}")
+            vacationAtEnd?.let { appendLine(if (it < 0) "Zu viel Urlaub am Ende: ${TimeUtils.formatNumber(-it)}" else "Resturlaub am Ende: ${TimeUtils.formatNumber(it)}") }
             if (placeDays != null) {
                 if (placeDays.isNotEmpty()) appendLine("\nArbeitsorte:")
-                placeDays.forEach { appendLine("• ${it.name}: ${formatDays(it.days)}") }
+                placeDays.forEach { appendLine("• ${it.name}: ${TimeUtils.formatDays(it.days)}") }
             } else {
                 appendTaxDetails()
             }
-            if (unknownPlaceDays > 0) appendLine("\n$UNKNOWN_PLACE: ${formatDays(unknownPlaceDays)}")
+            if (unknownPlaceDays > 0) appendLine("\n$UNKNOWN_PLACE: ${TimeUtils.formatDays(unknownPlaceDays)}")
         }
 
     private fun StringBuilder.appendTaxDetails() {
@@ -56,7 +56,7 @@ data class PeriodReport(
         appendCommutes("Erste Tätigkeitsstätte", toPrimary)
         appendCommutes("Auswärtige Arbeitsorte", toOthers)
         if (homeOffice.totalDays > 0) {
-            appendLine("\nHomeoffice: ${formatDays(homeOffice.totalDays)}")
+            appendLine("\nHomeoffice: ${TimeUtils.formatDays(homeOffice.totalDays)}")
             homeOffice.detail?.let { appendLine("  $it") }
         }
     }
@@ -64,7 +64,7 @@ data class PeriodReport(
     private fun StringBuilder.appendCommutes(title: String, commutes: List<CommuteSummary>) {
         if (commutes.isNotEmpty()) appendLine("\n$title (einfache Straßenstrecke):")
         commutes.forEach { commute ->
-            appendLine("• ${commute.label}: ${listOfNotNull(formatDays(commute.totalDays), commute.distanceText).joinToString()}")
+            appendLine("• ${commute.label}: ${listOfNotNull(TimeUtils.formatDays(commute.totalDays), commute.distanceText).joinToString()}")
             commute.details.forEach { appendLine("  $it") }
         }
     }
@@ -84,7 +84,7 @@ data class PeriodReport(
         ): PeriodReport {
             val range = unit.rangeAt(date, schedule)
             val isWeek = unit == PeriodUnit.WEEK
-            val employment = if (unit == PeriodUnit.PROFILE) schedule.employmentAt(date) else null
+            val employment = if (unit == PeriodUnit.EMPLOYMENT) schedule.employmentAt(date) else null
             val (from, to) = if (employment == null) range else range.limitedTo(sessions.map { it.date } + absences.map { it.date } + today)
             val isOver = employment != null && range.second < today
             val commutes = Commutes.summarize(sessions, locations, roadDistances, schedule, from, to)

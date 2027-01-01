@@ -23,13 +23,13 @@ import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.data.repository.messageAt
-import net.no_12.stempler.data.repository.movedMessages
+import net.no_12.stempler.ui.messageAt
+import net.no_12.stempler.ui.movedMessages
 import net.no_12.stempler.domain.WorkBalance
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.domain.netMinutes
 import net.no_12.stempler.domain.netSeconds
-import net.no_12.stempler.location.ClockIn
+import net.no_12.stempler.ui.ClockIn
 import net.no_12.stempler.location.DevicePlace
 import net.no_12.stempler.location.PlaceSuggester
 import net.no_12.stempler.ui.Notifier
@@ -143,7 +143,7 @@ class TimeTrackingViewModel(
     fun startWork(location: WorkLocation?) {
         val shown = (placeSuggester.suggestion.value as? DevicePlace.Known)?.location
         viewModelScope.launch {
-            val transportation = repository.getProfileDirect().defaultTransportation.takeIf { location?.isHome != true }
+            val transportation = repository.ensureDefaultLocationsAndProfile().defaultTransportation.takeIf { location?.isHome != true }
             val work = repository.startWork(location?.id, transportation = transportation) ?: return@launch
             notifier.vibrate()
             val message = if (location != null) work.messageAt(location) else clockIn.locate(work, transportation, shown)

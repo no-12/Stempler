@@ -43,6 +43,7 @@ import net.no_12.stempler.ui.components.dayHeight
 import net.no_12.stempler.ui.components.CardSelection
 import net.no_12.stempler.ui.components.EntrySelection
 import net.no_12.stempler.ui.components.SelectionBar
+import net.no_12.stempler.ui.components.EntryActions
 import net.no_12.stempler.ui.components.EntryEditDialogs
 import net.no_12.stempler.ui.components.rememberEntryEditState
 import net.no_12.stempler.ui.components.ManualSessionDialog
@@ -102,26 +103,20 @@ fun HistoryTab(viewModel: HistoryViewModel = viewModel(), editViewModel: EntryEd
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     HistoryScreen(
         state = state ?: return,
-        onUpdateSession = editViewModel::updateSession,
-        onDeleteSession = editViewModel::deleteSession,
         onManualAdd = viewModel::addSession,
         onAddAbsence = viewModel::addAbsences,
-        onDeleteAbsence = editViewModel::deleteAbsence,
         onDeleteEntries = editViewModel::deleteEntries,
-        onUpdateAbsence = editViewModel::updateAbsence
+        entryActions = editViewModel.actions
     )
 }
 
 @Composable
 fun HistoryScreen(
     state: HistoryUiState,
-    onUpdateSession: (before: WorkSession, after: WorkSession) -> Unit,
-    onDeleteSession: (Long) -> Unit,
     onManualAdd: (WorkSession) -> Unit,
     onAddAbsence: (AbsenceInput) -> Unit,
-    onDeleteAbsence: (Long) -> Unit,
     onDeleteEntries: (EntrySelection) -> Unit,
-    onUpdateAbsence: (Absence) -> Unit
+    entryActions: EntryActions
 ) {
     val locations = state.locations
     val entryEdit = rememberEntryEditState()
@@ -144,7 +139,7 @@ fun HistoryScreen(
 
     EntryEditDialogs(
         entryEdit, state.sessions, state.absences, locations, state.profile.defaultTransportation,
-        onUpdateSession, onDeleteSession, onUpdateAbsence, onDeleteAbsence
+        entryActions
     )
 
     val activeLocations = locations.filter { !it.isArchived }
@@ -306,48 +301,13 @@ internal fun HistoryContent(
         )
     }
     val list = @Composable { modifier: Modifier ->
-        LazyColumn(
-            state = listState,
-            modifier = modifier.testTag("history_list"),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            items(days, key = { DAY_KEY_PREFIX + it.date }) { day ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DayHeader(
-                        day = day,
-                        schedule = schedule,
-                        now = now,
-                        isSelected = day.date == selectedDate
-                    )
-                    day.absences.forEach { absence ->
-                        AbsenceCard(
-                            absence, day.absences, schedule,
-                            onEdit = { onEditAbsence(absence) },
-                            selection = CardSelection(
-                                isActive = selection != null,
-                                isSelected = selection != null && absence.id in selection.absenceIds,
-                                onToggle = { markedEntries = (selection ?: EntrySelection()).toggle(absence) }
-                            )
-                        )
-                    }
-                    day.sessions.forEach { session ->
-                        WorkSessionCard(
-                            session = session,
-                            locations = locations,
-                            workedTime = session.workedTime(schedule.roundingAt(session.date), now),
-                            onEdit = onEditSession,
-                            selection = CardSelection(
-                                isActive = selection != null,
-                                isSelected = selection != null && session.id in selection.sessionIds,
-                                onToggle = { markedEntries = (selection ?: EntrySelection()).toggle(session) }
-                            )
-                        )
-                    }
-                }
-            }
-            // Lets the last day reach the top as well
-            item(key = "end") { Spacer(Modifier.fillParentMaxHeight()) }
-        }
+        HistoryList(
+            listState, days, schedule, locations, now, selectedDate, selection,
+            onSelectionChange = { markedEntries = it },
+            onEditSession = onEditSession,
+            onEditAbsence = onEditAbsence,
+            modifier = modifier
+        )
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().testTag("history_screen")) {
@@ -392,6 +352,64 @@ internal fun HistoryContent(
 }
 
 @Composable
+private fun HistoryList(
+    state: LazyListState,
+    days: List<HistoryDay>,
+    schedule: WorkSchedule,
+    locations: List<WorkLocation>,
+    now: Long,
+    selectedDate: String,
+    selection: EntrySelection?,
+    onSelectionChange: (EntrySelection) -> Unit,
+    onEditSession: (WorkSession) -> Unit,
+    onEditAbsence: (Absence) -> Unit,
+    modifier: Modifier
+) {
+    LazyColumn(
+        state = state,
+        modifier = modifier.testTag("history_list"),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        items(days, key = { DAY_KEY_PREFIX + it.date }) { day ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                DayHeader(
+                    day = day,
+                    schedule = schedule,
+                    now = now,
+                    isSelected = day.date == selectedDate
+                )
+                day.absences.forEach { absence ->
+                    AbsenceCard(
+                        absence, day.absences, schedule,
+                        onEdit = { onEditAbsence(absence) },
+                        selection = CardSelection(
+                            isActive = selection != null,
+                            isSelected = selection != null && absence.id in selection.absenceIds,
+                            onToggle = { onSelectionChange((selection ?: EntrySelection()).toggle(absence)) }
+                        )
+                    )
+                }
+                day.sessions.forEach { session ->
+                    WorkSessionCard(
+                        session = session,
+                        locations = locations,
+                        workedTime = session.workedTime(schedule.roundingAt(session.date), now),
+                        onEdit = onEditSession,
+                        selection = CardSelection(
+                            isActive = selection != null,
+                            isSelected = selection != null && session.id in selection.sessionIds,
+                            onToggle = { onSelectionChange((selection ?: EntrySelection()).toggle(session)) }
+                        )
+                    )
+                }
+            }
+        }
+        // Lets the last day reach the top as well
+        item(key = "end") { Spacer(Modifier.fillParentMaxHeight()) }
+    }
+}
+
+@Composable
 private fun FilterRow(
     selected: HistoryFilter,
     onSelect: (HistoryFilter) -> Unit,
@@ -404,7 +422,7 @@ private fun FilterRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            HistoryFilter.values().forEach { filter ->
+            HistoryFilter.entries.forEach { filter ->
                 FilterChip(
                     selected = filter == selected,
                     onClick = { onSelect(filter) },

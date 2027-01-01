@@ -24,7 +24,7 @@ import net.no_12.stempler.domain.SessionInput
 import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.domain.findOverlap
-import net.no_12.stempler.domain.overlapMessage
+import net.no_12.stempler.ui.overlapMessage
 
 @Stable
 class EntryEditState(
@@ -65,6 +65,13 @@ fun rememberEntryEditState(): EntryEditState {
     }
 }
 
+class EntryActions(
+    val onUpdateSession: (before: WorkSession, after: WorkSession) -> Unit,
+    val onDeleteSession: (Long) -> Unit,
+    val onUpdateAbsence: (Absence) -> Unit,
+    val onDeleteAbsence: (Long) -> Unit
+)
+
 /** Deletes without asking, it can be undone in the message below. */
 @Composable
 fun EntryEditDialogs(
@@ -73,10 +80,7 @@ fun EntryEditDialogs(
     absences: List<Absence>,
     locations: List<WorkLocation>,
     defaultTransportation: Transport,
-    onUpdate: (before: WorkSession, after: WorkSession) -> Unit,
-    onDelete: (Long) -> Unit,
-    onUpdateAbsence: (Absence) -> Unit,
-    onDeleteAbsence: (Long) -> Unit
+    actions: EntryActions
 ) {
     state.session?.let { session ->
         EditSessionDialog(
@@ -86,11 +90,11 @@ fun EntryEditDialogs(
             defaultTransportation = defaultTransportation,
             onDismiss = state::close,
             onDelete = {
-                onDelete(session.id)
+                actions.onDeleteSession(session.id)
                 state.close()
             },
             onSave = { updated ->
-                onUpdate(session, if (state.isCheckingEnd) updated.copy(isEndEstimated = false) else updated)
+                actions.onUpdateSession(session, if (state.isCheckingEnd) updated.copy(isEndEstimated = false) else updated)
                 state.close()
             }
         )
@@ -101,11 +105,11 @@ fun EntryEditDialogs(
             others = absences.filter { it.date == absence.date && it.id != absence.id },
             onDismiss = state::close,
             onDelete = {
-                onDeleteAbsence(absence.id)
+                actions.onDeleteAbsence(absence.id)
                 state.close()
             },
             onSave = {
-                onUpdateAbsence(it)
+                actions.onUpdateAbsence(it)
                 state.close()
             }
         )

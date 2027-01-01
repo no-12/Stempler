@@ -1,13 +1,11 @@
 package net.no_12.stempler.ui.components
 
 import androidx.compose.material3.OutlinedButton
+import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.ui.SettingsPage
 import net.no_12.stempler.ui.LocalOpenSettings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,7 +23,6 @@ import net.no_12.stempler.domain.CommuteSummary
 import net.no_12.stempler.domain.HomeOffice
 import net.no_12.stempler.domain.HomeOfficeSummary
 import net.no_12.stempler.domain.PlaceDays
-import net.no_12.stempler.domain.formatDays
 import kotlin.math.roundToInt
 import net.no_12.stempler.ui.theme.LocalShowPlaceWarnings
 
@@ -55,12 +52,7 @@ fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary
         modifier = Modifier.testTag("workplaces_card"),
         title = "Arbeitsorte & Steuererklärung",
         actions = {
-            IconButton(onClick = { showInfo = !showInfo }, modifier = Modifier.size(40.dp).testTag("tax_info_toggle")) {
-                Icon(
-                    if (showInfo) Icons.Filled.Info else Icons.Outlined.Info,
-                    contentDescription = if (showInfo) "Erklärung ausblenden" else "Erklärung einblenden"
-                )
-            }
+            InfoToggle("Erklärung", showInfo, { showInfo = !showInfo }, "tax_info_toggle")
         }
     ) {
         if (allDays == 0) HintText("Keine Arbeitstage in diesem Zeitraum.")
@@ -108,7 +100,7 @@ fun WorkplacesCard(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary
 private fun UnknownPlaceRow(days: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("unknown_place_row")) {
         UnknownPlace(Modifier.weight(1f), MaterialTheme.typography.bodyMedium)
-        Text(formatDays(days), style = MaterialTheme.typography.bodyMedium)
+        Text(TimeUtils.formatDays(days), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -155,7 +147,7 @@ private fun WorkplaceRow(name: String, days: Int, allDays: Int, distance: String
             )
         }
         Text(
-            formatDays(days),
+            TimeUtils.formatDays(days),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.End,
             modifier = Modifier.widthIn(min = 64.dp)

@@ -1,5 +1,6 @@
 package net.no_12.stempler.location
 
+import net.no_12.stempler.data.model.Coordinates
 import java.io.Serializable
 import kotlin.math.PI
 import kotlin.math.atan
@@ -18,13 +19,13 @@ data class MapCamera(val latitude: Double, val longitude: Double, val zoom: Doub
 
     private val worldSize: Double get() = TILE_SIZE * 2.0.pow(zoom)
 
-    fun offsetOf(latitude: Double, longitude: Double): Pair<Double, Double> =
-        (worldX(longitude) - worldX(this.longitude)) to (worldY(latitude) - worldY(this.latitude))
+    fun offsetOf(position: Coordinates): Pair<Double, Double> =
+        (worldX(position.longitude) - worldX(longitude)) to (worldY(position.latitude) - worldY(latitude))
 
-    fun positionAt(x: Double, y: Double): Pair<Double, Double> {
+    fun positionAt(x: Double, y: Double): Coordinates {
         val longitude = (worldX(longitude) + x) / worldSize * 360.0 - 180.0
         val latitude = Math.toDegrees(atan(sinh(PI - 2.0 * PI * (worldY(latitude) + y) / worldSize)))
-        return latitude.coerceIn(-MAX_LATITUDE, MAX_LATITUDE) to (longitude + 180.0).mod(360.0) - 180.0
+        return Coordinates(latitude.coerceIn(-MAX_LATITUDE, MAX_LATITUDE), (longitude + 180.0).mod(360.0) - 180.0)
     }
 
     fun movedBy(x: Double, y: Double): MapCamera {
@@ -34,8 +35,7 @@ data class MapCamera(val latitude: Double, val longitude: Double, val zoom: Doub
 
     fun zoomedBy(factor: Double, x: Double = 0.0, y: Double = 0.0): MapCamera {
         val zoomed = copy(zoom = (zoom + log2(factor)).coerceIn(MIN_ZOOM, MAX_ZOOM))
-        val (latitude, longitude) = positionAt(x, y)
-        val (newX, newY) = zoomed.offsetOf(latitude, longitude)
+        val (newX, newY) = zoomed.offsetOf(positionAt(x, y))
         return zoomed.movedBy(x - newX, y - newY)
     }
 

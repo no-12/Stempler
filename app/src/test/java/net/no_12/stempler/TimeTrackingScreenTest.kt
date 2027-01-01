@@ -64,7 +64,7 @@ class TimeTrackingScreenTest {
         ),
         liveDurationSeconds = liveSeconds,
         onStartWork = {}, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onEndForgottenWork = { endedForgotten++ },
-        onUpdateSession = { _, _ -> }, onDeleteSession = {}, onDeleteAbsence = { deletedAbsence = it }, onRefreshLocation = {}, onSavePeriod = { savedPeriod = it }, onUpdateAbsence = {}
+        entryActions = entryActions(onDeleteAbsence = { deletedAbsence = it }), onRefreshLocation = {}, onSavePeriod = { savedPeriod = it }
     )
 
     @Test
@@ -98,7 +98,7 @@ class TimeTrackingScreenTest {
         val estimated = WorkSession(1, "2026-09-21", 0, 3_600_000L, isEndEstimated = true)
         var state by mutableStateOf(TimeTrackingUiState("2026-09-22"))
         compose.setContent {
-            TimeTrackingScreen(state, 0, onStartWork = {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {})
+            TimeTrackingScreen(state, 0, onStartWork = {}, {}, {}, {}, {}, entryActions(), {}, {})
         }
         fun top() = compose.onNodeWithTag("start_work_button").getUnclippedBoundsInRoot().top
         val before = top()
@@ -202,7 +202,7 @@ class TimeTrackingScreenTest {
             TimeTrackingScreen(
                 TimeTrackingUiState("2026-09-22", locations = places, suggestion = suggestion), 0,
                 onStartWork = { started += it?.id },
-                {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}
+                {}, {}, {}, {}, entryActions(), {}, {}
             )
         }
         compose.onNodeWithText("Per Standort erkannt: Office").assertExists()
@@ -233,7 +233,7 @@ class TimeTrackingScreenTest {
             CompositionLocalProvider(LocalShowPlaceWarnings provides showWarnings) {
                 TimeTrackingScreen(
                     shown, 0, onStartWork = {},
-                    {}, {}, {}, {}, { _, after -> saved = after }, {}, {}, {}, {}, {}
+                    {}, {}, {}, {}, entryActions(onUpdateSession = { _, after -> saved = after }), {}, {}
                 )
             }
         }
@@ -275,7 +275,7 @@ class TimeTrackingScreenTest {
                     "2026-09-23", sessions = listOf(session), uncheckedSessions = listOf(session), locations = listOf(WorkLocation(1, "Office"))
                 ),
                 0, onStartWork = {},
-                {}, {}, {}, {}, { _, after -> saved += after }, {}, {}, {}, {}, {}
+                {}, {}, {}, {}, entryActions(onUpdateSession = { _, after -> saved += after }), {}, {}
             )
         }
         fun saveFrom(button: String) {
@@ -314,7 +314,7 @@ class TimeTrackingScreenTest {
         compose.setContent {
             TimeTrackingScreen(
                 TimeTrackingUiState("2026-09-22", locations = locations, suggestion = DevicePlace.Unknown.NO_PERMISSION), 0,
-                onStartWork = {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}
+                onStartWork = {}, {}, {}, {}, {}, entryActions(), {}, {}
             )
         }
         compose.onNodeWithText("Arbeitsort wählen").assertExists()
@@ -326,5 +326,22 @@ class TimeTrackingScreenTest {
         compose.onNodeWithText("Standort nicht freigegeben").assertExists()
         compose.onNodeWithTag("allow_location_button").assertExists()
         compose.onNodeWithTag("detection_hint").assertDoesNotExist()
+    }
+
+    @Test
+    fun `during a pause work can be resumed or ended`() {
+        val calls = mutableListOf<String>()
+        val session = WorkSession(1, "2026-09-22", System.currentTimeMillis() - 3_600_000L, currentPauseStartMillis = System.currentTimeMillis(), locationId = 1)
+        compose.setContent {
+            TimeTrackingScreen(
+                TimeTrackingUiState("2026-09-22", activeSession = session, sessions = listOf(session), todaySessions = listOf(session)), 0,
+                onStartWork = {}, onPauseWork = {}, onResumeWork = { calls += "resume" }, onStopWork = { calls += "stop" },
+                onEndForgottenWork = {}, entryActions(), {}, {}
+            )
+        }
+        compose.onNodeWithTag("pause_work_button").assertDoesNotExist()
+        compose.onNodeWithTag("resume_work_button").performClick()
+        compose.onNodeWithTag("stop_work_button").performClick()
+        assertEquals(listOf("resume", "stop"), calls)
     }
 }

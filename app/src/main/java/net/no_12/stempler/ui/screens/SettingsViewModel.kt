@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import net.no_12.stempler.data.model.Coordinates
 import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.UserProfile
@@ -23,19 +24,19 @@ import net.no_12.stempler.ui.today
 import net.no_12.stempler.domain.VacationAccounts
 import net.no_12.stempler.domain.WorkSchedule
 
-data class ProfileUiState(
+data class SettingsUiState(
     val today: String,
     val profile: UserProfile,
     val schedule: WorkSchedule,
     val vacationAccounts: VacationAccounts,
     val locations: List<WorkLocation> = emptyList(),
     val roadDistances: List<RoadDistance> = emptyList(),
-    val deviceCoordinates: Pair<Double, Double>? = null,
+    val deviceCoordinates: Coordinates? = null,
     val tagReading: TagReading = TagReading(),
     val appearance: Appearance = Appearance()
 )
 
-class ProfileViewModel(
+class SettingsViewModel(
     private val repository: WorkRepository,
     private val placeSuggester: PlaceSuggester,
     private val tagReader: TagReader,
@@ -43,11 +44,11 @@ class ProfileViewModel(
     private val appearanceSettings: AppearanceSettings
 ) : ViewModel() {
 
-    val uiState: StateFlow<ProfileUiState?> = combine(
+    val uiState: StateFlow<SettingsUiState?> = combine(
         combine(
             today, repository.profile, repository.schedule, repository.vacationAccounts(today), repository.allLocations
         ) { today, profile, schedule, accounts, locations ->
-            ProfileUiState(today, profile, schedule, accounts, locations)
+            SettingsUiState(today, profile, schedule, accounts, locations)
         },
         repository.roadDistances,
         placeSuggester.deviceCoordinates,
@@ -98,7 +99,7 @@ class ProfileViewModel(
         }
     }
 
-    suspend fun locateDevice(): Pair<Double, Double>? = placeSuggester.locateDevice()
+    suspend fun locateDevice(): Coordinates? = placeSuggester.locateDevice()
 
     fun saveLocation(location: WorkLocation, roadKm: Map<Long, Double?>) {
         viewModelScope.launch {

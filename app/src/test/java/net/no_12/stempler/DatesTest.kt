@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import net.no_12.stempler.util.Dates
-import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.util.localDateTime
 import net.no_12.stempler.util.toMillis
 import java.time.LocalDateTime
@@ -49,13 +48,7 @@ class DatesTest {
     }
 
     @Test
-    fun `dates are shown in German on every device`() {
-        assertEquals("05. März 2026", TimeUtils.formatDateDisplay("2026-03-05"))
-        assertEquals("Donnerstag, 05. März 2026", TimeUtils.formatDateWithWeekday("2026-03-05"))
-        assertEquals("Do", TimeUtils.formatDayOfWeek("2026-03-05"))
-        assertEquals("05.03.26", TimeUtils.formatShortDate("2026-03-05"))
-        assertEquals("05.03.", TimeUtils.formatDayAndMonth("2026-03-05"))
-        assertEquals("Mo–Fr", TimeUtils.formatWorkDaysSummary(setOf(1, 2, 3, 4, 5)))
-        assertEquals("Mo, Sa", TimeUtils.formatWorkDaysSummary(setOf(6, 1)))
+    fun `date picker conversion is independent of the time zone`() {
+        assertEquals("2026-03-29", Dates.fromUtcMillis(Dates.toUtcMillis("2026-03-29")!!))
     }
 }

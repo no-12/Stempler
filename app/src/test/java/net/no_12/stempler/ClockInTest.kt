@@ -17,7 +17,7 @@ import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
-import net.no_12.stempler.location.ClockIn
+import net.no_12.stempler.ui.ClockIn
 import net.no_12.stempler.location.DevicePlace
 import net.no_12.stempler.location.LocationHelper
 import net.no_12.stempler.location.PlaceSuggester
@@ -71,14 +71,7 @@ class ClockInTest {
         db.close()
     }
 
-    private fun waitUntil(condition: () -> Boolean) {
-        val end = System.nanoTime() + 20_000_000_000
-        while (!condition() && System.nanoTime() < end) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(5)
-        }
-        assertTrue("Messages: $messages, state: $state", condition())
-    }
+    private fun waitUntil(condition: () -> Boolean) = waitUntil({ "Messages: $messages, state: $state" }, condition)
 
     private fun session(): WorkSession = runBlocking { repository.allSessions.first() }.single()
     private fun location(isHome: Boolean) = runBlocking { repository.getActiveLocations() }.single { it.isHome == isHome }
@@ -158,6 +151,17 @@ class ClockInTest {
             Thread.sleep(5)
         }
         assertEquals(listOf("Feierabend gespeichert"), messages)
+    }
+
+    @Test
+    fun `a pause is started and ended once`() {
+        runBlocking { repository.startWork(location(isHome = false).id) }
+        viewModel.pauseWork()
+        waitUntil { messages.lastOrNull() == "Pause gestartet" && session().currentPauseStartMillis != null }
+        viewModel.pauseWork()
+        viewModel.resumeWork()
+        waitUntil { messages.size == 2 && session().currentPauseStartMillis == null }
+        assertEquals("Pause beendet – Weiter geht's!", messages.last())
     }
 
     @Test

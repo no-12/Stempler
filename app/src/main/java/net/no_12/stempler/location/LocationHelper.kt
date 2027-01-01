@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import net.no_12.stempler.data.model.Coordinates
 import net.no_12.stempler.data.model.WorkLocation
 import kotlin.coroutines.resume
 
@@ -90,16 +91,13 @@ class LocationHelper(private val context: Context) {
 
         val Location.isPrecise: Boolean get() = accuracy <= MAX_ACCURACY_METERS
 
-        fun nearbyLocation(locations: List<WorkLocation>, position: Location): WorkLocation? =
-            locations.mapNotNull { location ->
-                val latitude = location.latitude ?: return@mapNotNull null
-                val longitude = location.longitude ?: return@mapNotNull null
-                val distance = FloatArray(1)
-                Location.distanceBetween(position.latitude, position.longitude, latitude, longitude, distance)
-                location to distance[0]
-            }
+        fun nearbyLocation(locations: List<WorkLocation>, position: Location): WorkLocation? {
+            val here = Coordinates(position.latitude, position.longitude)
+            return locations
+                .mapNotNull { location -> location.coordinates?.let { location to here.distanceMetersTo(it) } }
                 .filter { (_, distance) -> distance <= MAX_DISTANCE_METERS + position.accuracy }
                 .minByOrNull { (_, distance) -> distance }
                 ?.first
+        }
     }
 }

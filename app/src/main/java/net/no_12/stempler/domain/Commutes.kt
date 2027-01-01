@@ -1,5 +1,6 @@
 package net.no_12.stempler.domain
 
+import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.data.model.CommuteDistance
 import net.no_12.stempler.data.model.CommuteTrips
 import net.no_12.stempler.data.model.RoadDistance
@@ -44,10 +45,10 @@ data class CommuteSummary(
             when (days) {
                 0 -> null
                 totalDays -> transportText(daysByTransport) { "$it" }
-                else -> "Hin und zurück: ${transportText(daysByTransport) { formatDays(it) }}"
+                else -> "Hin und zurück: ${transportText(daysByTransport) { TimeUtils.formatDays(it) }}"
             },
-            "Nur eine Richtung: ${transportText(oneWayByTransport) { formatDays(it) }}".takeIf { oneWayDays > 0 },
-            "Ohne Weg ab Zuhause: ${formatDays(daysWithoutTrip)}".takeIf { daysWithoutTrip > 0 }
+            "Nur eine Richtung: ${transportText(oneWayByTransport) { TimeUtils.formatDays(it) }}".takeIf { oneWayDays > 0 },
+            "Ohne Weg ab Zuhause: ${TimeUtils.formatDays(daysWithoutTrip)}".takeIf { daysWithoutTrip > 0 }
         )
 
     private fun transportText(byTransport: Map<Transport?, Int>, format: (Int) -> String): String =
@@ -55,8 +56,6 @@ data class CommuteSummary(
             byTransport[transport]?.let { "${transport?.label ?: "Ohne Transportmittel"}: ${format(it)}" }
         }.joinToString(" • ")
 }
-
-fun formatDays(days: Int): String = if (days == 1) "1 Tag" else "$days Tage"
 
 fun unknownPlaceDays(sessions: List<WorkSession>, from: String, to: String): Int =
     sessions.filter { it.date in from..to && it.locationId == null }.distinctBy { it.date }.size

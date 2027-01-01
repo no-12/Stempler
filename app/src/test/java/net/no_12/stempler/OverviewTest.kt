@@ -239,7 +239,7 @@ class OverviewTest {
         assertEquals("Februar 2026", PeriodUnit.MONTH.titleAt("2026-02-10", schedule))
     }
 
-    private val profiles = WorkSchedule(
+    private val employments = WorkSchedule(
         listOf(
             WorkPeriod(1, yearlyVacationAllowance = 24, leftoverExpiry = null),
             WorkPeriod(2, validFrom = "2026-12-29", name = "Neu AG", leftoverExpiry = null, isNewEmployer = true)
@@ -247,16 +247,16 @@ class OverviewTest {
     )
 
     @Test
-    fun `moving between the profiles ends at the first and the last`() {
-        val unit = PeriodUnit.PROFILE
+    fun `moving between the employers ends at the first and the last`() {
+        val unit = PeriodUnit.EMPLOYMENT
         val today = "2026-12-30"
-        assertEquals("2026-12-28", unit.move(today, -1, today, profiles))
-        assertEquals("2026-12-28", unit.move("2026-12-28", -1, today, profiles))
-        assertEquals(today, unit.move("2020-01-01", 1, today, profiles))
-        assertEquals("2026-12-29", unit.move("2020-01-01", 1, "2026-12-01", profiles))
-        assertEquals(listOf(true, false), listOf(-1, 1).map { unit.canMove(today, it, profiles) })
-        assertEquals("Bis 28.12.26" to "Neu AG", unit.titleAt("2020-01-01", profiles) to unit.titleAt(today, profiles))
-        assertEquals("2026-12-29" to "2100-12-31", unit.rangeAt(today, profiles))
+        assertEquals("2026-12-28", unit.move(today, -1, today, employments))
+        assertEquals("2026-12-28", unit.move("2026-12-28", -1, today, employments))
+        assertEquals(today, unit.move("2020-01-01", 1, today, employments))
+        assertEquals("2026-12-29", unit.move("2020-01-01", 1, "2026-12-01", employments))
+        assertEquals(listOf(true, false), listOf(-1, 1).map { unit.canMove(today, it, employments) })
+        assertEquals("Bis 28.12.26" to "Neu AG", unit.titleAt("2020-01-01", employments) to unit.titleAt(today, employments))
+        assertEquals("2026-12-29" to "2100-12-31", unit.rangeAt(today, employments))
     }
 
     @Test
@@ -269,7 +269,7 @@ class OverviewTest {
                 WorkPeriod(3, validFrom = "2026-12-29", name = "Teilzeit", dailyTargetHours = 6.0, paidOutHours = 0.5)
             )
         )
-        val unit = PeriodUnit.PROFILE
+        val unit = PeriodUnit.EMPLOYMENT
         assertEquals("2026-12-28" to "2100-12-31", unit.rangeAt(today, schedule))
         assertEquals("Ab 28.12.26" to "Alt", unit.titleAt(today, schedule) to unit.titleAt("2026-12-01", schedule))
         assertEquals("2026-12-27", unit.move(today, -1, today, schedule))
@@ -285,16 +285,16 @@ class OverviewTest {
     }
 
     @Test
-    fun `a profile sums up everything from its start to its end`() {
+    fun `an employment sums up everything from its start to its end`() {
         val locations = listOf(WorkLocation(1, "Office"), WorkLocation(2, "Home", isHome = true))
         val sessions = sessions + session(7, "2026-12-30", 1.0).copy(locationId = 2)
-        val profiles = WorkSchedule(profiles.periods.map { if (it.name.isEmpty()) it.copy(paidOutHours = 3.5) else it })
+        val employments = WorkSchedule(employments.periods.map { if (it.name.isEmpty()) it.copy(paidOutHours = 3.5) else it })
         fun create(unit: PeriodUnit, date: String) = PeriodReport.create(
-            unit, date, "2027-01-10", 0, profiles, VacationAccounts(profiles, emptyList(), absences, 2026, "2027-01-10"),
+            unit, date, "2027-01-10", 0, employments, VacationAccounts(employments, emptyList(), absences, 2026, "2027-01-10"),
             sessions, absences, locations, emptyList()
         )
-        fun profile(date: String) = create(PeriodUnit.PROFILE, date)
-        val old = profile("2026-12-28")
+        fun employment(date: String) = create(PeriodUnit.EMPLOYMENT, date)
+        val old = employment("2026-12-28")
         assertEquals("Bis 28.12.26" to null, old.title to old.subtitle)
         assertEquals(14.0, old.overview.workedTime.roundedHours, 0.0)
         assertEquals(2.5, old.overview.overtimeHours, 0.0)
@@ -303,7 +303,7 @@ class OverviewTest {
         assertEquals(24.0, old.vacationAtEnd!!, 0.0)
         assertEquals(listOf("Office" to 2), old.placeDays!!.map { it.name to it.days })
 
-        val new = profile("2027-01-10")
+        val new = employment("2027-01-10")
         assertEquals("Neu AG" to "Ab 29.12.26", new.title to new.subtitle)
         assertEquals(2.0, new.overview.vacationDays, 0.0)
         assertEquals(null, new.vacationAtEnd)
@@ -314,14 +314,14 @@ class OverviewTest {
     }
 
     @Test
-    fun `a profile shows the days per place and no tax details`() {
+    fun `an employment shows the days per place and no tax details`() {
         val report = PeriodReport.create(
-            PeriodUnit.PROFILE, "2026-12-28", "2027-01-10", 0, profiles, VacationAccounts(profiles, emptyList(), absences, 2026, "2027-01-10"),
+            PeriodUnit.EMPLOYMENT, "2026-12-28", "2027-01-10", 0, employments, VacationAccounts(employments, emptyList(), absences, 2026, "2027-01-10"),
             sessions, absences, listOf(WorkLocation(1, "Office")), emptyList()
         )
         compose.setContent {
             StatisticsScreen(
-                StatisticsUiState(PeriodUnit.PROFILE, report, false, Dates.monthOf("2026-12-28"), 2016..2027, hasPrevious = false),
+                StatisticsUiState(PeriodUnit.EMPLOYMENT, report, false, Dates.monthOf("2026-12-28"), 2016..2027, hasPrevious = false),
                 onUnitChange = {}, onMove = {}, onJump = {}, onToday = {}
             )
         }

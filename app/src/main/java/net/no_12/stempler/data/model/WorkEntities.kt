@@ -104,6 +104,8 @@ data class WorkLocation(
     val tagUid: String = "", // empty = no tag
     val isArchived: Boolean = false // kept for old sessions, not selectable
 ) : Serializable {
+    val coordinates: Coordinates? get() = if (latitude != null && longitude != null) Coordinates(latitude, longitude) else null
+
     val label: String get() = if (isArchived) "$name (archiviert)" else name
 
     fun nameWith(transport: Transport?): String = if (transport == null) name else "$name (${transport.label})"
@@ -129,7 +131,7 @@ data class RoadDistance(
 
 data class CommuteDistance(val km: Double, val isRoad: Boolean) {
     val text: String
-        get() = if (isRoad) "${TimeUtils.formatKm(km)} km" else String.format(Locale.GERMAN, "%.1f km Luftlinie", km)
+        get() = if (isRoad) "${TimeUtils.formatNumber(km)} km" else String.format(Locale.GERMAN, "%.1f km Luftlinie", km)
 }
 
 fun WorkLocation.commuteDistance(home: WorkLocation, roads: List<RoadDistance>): CommuteDistance? =
@@ -137,7 +139,7 @@ fun WorkLocation.commuteDistance(home: WorkLocation, roads: List<RoadDistance>):
         ?: distanceKmTo(home)?.let { CommuteDistance(it, isRoad = false) }
 
 fun WorkLocation.distanceKmTo(other: WorkLocation): Double? =
-    TimeUtils.calculateDistanceKm(latitude, longitude, other.latitude, other.longitude)
+    coordinates?.let { here -> other.coordinates?.let(here::distanceKmTo) }
 
 enum class AbsenceType(val displayName: String, val canBeHalfDay: Boolean = true) {
     URLAUB("Urlaub"),

@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import net.no_12.stempler.data.model.Coordinates
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.location.LocationHelper.Companion.isPrecise
@@ -35,8 +36,8 @@ class PlaceSuggester(
     /** Null until the position was determined once. */
     val suggestion: StateFlow<DevicePlace?> = _suggestion.asStateFlow()
 
-    private val _deviceCoordinates = MutableStateFlow<Pair<Double, Double>?>(null)
-    val deviceCoordinates: StateFlow<Pair<Double, Double>?> = _deviceCoordinates.asStateFlow()
+    private val _deviceCoordinates = MutableStateFlow<Coordinates?>(null)
+    val deviceCoordinates: StateFlow<Coordinates?> = _deviceCoordinates.asStateFlow()
 
     private var refreshJob: Job? = null
     private var determinedAt = 0L
@@ -61,10 +62,10 @@ class PlaceSuggester(
         return place
     }
 
-    suspend fun locateDevice(): Pair<Double, Double>? = determinePosition()?.let { it.latitude to it.longitude }
+    suspend fun locateDevice(): Coordinates? = determinePosition()?.let { Coordinates(it.latitude, it.longitude) }
 
     private suspend fun determinePosition(): Location? =
-        locationHelper.currentLocation()?.also { _deviceCoordinates.value = it.latitude to it.longitude }
+        locationHelper.currentLocation()?.also { _deviceCoordinates.value = Coordinates(it.latitude, it.longitude) }
 
     private companion object {
         const val MAX_AGE_MILLIS = 2 * 60_000L

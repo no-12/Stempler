@@ -6,9 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -155,12 +152,7 @@ private fun CalendarHeader(
             onToday = onToday,
             jump = jump
         )
-        IconButton(onClick = onToggleLegend, modifier = Modifier.size(40.dp).testTag("calendar_legend_toggle")) {
-            Icon(
-                if (showLegend) Icons.Filled.Info else Icons.Outlined.Info,
-                contentDescription = if (showLegend) "Legende ausblenden" else "Legende einblenden"
-            )
-        }
+        InfoToggle("Legende", showLegend, onToggleLegend, "calendar_legend_toggle")
     }
 }
 

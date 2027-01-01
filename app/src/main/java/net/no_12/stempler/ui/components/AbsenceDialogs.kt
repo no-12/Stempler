@@ -73,9 +73,7 @@ fun AddAbsenceDialog(
 
         HalfDayAndNotes(type, isHalfDay, onHalfDayChange = { isHalfDay = it }, notes, onNotesChange = { notes = it })
 
-        if (errorMessage != null) {
-            ErrorText(errorMessage!!)
-        }
+        errorMessage?.let { ErrorText(it) }
     }
 }
 
@@ -84,9 +82,9 @@ private fun VacationPreview(years: List<VacationPreview>) {
     Column(Modifier.testTag("vacation_preview")) {
         if (years.isEmpty()) HintText("Kein Urlaubstag: Dort ist frei oder schon etwas eingetragen")
         years.forEach {
-            val days = "${TimeUtils.formatDays(it.days)} ${if (it.days == 1.0) "Urlaubstag" else "Urlaubstage"}"
-            if (it.remaining >= 0) HintText("$days, danach noch ${TimeUtils.formatDays(it.remaining)} für ${it.year}")
-            else ErrorText("$days, damit ${TimeUtils.formatDays(-it.remaining)} zu viel für ${it.year}")
+            val days = "${TimeUtils.formatNumber(it.days)} ${if (it.days == 1.0) "Urlaubstag" else "Urlaubstage"}"
+            if (it.remaining >= 0) HintText("$days, danach noch ${TimeUtils.formatNumber(it.remaining)} für ${it.year}")
+            else ErrorText("$days, damit ${TimeUtils.formatNumber(-it.remaining)} zu viel für ${it.year}")
         }
     }
 }

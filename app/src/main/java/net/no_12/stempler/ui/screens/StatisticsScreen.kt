@@ -67,7 +67,6 @@ fun StatisticsScreen(
 ) {
     val unit = state.unit
     val report = state.report
-    val overview = report.overview
     val context = LocalContext.current
 
     LazyColumn(
@@ -79,7 +78,7 @@ fun StatisticsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            val units = listOf(PeriodUnit.WEEK to "Woche", PeriodUnit.MONTH to "Monat", PeriodUnit.YEAR to "Jahr", PeriodUnit.PROFILE to "Gesamt")
+            val units = listOf(PeriodUnit.WEEK to "Woche", PeriodUnit.MONTH to "Monat", PeriodUnit.YEAR to "Jahr", PeriodUnit.EMPLOYMENT to "Gesamt")
             ChoiceRow(units, unit, onUnitChange, { "stats_${it.name}" }, Modifier.testTag("stats_view_mode_toggle"))
         }
 
@@ -94,7 +93,7 @@ fun StatisticsScreen(
                         subtitle = report.subtitle,
                         onToday = onToday,
                         isTodayEnabled = !state.isCurrent,
-                        jump = PeriodJump(state.month, state.years, onJump).takeIf { unit != PeriodUnit.PROFILE },
+                        jump = PeriodJump(state.month, state.years, onJump).takeIf { unit != PeriodUnit.EMPLOYMENT },
                         canMove = { if (it < 0) state.hasPrevious else state.hasNext }
                     )
                 }
@@ -184,7 +183,7 @@ private fun KeyFigures(report: PeriodReport) {
             KpiCard(
                 label = "Krankheit",
                 icon = Icons.Default.EventBusy,
-                value = TimeUtils.formatDaysWithUnit(overview.sickDays),
+                value = TimeUtils.formatDays(overview.sickDays),
                 hints = emptyList(),
                 iconTint = MaterialTheme.colorScheme.error,
                 modifier = modifier.testTag("kpi_sick_days")
@@ -192,14 +191,14 @@ private fun KeyFigures(report: PeriodReport) {
             KpiCard(
                 label = "Urlaub",
                 icon = Icons.Default.BeachAccess,
-                value = TimeUtils.formatDaysWithUnit(overview.vacationDays),
+                value = TimeUtils.formatDays(overview.vacationDays),
                 hints = report.vacationAtEnd?.let {
-                    listOf(if (it < 0) "Am Ende zu viel: ${TimeUtils.formatDaysWithUnit(-it)}" else "Rest am Ende: ${TimeUtils.formatDaysWithUnit(it)}")
+                    listOf(if (it < 0) "Am Ende zu viel: ${TimeUtils.formatDays(-it)}" else "Rest am Ende: ${TimeUtils.formatDays(it)}")
                 } ?: listOfNotNull(
-                    if (account.remaining < 0) "Zu viel genommen: ${TimeUtils.formatDaysWithUnit(-account.remaining)}"
-                    else "Rest: ${TimeUtils.formatDays(account.remaining)} von ${TimeUtils.formatDays(account.total)}",
+                    if (account.remaining < 0) "Zu viel genommen: ${TimeUtils.formatDays(-account.remaining)}"
+                    else "Rest: ${TimeUtils.formatNumber(account.remaining)} von ${TimeUtils.formatNumber(account.total)}",
                     account.leftoverUntil?.takeIf { account.openLeftover > 0 }?.let {
-                        "davon ${TimeUtils.formatDays(account.openLeftover)} bis ${TimeUtils.formatDayAndMonth(it)}"
+                        "davon ${TimeUtils.formatNumber(account.openLeftover)} bis ${TimeUtils.formatDayAndMonth(it)}"
                     },
                     account.changeNote()
                 ),
@@ -245,7 +244,7 @@ private fun CalculationCard(lines: List<CalculationLine>, testTag: String, title
 
 /** Null unless days are lost at a future change of employer. */
 private fun VacationAccount.changeNote(): String? = employerChange?.takeIf { openUntilChange > 0 }?.let {
-    "davon ${TimeUtils.formatDays(openUntilChange)} nur vor dem Arbeitgeberwechsel am ${TimeUtils.formatDayAndMonth(it)}"
+    "davon ${TimeUtils.formatNumber(openUntilChange)} nur vor dem Arbeitgeberwechsel am ${TimeUtils.formatDayAndMonth(it)}"
 }
 
 @Composable

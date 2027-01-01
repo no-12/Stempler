@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import net.no_12.stempler.data.model.Coordinates
 import net.no_12.stempler.data.model.CommuteDistance
 import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.WorkLocation
@@ -41,8 +42,8 @@ fun LocationsCard(
     locations: List<WorkLocation>,
     roadDistances: List<RoadDistance>,
     tagReader: LocationTagReader,
-    deviceCoordinates: Pair<Double, Double>?,
-    onLocateDevice: suspend () -> Pair<Double, Double>?,
+    deviceCoordinates: Coordinates?,
+    onLocateDevice: suspend () -> Coordinates?,
     onSave: (WorkLocation, roadKm: Map<Long, Double?>) -> Unit,
     onDelete: (WorkLocation) -> Unit,
     onRestore: (WorkLocation) -> Unit,
@@ -168,8 +169,8 @@ private fun LocationDialog(
     homes: List<WorkLocation>,
     roadDistances: List<RoadDistance>,
     tagReader: LocationTagReader,
-    deviceCoordinates: Pair<Double, Double>?,
-    onLocateDevice: suspend () -> Pair<Double, Double>?,
+    deviceCoordinates: Coordinates?,
+    onLocateDevice: suspend () -> Coordinates?,
     onDismiss: () -> Unit,
     onSave: (WorkLocation, roadKm: Map<Long, Double?>) -> Unit
 ) {
@@ -306,11 +307,11 @@ private fun LocationDialog(
         LocationPickerDialog(
             location = draft,
             deviceCoordinates = deviceCoordinates,
-            homeCoordinates = currentHome?.latitude?.let { latitude -> currentHome.longitude?.let { latitude to it } },
+            homeCoordinates = currentHome?.coordinates,
             onLocateDevice = onLocateDevice,
             onDismiss = { showPicker = false },
-            onSave = { latitude, longitude ->
-                draft = draft.copy(latitude = latitude, longitude = longitude)
+            onSave = {
+                draft = draft.copy(latitude = it.latitude, longitude = it.longitude)
                 showPicker = false
             }
         )
