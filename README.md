@@ -38,6 +38,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 
 **Einstellungen** (Seiten „Arbeitszeit & Urlaub“, „Arbeitsorte & Arbeitsweg“ und „Datensicherung“)
 - Arbeitszeit in Zeiträumen mit „gültig ab“: Soll, Arbeitstage, Rundung, Bundesland, Jahresurlaub, Verfall von Resturlaub und erste Tätigkeitsstätte.
+- Ein Zeitraum kann einen Namen haben und als „Neuer Arbeitgeber“ markiert sein. Dann beginnt der Resturlaub an diesem Tag bei null.
 - Urlaubsanspruch je Jahr, monatsweise berechnet, mit automatischem Übertrag und Zusatztagen.
 - Urlaub und Sonderurlaub gibt es auch für halbe Tage, Krankheit nur für ganze.
 - Krankheit und Sonderurlaub im Urlaub verbrauchen keinen Urlaub. Dafür trägt man sie zusätzlich zum Urlaub ein.

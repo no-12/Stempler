@@ -27,6 +27,9 @@ private fun formatHours(hours: Double) = TimeUtils.formatDays(hours)
 
 private fun WorkPeriod.startLabel() = validFrom?.let { "Ab ${TimeUtils.formatShortDate(it)}" } ?: "Von Anfang an"
 
+private fun WorkPeriod.title() =
+    if (name.isBlank()) startLabel() else "$name, ${startLabel().replaceFirstChar { it.lowercase() }}"
+
 private fun WorkPeriod.leftoverText() = when (leftoverExpiry) {
     null -> "Rest verfällt nie"
     LeftoverExpiry.YEAR_END -> "Rest verfällt am Jahresende"
@@ -82,16 +85,17 @@ fun WorkPeriodsCard(
     SettingsListCard(
         title = "Arbeitszeit",
         hint = "Ändert sich etwas, lege einen neuen Zeitraum an. Frühere Tage rechnen dann weiter mit den alten Werten. Zum Korrigieren auf einen Zeitraum tippen.",
-        onAdd = { editing = schedule.periods.last().copy(id = 0, validFrom = today) },
+        onAdd = { editing = schedule.periods.last().copy(id = 0, validFrom = today, name = "", isNewEmployer = false) },
         testTag = "work_periods_card",
         addTestTag = "add_period_button"
     ) {
         schedule.periods.asReversed().forEach { period ->
             SettingsRow(
-                title = period.startLabel(),
+                title = period.title(),
                 badge = "Aktuell".takeIf { period == current },
                 summary = period.summary(),
                 details = period.details() +
+                    " • Neuer Arbeitgeber".takeIf { period.isNewEmployer && period != schedule.periods.first() }.orEmpty() +
                     locations.firstOrNull { it.id == period.primaryWorkplaceId }?.let { " • Erste Tätigkeitsstätte: ${it.label}" }.orEmpty(),
                 onEdit = { editing = period },
                 testTag = "period_${period.id}",
@@ -143,6 +147,8 @@ fun WorkPeriodDialog(
     onDismiss: () -> Unit,
     onSave: (WorkPeriod) -> Unit
 ) {
+    var name by rememberSaveable { mutableStateOf(period.name) }
+    var isNewEmployer by rememberSaveable { mutableStateOf(period.isNewEmployer) }
     var validFrom by rememberSaveable { mutableStateOf(period.validFrom) }
     var hours by rememberSaveable { mutableStateOf(TimeUtils.formatForInput(period.dailyTargetHours)) }
     var workDays by rememberSaveable { mutableStateOf(TimeUtils.parseWorkDaysCsv(period.regularWorkDaysCsv)) }
@@ -179,13 +185,23 @@ fun WorkPeriodDialog(
                     federalState = federalState,
                     yearlyVacationAllowance = parsedVacation,
                     leftoverExpiry = leftoverExpiry,
-                    primaryWorkplaceId = primaryWorkplaceId
+                    primaryWorkplaceId = primaryWorkplaceId,
+                    name = name.trim(),
+                    isNewEmployer = isNewEmployer && !isFirst
                 )
             )
         },
         confirmEnabled = dateError == null && parsedHours != null && parsedVacation != null && workDays.isNotEmpty(),
         confirmTestTag = "save_period"
     ) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Name (optional)") },
+            singleLine = true,
+            supportingText = { Text("Z. B. der Arbeitgeber oder „Teilzeit“") },
+            modifier = Modifier.fillMaxWidth().testTag("period_name")
+        )
         DateField(
             label = if (isFirst) "Beginn (optional)" else "Gültig ab",
             date = validFrom ?: today,
@@ -205,6 +221,14 @@ fun WorkPeriodDialog(
             }
             HintText(
                 "Trage hier deinen Jobbeginn ein, wenn du mitten im Jahr angefangen hast. Davor gibt es kein Soll und keinen Urlaub."
+            )
+        } else {
+            SwitchRow(
+                title = "Neuer Arbeitgeber",
+                isChecked = isNewEmployer,
+                onChange = { isNewEmployer = it },
+                testTag = "period_new_employer",
+                hint = "Der Resturlaub beginnt an diesem Tag bei null. Was offen war, muss der alte Arbeitgeber in der Regel auszahlen."
             )
         }
 
@@ -394,7 +418,14 @@ private fun VacationAccount.breakdown(): String = buildString {
         )
         if (notes.isNotEmpty()) append(notes.joinToString(", ", " (", ")"))
     }
+    if (lostAtChange > 0) append(" − ${TimeUtils.formatDays(lostAtChange)} beim Arbeitgeberwechsel")
     if (extra != 0.0) append(" ${if (extra > 0) "+" else "−"} ${TimeUtils.formatDays(Math.abs(extra))} Zusatztage")
+    changeNote()?.let { append(", $it") }
+}
+
+/** Null unless days are lost at a future change of employer. */
+fun VacationAccount.changeNote(): String? = employerChange?.takeIf { openUntilChange > 0 }?.let {
+    "davon ${TimeUtils.formatDays(openUntilChange)} nur vor dem Arbeitgeberwechsel am ${TimeUtils.formatDayAndMonth(it)}"
 }
 
 private fun formatSigned(days: Double) = (if (days > 0) "+" else "") + TimeUtils.formatForInput(days)

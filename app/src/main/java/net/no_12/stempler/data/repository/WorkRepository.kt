@@ -150,7 +150,7 @@ class WorkRepository(private val db: WorkDatabase) {
         val index = periods.indexOfFirst { it.id == period.id }
         if (index < 0 || periods.size == 1) return@withTransaction false
         periodDao.deletePeriod(periods[index])
-        if (index == 0) periodDao.savePeriod(periods[1].copy(validFrom = periods[0].validFrom))
+        if (index == 0) periodDao.savePeriod(periods[1].copy(validFrom = periods[0].validFrom, isNewEmployer = false))
         true
     }
 

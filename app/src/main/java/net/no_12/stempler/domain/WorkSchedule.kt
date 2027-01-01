@@ -38,9 +38,12 @@ data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeri
 
     fun isWorkDay(day: String): Boolean = isRegularWorkDay(day) && holidayAt(day) == null
 
-    /** A twelfth of the allowance per month, as it applies on the first day of the month. */
-    fun vacationEntitlement(year: Int): Double =
-        (1..12).sumOf { month ->
-            periodAt(Dates.monthRange(YearMonth.of(year, month)).first)?.yearlyVacationAllowance ?: 0
-        } / 12.0
+    /** A twelfth of the allowance per month that starts in the range, as it applies on the first day of the month. */
+    fun vacationEntitlement(from: String, to: String): Double =
+        (1..12).map { Dates.monthRange(YearMonth.of(Dates.yearOf(from), it)).first }
+            .filter { it in from..to }
+            .sumOf { periodAt(it)?.yearlyVacationAllowance ?: 0 } / 12.0
+
+    fun employerChanges(from: String, to: String): List<String> =
+        periods.drop(1).filter { it.isNewEmployer }.mapNotNull { it.validFrom }.filter { it in from..to }
 }

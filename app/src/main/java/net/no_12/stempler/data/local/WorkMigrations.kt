@@ -89,4 +89,12 @@ private val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
-internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+/** Name and change of employer. */
+private val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `work_periods` ADD COLUMN `name` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `work_periods` ADD COLUMN `isNewEmployer` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
