@@ -3,6 +3,7 @@ package net.no_12.stempler.domain
 import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.LeftoverExpiry
+import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.util.Dates
 
@@ -35,11 +36,11 @@ data class VacationAccount(
 
 /**
  * Leftover days are used up first. Nothing is carried over from before [firstYear] or from one employer to the next.
- * Too much vacation at the previous employer stays deducted in that year. Extra days belong to the last employer of the year.
+ * Too much vacation at the previous employer stays deducted in that year. Extra days count only in years of their period.
  */
 class VacationAccounts(
     private val schedule: WorkSchedule = WorkSchedule(),
-    private val extraDays: Map<Int, Double> = emptyMap(),
+    private val adjustments: List<VacationAdjustment> = emptyList(),
     private val absences: List<Absence> = emptyList(),
     private val firstYear: Int? = null,
     private val today: String = Dates.today()
@@ -49,14 +50,25 @@ class VacationAccounts(
 
     fun of(year: Int): VacationAccount = accounts.getOrPut(year) { calculate(year) }
 
+    /** For every period in this year. */
+    fun extraDays(year: Int): Map<WorkPeriod, Double> = Dates.yearRange(year).let { (from, to) -> extraDays(from, to) }
+
+    fun hasExtraDays(period: WorkPeriod): Boolean = adjustments.any { it.periodId == period.id }
+
+    private fun extraDays(from: String, to: String): Map<WorkPeriod, Double> {
+        val year = Dates.yearOf(from)
+        return schedule.periodsIn(from, to).associateWith { period ->
+            adjustments.firstOrNull { it.periodId == period.id && it.year == year }?.days ?: 0.0
+        }
+    }
+
     /** What was left on the last day of a period that is over. */
     fun remainingAtEnd(period: WorkPeriod): Double {
         val end = schedule.rangeOf(period).second
         val year = Dates.yearOf(end)
-        val isLastEmployer = schedule.employerChanges(Dates.plusDays(end, 1), Dates.yearRange(year).second).isEmpty()
         return VacationAccounts(
             WorkSchedule(schedule.periods.takeWhile { it != period } + period.copy(validUntil = end)),
-            if (isLastEmployer) extraDays else extraDays - year,
+            adjustments,
             absences.filter { it.date <= end },
             firstYear,
             today = end
@@ -79,7 +91,7 @@ class VacationAccounts(
         val (past, future) = unused.entries.partition { it.key <= today }
         return VacationAccount(
             fromPeriods = schedule.vacationEntitlement(from, to),
-            extra = extraDays[year] ?: 0.0,
+            extra = extraDays(from, to).values.sum(),
             leftover = leftover,
             leftoverUntil = until,
             openLeftover = if (until == null || isOver) 0.0 else leftover - takenInTime,
@@ -98,7 +110,7 @@ class VacationAccounts(
         var leftover = takenLeftover
         return changes.filter { it > yearStart }.associateWith { change ->
             val end = Dates.plusDays(change, -1)
-            val unused = schedule.vacationEntitlement(start, end) - (daysTaken(start, end) - leftover)
+            val unused = schedule.vacationEntitlement(start, end) + extraDays(start, end).values.sum() - (daysTaken(start, end) - leftover)
             start = change
             leftover = 0.0
             unused.coerceAtLeast(0.0)

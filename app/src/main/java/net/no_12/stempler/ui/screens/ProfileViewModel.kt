@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.UserProfile
+import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.repository.WorkRepository
@@ -98,10 +99,10 @@ class ProfileViewModel(
         }
     }
 
-    fun saveVacationAdjustment(year: Int, days: Double) {
+    fun saveVacationAdjustments(adjustments: List<VacationAdjustment>) {
         viewModelScope.launch {
-            repository.saveVacationAdjustment(year, days)
-            notifier.show("Zusatztage für $year gespeichert")
+            repository.saveVacationAdjustments(adjustments)
+            notifier.show("Zusatztage gespeichert")
         }
     }
 

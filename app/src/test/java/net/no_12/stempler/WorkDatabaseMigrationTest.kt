@@ -12,6 +12,7 @@ import net.no_12.stempler.data.model.Absence
 import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.CommuteTrips
 import net.no_12.stempler.data.model.Transport
+import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkSession
 import org.json.JSONObject
 import org.junit.After
@@ -159,6 +160,23 @@ class WorkDatabaseMigrationTest {
             assertEquals(listOf("" to false, "" to false), periods.map { it.name to it.isNewEmployer })
             assertEquals(listOf(null, null), periods.map { it.validUntil })
             assertEquals(listOf(0.0, 0.0), periods.map { it.paidOutHours })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `extra vacation moves to the last period of its year`() {
+        create(
+            6, period(1, "2024-06-01", "1,2"), period(2, "2026-03-01", "1,2,3"),
+            "INSERT INTO vacation_adjustments VALUES (2023, 9.0), (2025, -1.5), (2026, 2.0), (2027, 3.0)"
+        )
+        val db = WorkDatabase.buildDatabase(context, name)
+        try {
+            assertEquals(
+                listOf(VacationAdjustment(1, 2025, -1.5), VacationAdjustment(2, 2026, 2.0), VacationAdjustment(2, 2027, 3.0)),
+                runBlocking { db.backupDao().readAll().vacationAdjustments }
+            )
         } finally {
             db.close()
         }

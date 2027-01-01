@@ -38,6 +38,7 @@ import net.no_12.stempler.data.model.RoadDistance
 import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.data.model.UserProfile
 import net.no_12.stempler.data.model.WorkLocation
+import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.ui.TagReading
 import net.no_12.stempler.ui.TagTarget
@@ -59,7 +60,7 @@ class ProfileScreenTest {
     private var deletedPeriod: WorkPeriod? = null
     private var absences = emptyList<Absence>()
     private var firstYear: Int? = null
-    private var adjustments by mutableStateOf(emptyMap<Int, Double>())
+    private var adjustments by mutableStateOf(emptyList<VacationAdjustment>())
     private var locations by mutableStateOf(emptyList<WorkLocation>())
     private var tagReading by mutableStateOf(TagReading())
     private var appearance by mutableStateOf(Appearance())
@@ -96,7 +97,7 @@ class ProfileScreenTest {
             onAppearanceChange = { appearance = it },
             onSavePeriod = { savedPeriod = it },
             onDeletePeriod = { deletedPeriod = it },
-            onSaveVacationAdjustment = { year, days -> adjustments = mapOf(year to days) },
+            onSaveVacationAdjustments = { adjustments = it },
             onDefaultTransportationChange = { profile = profile.copy(defaultTransportation = it) },
             onRemoveTag = { profile = profile.copy(registeredTagUid = "") },
             onLocateDevice = { null },
@@ -279,11 +280,25 @@ class ProfileScreenTest {
         scrollTo("vacation_year_next").performClick()
         compose.onNodeWithTag("vacation_total").assertTextEquals("24 Tage")
         compose.onNodeWithTag("vacation_adjust").performClick()
-        compose.onNodeWithTag("vacation_adjustment_input").performTextReplacement("+2,5")
+        compose.onNodeWithTag("vacation_adjustment_2").performTextReplacement("+2,5")
         compose.onNodeWithTag("save_vacation_adjustment").performClick()
-        assertEquals(mapOf(2027 to 2.5), adjustments)
+        assertEquals(listOf(VacationAdjustment(2, 2027, 2.5)), adjustments)
         compose.onNodeWithTag("vacation_total").assertTextEquals("26,5 Tage")
         compose.onNodeWithTag("vacation_breakdown").assertTextEquals("24 aus Arbeitszeit + 2,5 Zusatztage")
+
+        scrollTo("vacation_year_previous").performClick()
+        compose.onNodeWithTag("vacation_adjust").performClick()
+        compose.onNodeWithTag("vacation_adjustment_2").assert(hasText("Ab 01.07.26"))
+        compose.onNodeWithTag("vacation_adjustment_1").performTextReplacement("-")
+        compose.onNodeWithTag("save_vacation_adjustment").assertIsNotEnabled()
+        compose.onNodeWithTag("vacation_adjustment_1").performTextReplacement("-2")
+        compose.onNodeWithTag("vacation_adjustment_2").performTextReplacement("1")
+        compose.onNodeWithTag("save_vacation_adjustment").performClick()
+        assertEquals(listOf(VacationAdjustment(1, 2026, -2.0), VacationAdjustment(2, 2026, 1.0)), adjustments)
+        compose.onNodeWithTag("vacation_total").assertTextEquals("26 Tage")
+
+        scrollTo("delete_period_2").performClick()
+        compose.onNodeWithText("Eingetragene Zusatztage gehen verloren.", substring = true).assertExists()
     }
 
     @Test

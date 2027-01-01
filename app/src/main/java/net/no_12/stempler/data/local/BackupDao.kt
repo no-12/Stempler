@@ -24,9 +24,9 @@ abstract class BackupDao {
     open suspend fun replaceAll(data: BackupData) {
         deleteSessions()
         deleteRoadDistances()
+        deleteVacationAdjustments()
         deletePeriods()
         deleteAbsences()
-        deleteVacationAdjustments()
         deleteProfile()
         deleteLocations()
 
@@ -44,7 +44,7 @@ abstract class BackupDao {
     @Query("SELECT * FROM work_sessions ORDER BY startTimeMillis") protected abstract suspend fun sessions(): List<WorkSession>
     @Query("SELECT * FROM absences ORDER BY date, id") protected abstract suspend fun absences(): List<Absence>
     @Query("SELECT * FROM work_periods ORDER BY validFrom") protected abstract suspend fun periods(): List<WorkPeriod>
-    @Query("SELECT * FROM vacation_adjustments ORDER BY year") protected abstract suspend fun vacationAdjustments(): List<VacationAdjustment>
+    @Query("SELECT * FROM vacation_adjustments ORDER BY year, periodId") protected abstract suspend fun vacationAdjustments(): List<VacationAdjustment>
     @Query("SELECT * FROM user_profile WHERE id = 1") protected abstract suspend fun profile(): UserProfile?
 
     @Insert protected abstract suspend fun insertLocations(rows: List<WorkLocation>)

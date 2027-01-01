@@ -124,8 +124,8 @@ interface VacationAdjustmentDao {
     @Upsert
     suspend fun saveAdjustment(adjustment: VacationAdjustment)
 
-    @Query("DELETE FROM vacation_adjustments WHERE year = :year")
-    suspend fun deleteAdjustment(year: Int)
+    @Query("DELETE FROM vacation_adjustments WHERE periodId = :periodId AND year = :year")
+    suspend fun deleteAdjustment(periodId: Long, year: Int)
 }
 
 @Dao

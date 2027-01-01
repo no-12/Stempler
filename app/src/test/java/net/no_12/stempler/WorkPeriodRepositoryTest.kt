@@ -17,6 +17,7 @@ import net.no_12.stempler.domain.AbsenceInput
 import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.model.WorkLocation
+import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.data.repository.WorkRepository
@@ -71,13 +72,20 @@ class WorkPeriodRepositoryTest {
     }
 
     @Test
-    fun `vacation adjustment is stored per year and removed with zero`() = runBlocking {
-        repository.saveVacationAdjustment(2026, 2.0)
-        repository.saveVacationAdjustment(2026, 1.5)
-        repository.saveVacationAdjustment(2027, -1.0)
-        assertEquals(mapOf(2026 to 1.5, 2027 to -1.0), repository.vacationAdjustments.first())
-        repository.saveVacationAdjustment(2026, 0.0)
-        assertEquals(mapOf(2027 to -1.0), repository.vacationAdjustments.first())
+    fun `vacation adjustments are stored per period and year, and removed with zero or the period`() = runBlocking {
+        repository.ensureDefaultLocationsAndProfile()
+        repository.savePeriod(WorkPeriod(validFrom = "2026-07-01"))
+        val (old, new) = periods().map { it.id }
+        suspend fun stored() = repository.vacationAdjustments.first().toSet()
+        val kept = VacationAdjustment(old, 2026, 1.5)
+        repository.saveVacationAdjustments(listOf(kept.copy(days = 2.0), VacationAdjustment(new, 2026, 3.0), VacationAdjustment(new, 2027, -1.0)))
+        repository.saveVacationAdjustments(listOf(kept, VacationAdjustment(new, 2026, 0.0)))
+        assertEquals(setOf(kept, VacationAdjustment(new, 2027, -1.0)), stored())
+
+        repository.savePeriod(periods()[1].copy(name = "Neu"))
+        assertEquals(2, stored().size)
+        repository.deletePeriod(periods()[1])
+        assertEquals(setOf(kept), stored())
     }
 
     @Test
