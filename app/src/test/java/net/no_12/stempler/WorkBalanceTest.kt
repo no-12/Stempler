@@ -247,6 +247,25 @@ class WorkBalanceTest {
     }
 
     @Test
+    fun `nothing is due between the end of a period and the next one`() {
+        val first = WorkPeriod(1, validFrom = "2026-01-01", roundingMode = RoundingMode.EXACT, validUntil = "2026-06-02")
+        val second = WorkPeriod(2, validFrom = "2026-09-01", isNewEmployer = true)
+        val schedule = WorkSchedule(listOf(first, second))
+        val result = balance(listOf(work("2026-06-01", 9), work("2026-06-03", 1)), today = "2026-06-10", schedule = schedule)
+        assertEquals(16.0, result.targetHours, 0.0)
+        assertEquals(-6.0, result.overtimeHours, 0.0)
+        assertEquals(0.0, days(absences("2026-06-03", "2026-08-31"), schedule), 0.0)
+        assertEquals(listOf(first, null, second), listOf("2026-06-02", "2026-06-03", "2026-09-01").map(schedule::periodAt))
+        assertEquals(RoundingMode.EXACT, schedule.roundingAt("2026-06-03"))
+        assertEquals((6 + 4) * 2.5, schedule.vacationEntitlement("2026-01-01", "2026-12-31"), 0.0)
+        assertEquals("2026-06-02", schedule.endOf(first))
+
+        val overlapping = first.copy(validUntil = "2026-12-31")
+        assertEquals(null, WorkSchedule(listOf(overlapping, second)).endOf(overlapping))
+        assertEquals(second, WorkSchedule(listOf(overlapping, second)).periodAt("2026-10-01"))
+    }
+
+    @Test
     fun `vacation is earned month by month`() {
         fun entitlement(vararg periods: Pair<String?, Int>, year: Int = 2026) = WorkSchedule(
             periods.map { (from, days) -> WorkPeriod(validFrom = from, yearlyVacationAllowance = days) }

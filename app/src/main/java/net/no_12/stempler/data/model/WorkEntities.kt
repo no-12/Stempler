@@ -192,7 +192,7 @@ data class UserProfile(
     val registeredTagUid: String = ""
 )
 
-/** Applies until the next period starts. [validFrom] null = since ever. */
+/** Applies until [validUntil], at most until the next period starts. [validFrom] null = since ever. */
 @Entity(
     tableName = "work_periods",
     foreignKeys = [
@@ -219,7 +219,9 @@ data class WorkPeriod(
     val name: String = "",
     // Vacation starts from zero. Without effect on the first period
     @ColumnInfo(defaultValue = "0")
-    val isNewEmployer: Boolean = false
+    val isNewEmployer: Boolean = false,
+    // Last day, null = until the next period
+    val validUntil: String? = null
 ) : Serializable
 
 object LeftoverExpiry {

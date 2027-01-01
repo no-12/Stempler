@@ -68,7 +68,7 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
             --
             -- work_locations        Arbeitsorte und Zuhause (isHome = 1)
             -- road_distances        Straßenstrecke zwischen Zuhause und Arbeitsort in km
-            -- work_periods          Vereinbarte Arbeitszeit, Urlaub und Bundesland ab einem Datum (validFrom).
+            -- work_periods          Vereinbarte Arbeitszeit, Urlaub und Bundesland ab einem Datum (validFrom), auf Wunsch bis validUntil.
             --                       Mit isNewEmployer = 1 beginnt der Resturlaub an diesem Tag bei null.
             -- work_sessions         Arbeitszeiten. Zeiten (...Millis) in Millisekunden seit 1.1.1970 UTC,
             --                       hinter jedem Eintrag steht die Ortszeit. Ohne locationId ist der Ort unbekannt.

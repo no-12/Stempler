@@ -16,10 +16,16 @@ data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeri
 
     private val workDays = periods.associateWith { TimeUtils.parseWorkDaysCsv(it.regularWorkDaysCsv) }
 
-    fun periodAt(day: String): WorkPeriod? = periods.lastOrNull { it.validFrom.orEmpty() <= day }
+    /** Null before the first period and after the end of one: no target and no vacation. */
+    fun periodAt(day: String): WorkPeriod? = latestAt(day)?.takeIf { it.validUntil == null || day <= it.validUntil }
 
-    /** Days before the first period use its settings. */
-    fun settingsAt(day: String): WorkPeriod = periodAt(day) ?: periods.first()
+    /** Days without a period use the settings of the one before, or of the first one. */
+    fun settingsAt(day: String): WorkPeriod = latestAt(day) ?: periods.first()
+
+    private fun latestAt(day: String): WorkPeriod? = periods.lastOrNull { it.validFrom.orEmpty() <= day }
+
+    /** Null if the next period starts before the end. */
+    fun endOf(period: WorkPeriod): String? = period.validUntil?.takeIf { periodAt(it) == period }
 
     fun roundingAt(day: String): RoundingMode = settingsAt(day).roundingMode
 

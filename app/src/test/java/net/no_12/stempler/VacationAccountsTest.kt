@@ -137,6 +137,14 @@ class VacationAccountsTest {
     }
 
     @Test
+    fun `days left at the end of a job are lost when the next one starts`() {
+        val periods = listOf(WorkPeriod(1, leftoverExpiry = null, validUntil = "2026-02-28"), WorkPeriod(2, validFrom = "2026-07-01", isNewEmployer = true))
+        fun remaining(today: String) = VacationAccounts(WorkSchedule(periods), emptyMap(), year2025, 2025, today).of(2026).let { it.remaining - it.openLeftover - it.openUntilChange }
+        assertEquals(15.0, remaining("2026-04-01"), 0.0)
+        assertEquals(15.0, remaining("2026-12-29"), 0.0)
+    }
+
+    @Test
     fun `two changes in one year`() {
         val periods = listOf(
             WorkPeriod(1), WorkPeriod(2, validFrom = "2026-03-01", isNewEmployer = true), WorkPeriod(3, validFrom = "2026-07-01", isNewEmployer = true)

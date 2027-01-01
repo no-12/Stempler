@@ -25,10 +25,19 @@ import net.no_12.stempler.util.parseDecimal
 
 private fun formatHours(hours: Double) = TimeUtils.formatDays(hours)
 
-private fun WorkPeriod.startLabel() = validFrom?.let { "Ab ${TimeUtils.formatShortDate(it)}" } ?: "Von Anfang an"
+private fun WorkPeriod.rangeLabel(end: String?): String {
+    val from = validFrom?.let(TimeUtils::formatShortDate)
+    val until = end?.let(TimeUtils::formatShortDate)
+    return when {
+        from != null && until != null -> "$from – $until"
+        from != null -> "Ab $from"
+        until != null -> "Bis $until"
+        else -> "Von Anfang an"
+    }
+}
 
-private fun WorkPeriod.title() =
-    if (name.isBlank()) startLabel() else "$name, ${startLabel().replaceFirstChar { it.lowercase() }}"
+private fun WorkPeriod.title(end: String?) =
+    if (name.isBlank()) rangeLabel(end) else "$name, ${rangeLabel(end).replaceFirstChar { it.lowercase() }}"
 
 private fun WorkPeriod.leftoverText() = when (leftoverExpiry) {
     null -> "Rest verfällt nie"
@@ -85,13 +94,13 @@ fun WorkPeriodsCard(
     SettingsListCard(
         title = "Arbeitszeit",
         hint = "Ändert sich etwas, lege einen neuen Zeitraum an. Frühere Tage rechnen dann weiter mit den alten Werten. Zum Korrigieren auf einen Zeitraum tippen.",
-        onAdd = { editing = schedule.periods.last().copy(id = 0, validFrom = today, name = "", isNewEmployer = false) },
+        onAdd = { editing = schedule.periods.last().copy(id = 0, validFrom = today, name = "", isNewEmployer = false, validUntil = null) },
         testTag = "work_periods_card",
         addTestTag = "add_period_button"
     ) {
         schedule.periods.asReversed().forEach { period ->
             SettingsRow(
-                title = period.title(),
+                title = period.title(schedule.endOf(period)),
                 badge = "Aktuell".takeIf { period == current },
                 summary = period.summary(),
                 details = period.details() +
@@ -123,10 +132,15 @@ fun WorkPeriodsCard(
     }
 
     deleting?.let { period ->
-        val replacement = if (period == schedule.periods.first()) "danach" else "davor"
+        val before = schedule.periods.getOrNull(schedule.periods.indexOf(period) - 1)
+        val consequence = when {
+            before == null -> "Für diese Tage gelten dann die Werte des Zeitraums danach."
+            before.validUntil == null -> "Für diese Tage gelten dann die Werte des Zeitraums davor."
+            else -> "Nach dem ${TimeUtils.formatShortDate(before.validUntil)} gibt es dann kein Soll und keinen Urlaub, bis ein neuer Zeitraum beginnt."
+        }
         DeleteSettingDialog(
             title = "Zeitraum löschen?",
-            text = "Für diese Tage gelten dann die Werte des Zeitraums $replacement. Überstunden und Urlaub werden neu berechnet.",
+            text = "$consequence Überstunden und Urlaub werden neu berechnet.",
             onConfirm = {
                 onDelete(period)
                 deleting = null
@@ -150,6 +164,7 @@ fun WorkPeriodDialog(
     var name by rememberSaveable { mutableStateOf(period.name) }
     var isNewEmployer by rememberSaveable { mutableStateOf(period.isNewEmployer) }
     var validFrom by rememberSaveable { mutableStateOf(period.validFrom) }
+    var validUntil by rememberSaveable { mutableStateOf(period.validUntil) }
     var hours by rememberSaveable { mutableStateOf(TimeUtils.formatForInput(period.dailyTargetHours)) }
     var workDays by rememberSaveable { mutableStateOf(TimeUtils.parseWorkDaysCsv(period.regularWorkDaysCsv)) }
     var rounding by rememberSaveable { mutableStateOf(period.roundingMode) }
@@ -169,6 +184,14 @@ fun WorkPeriodDialog(
             "Muss vor dem nächsten Zeitraum (${TimeUtils.formatShortDate(next)}) liegen"
         else -> null
     }
+    val nextStart = others.mapNotNull { it.validFrom }.filter { it > validFrom.orEmpty() }.minOrNull()
+    val endError = validUntil?.let { end ->
+        when {
+            end < validFrom.orEmpty() -> "Muss nach dem Beginn liegen"
+            nextStart != null && end >= nextStart -> "Am ${TimeUtils.formatShortDate(nextStart)} beginnt schon der nächste Zeitraum"
+            else -> null
+        }
+    }
 
     AppDialog(
         title = if (period.id == 0L) "Neuer Zeitraum" else "Zeitraum bearbeiten",
@@ -187,11 +210,12 @@ fun WorkPeriodDialog(
                     leftoverExpiry = leftoverExpiry,
                     primaryWorkplaceId = primaryWorkplaceId,
                     name = name.trim(),
-                    isNewEmployer = isNewEmployer && !isFirst
+                    isNewEmployer = isNewEmployer && !isFirst,
+                    validUntil = validUntil
                 )
             )
         },
-        confirmEnabled = dateError == null && parsedHours != null && parsedVacation != null && workDays.isNotEmpty(),
+        confirmEnabled = dateError == null && endError == null && parsedHours != null && parsedVacation != null && workDays.isNotEmpty(),
         confirmTestTag = "save_period"
     ) {
         OutlinedTextField(
@@ -222,7 +246,23 @@ fun WorkPeriodDialog(
             HintText(
                 "Trage hier deinen Jobbeginn ein, wenn du mitten im Jahr angefangen hast. Davor gibt es kein Soll und keinen Urlaub."
             )
-        } else {
+        }
+        DateField(
+            label = "Ende (optional)",
+            date = validUntil ?: maxOf(today, validFrom.orEmpty()),
+            onDateChange = { validUntil = it },
+            modifier = Modifier.fillMaxWidth().testTag("period_valid_until"),
+            displayText = validUntil?.let { TimeUtils.formatShortDate(it) } ?: "Offen"
+        )
+        if (endError != null) ErrorText(endError, modifier = Modifier.testTag("period_end_error"))
+        if (validUntil != null) {
+            TextButton(
+                onClick = { validUntil = null },
+                modifier = Modifier.testTag("period_clear_end")
+            ) { Text("Ende entfernen") }
+            HintText("Der letzte Tag, der noch zählt. Danach gibt es kein Soll und keinen Urlaub, bis ein neuer Zeitraum beginnt.")
+        }
+        if (!isFirst) {
             SwitchRow(
                 title = "Neuer Arbeitgeber",
                 isChecked = isNewEmployer,

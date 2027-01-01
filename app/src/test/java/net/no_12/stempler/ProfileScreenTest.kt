@@ -204,6 +204,33 @@ class ProfileScreenTest {
     }
 
     @Test
+    fun `a period can end before the next one`() {
+        val ended = full.copy(validUntil = "2026-05-31")
+        schedule = WorkSchedule(listOf(ended, part))
+        showProfile("WORKING_TIME")
+        compose.onNodeWithText("Bis 31.05.26").assertExists()
+        scrollTo("delete_period_2").performClick()
+        compose.onNodeWithText("Nach dem 31.05.26 gibt es dann kein Soll", substring = true).assertExists()
+        compose.onNodeWithText("Abbrechen").performClick()
+
+        scrollTo("period_1").performClick()
+        compose.onNodeWithTag("period_clear_end").performScrollTo().performClick()
+        compose.onNodeWithTag("period_clear_end").assertDoesNotExist()
+        // Suggests today, when the second period has already started
+        compose.onNodeWithTag("period_valid_until").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm_date_picker").performClick()
+        compose.onNodeWithTag("period_end_error").performScrollTo().assertTextEquals("Am 01.07.26 beginnt schon der nächste Zeitraum")
+        compose.onNodeWithTag("save_period").assertIsNotEnabled()
+        compose.onNodeWithText("Abbrechen").performClick()
+
+        scrollTo("period_2").performClick()
+        compose.onNodeWithTag("period_valid_until").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm_date_picker").performClick()
+        compose.onNodeWithTag("save_period").performClick()
+        assertEquals(part.copy(validUntil = "2026-12-29"), savedPeriod)
+    }
+
+    @Test
     fun `two periods cannot start on the same day and any but the last can be deleted`() {
         schedule = WorkSchedule(listOf(full, part.copy(validFrom = "2026-12-29")))
         showProfile("WORKING_TIME")
