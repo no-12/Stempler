@@ -73,7 +73,7 @@ class SqlDump private constructor(val version: Int, val statements: List<String>
             -- work_sessions         Arbeitszeiten. Zeiten (...Millis) in Millisekunden seit 1.1.1970 UTC,
             --                       hinter jedem Eintrag steht die Ortszeit. Ohne locationId ist der Ort unbekannt.
             -- absences              Urlaub, Krankheit und Sonderurlaub
-            -- vacation_adjustments  Zusätzliche Urlaubstage je Jahr
+            -- vacation_adjustments  Zusätzliche Urlaubstage je Zeitraum und Jahr
             -- user_profile          Einstellungen für neue Einträge
             -- Wochentage: 1 = Montag bis 7 = Sonntag. Ja/Nein: 1/0.
 

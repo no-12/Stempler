@@ -85,8 +85,7 @@ class WorkRepository(private val db: WorkDatabase) {
 
     val schedule: Flow<WorkSchedule> = periodDao.observePeriods().filter { it.isNotEmpty() }.map { WorkSchedule(it) }
 
-    val vacationAdjustments: Flow<Map<Int, Double>> =
-        adjustmentDao.observeAdjustments().map { list -> list.associate { it.year to it.days } }
+    val vacationAdjustments: Flow<List<VacationAdjustment>> = adjustmentDao.observeAdjustments()
 
     val hasRegisteredTag: Flow<Boolean> = combine(profile, allLocations) { profile, locations ->
         registeredTags(profile, locations).isNotEmpty()
@@ -154,9 +153,10 @@ class WorkRepository(private val db: WorkDatabase) {
         true
     }
 
-    suspend fun saveVacationAdjustment(year: Int, days: Double) {
-        if (days == 0.0) adjustmentDao.deleteAdjustment(year)
-        else adjustmentDao.saveAdjustment(VacationAdjustment(year, days))
+    suspend fun saveVacationAdjustments(adjustments: List<VacationAdjustment>) = db.withTransaction {
+        adjustments.forEach {
+            if (it.days == 0.0) adjustmentDao.deleteAdjustment(it.periodId, it.year) else adjustmentDao.saveAdjustment(it)
+        }
     }
 
     suspend fun getActiveLocations(): List<WorkLocation> {

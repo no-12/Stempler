@@ -33,6 +33,9 @@ data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeri
         return (period.validFrom ?: FIRST_DAY) to (endOf(period) ?: next?.let { Dates.plusDays(it, -1) } ?: LAST_DAY)
     }
 
+    fun periodsIn(from: String, to: String): List<WorkPeriod> =
+        periods.filter { period -> rangeOf(period).let { (first, last) -> first <= to && last >= from } }
+
     fun rangeLabel(period: WorkPeriod): String {
         val from = period.validFrom?.let(TimeUtils::formatShortDate)
         val until = rangeOf(period).second.takeIf { it != LAST_DAY }?.let(TimeUtils::formatShortDate)

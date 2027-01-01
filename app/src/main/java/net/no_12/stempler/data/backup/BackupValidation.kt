@@ -53,7 +53,7 @@ internal fun checkRawValues(db: RoomDatabase) {
     checkEnum("work_sessions", "commuteTrips", CommuteTrips.entries.map { it.name })
 
     db.query("PRAGMA foreign_key_check", null).use {
-        if (it.moveToFirst()) invalid(it.getString(0), it.getString(1), "der Ort dazu fehlt")
+        if (it.moveToFirst()) invalid(it.getString(0), it.getString(1), if (it.getString(2) == "work_periods") "der Zeitraum dazu fehlt" else "der Ort dazu fehlt")
     }
 }
 

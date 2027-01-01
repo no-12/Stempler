@@ -15,6 +15,7 @@ import net.no_12.stempler.data.model.LeftoverExpiry
 import net.no_12.stempler.data.model.MAX_PAID_OUT_HOURS
 import net.no_12.stempler.data.model.RoundingMode
 import net.no_12.stempler.data.model.WorkLocation
+import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.util.Dates
@@ -73,6 +74,7 @@ fun FirstSetupCard(schedule: WorkSchedule, locations: List<WorkLocation>, today:
 @Composable
 fun WorkPeriodsCard(
     schedule: WorkSchedule,
+    vacationAccounts: VacationAccounts,
     locations: List<WorkLocation>,
     today: String,
     onSave: (WorkPeriod) -> Unit,
@@ -130,7 +132,10 @@ fun WorkPeriodsCard(
             before.validUntil == null -> "Für diese Tage gelten dann die Werte des Zeitraums davor."
             else -> "Nach dem ${TimeUtils.formatShortDate(before.validUntil)} gibt es dann kein Soll und keinen Urlaub, bis ein neuer Zeitraum beginnt."
         }
-        val lost = if (period.paidOutHours > 0) "Die ausgezahlten Überstunden gehen verloren. " else ""
+        val lost = listOfNotNull(
+            "ausgezahlte Überstunden".takeIf { period.paidOutHours > 0 },
+            "Zusatztage".takeIf { vacationAccounts.hasExtraDays(period) }
+        ).takeIf { it.isNotEmpty() }?.joinToString(" und ", "Eingetragene ", " gehen verloren. ").orEmpty()
         DeleteSettingDialog(
             title = "Zeitraum löschen?",
             text = "$consequence ${lost}Überstunden und Urlaub werden neu berechnet.",
@@ -399,12 +404,14 @@ fun WorkPeriodDialog(
 @Composable
 fun VacationCard(
     accounts: VacationAccounts,
+    schedule: WorkSchedule,
     initialYear: Int,
-    onSaveAdjustment: (year: Int, days: Double) -> Unit
+    onSaveAdjustments: (List<VacationAdjustment>) -> Unit
 ) {
     var year by rememberSaveable { mutableIntStateOf(initialYear) }
     var showDialog by rememberSaveable { mutableStateOf(false) }
     val account = accounts.of(year)
+    val extraDays = accounts.extraDays(year)
 
     AppCard(
         modifier = Modifier.testTag("vacation_card"),
@@ -419,41 +426,63 @@ fun VacationCard(
             modifier = Modifier.testTag("vacation_total")
         )
         HintText(account.breakdown(), modifier = Modifier.testTag("vacation_breakdown"))
-        TextButton(
-            onClick = { showDialog = true },
-            contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.testTag("vacation_adjust")
-        ) { Text("Zusatztage eintragen") }
+        if (extraDays.isNotEmpty()) {
+            TextButton(
+                onClick = { showDialog = true },
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.testTag("vacation_adjust")
+            ) { Text("Zusatztage eintragen") }
+        }
     }
 
     if (showDialog) {
-        var text by rememberSaveable { mutableStateOf(if (account.extra == 0.0) "" else formatSigned(account.extra)) }
-        val days = if (text.isBlank()) 0.0 else parseDecimal(text)?.takeIf { it in -366.0..366.0 }
-        AppDialog(
-            title = "Zusatztage $year",
+        ExtraDaysDialog(
+            year, extraDays, schedule,
             onDismiss = { showDialog = false },
-            confirmText = "Speichern",
-            onConfirm = {
-                days?.let { onSaveAdjustment(year, it) }
+            onSave = {
+                onSaveAdjustments(it)
                 showDialog = false
-            },
-            confirmEnabled = days != null,
-            confirmTestTag = "save_vacation_adjustment"
-        ) {
+            }
+        )
+    }
+}
+
+@Composable
+private fun ExtraDaysDialog(
+    year: Int,
+    extraDays: Map<WorkPeriod, Double>,
+    schedule: WorkSchedule,
+    onDismiss: () -> Unit,
+    onSave: (List<VacationAdjustment>) -> Unit
+) {
+    val periods = extraDays.keys.toList()
+    var texts by rememberSaveable { mutableStateOf(extraDays.values.map { if (it == 0.0) "" else formatSigned(it) }) }
+    val days = texts.map { text -> if (text.isBlank()) 0.0 else parseDecimal(text)?.takeIf { it in -366.0..366.0 } }
+
+    AppDialog(
+        title = "Zusatztage $year",
+        onDismiss = onDismiss,
+        confirmText = "Speichern",
+        onConfirm = { onSave(periods.zip(days.filterNotNull()) { period, count -> VacationAdjustment(period.id, year, count) }) },
+        confirmEnabled = days.none { it == null },
+        confirmTestTag = "save_vacation_adjustment"
+    ) {
+        periods.forEachIndexed { index, period ->
             OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text("Tage mehr oder weniger") },
+                value = texts[index],
+                onValueChange = { new -> texts = texts.mapIndexed { i, text -> if (i == index) new else text } },
+                label = { Text(if (periods.size == 1) "Tage mehr oder weniger" else schedule.titleOf(period)) },
                 singleLine = true,
-                isError = days == null,
-                supportingText = {
-                    Text(
-                        if (days == null) "Bitte eine Zahl eingeben, z. B. 2 oder -1,5"
-                        else "Z. B. 2 oder -1,5. Nicht genommener Urlaub wird automatisch übertragen, nur Resturlaub aus der Zeit vor deinem ersten Eintrag gehört hierher."
-                    )
-                },
-                modifier = Modifier.fillMaxWidth().testTag("vacation_adjustment_input")
+                isError = days[index] == null,
+                supportingText = if (days[index] == null) {
+                    { Text("Bitte eine Zahl eingeben, z. B. 2 oder -1,5") }
+                } else null,
+                modifier = Modifier.fillMaxWidth().testTag("vacation_adjustment_${period.id}")
             )
+        }
+        HintText("Z. B. 2 oder -1,5. Nicht genommener Urlaub wird automatisch übertragen, nur Resturlaub aus der Zeit vor deinem ersten Eintrag gehört hierher.")
+        if (periods.drop(1).any { it.isNewEmployer }) {
+            HintText("Beim Arbeitgeberwechsel verfallen auch nicht genommene Zusatztage des alten Arbeitgebers.")
         }
     }
 }

@@ -86,7 +86,7 @@ class BackupTest {
                 paidOutHours = if (i == 0) 40.25 else 0.0
             )
         },
-        vacationAdjustments = listOf(VacationAdjustment(2025, -1.5), VacationAdjustment(2026, 3.0)),
+        vacationAdjustments = listOf(VacationAdjustment(2, 2025, -1.5), VacationAdjustment(1, 2026, 3.0), VacationAdjustment(2, 2026, 1.0)),
         profile = UserProfile(defaultTransportation = Transport.WALK, registeredTagUid = "AA:BB")
     )
 
@@ -177,7 +177,8 @@ class BackupTest {
         check("work_periods, Nummer 4: Ende liegt vor dem Beginn", "'2013-08-31'", "'2012-08-31'")
         check("work_periods, Nummer 1: ungültige ausgezahlte Überstunden", "40.25", "-40.25")
         check("work_periods, Nummer 1: ungültige Wochentage", "'1,3'", "'Mo,Mi'")
-        check("vacation_adjustments, Nummer 2025: ungültiger Wert in days", "(2025, -1.5)", "(2025, 'viel')")
+        check("vacation_adjustments, Nummer 1: ungültiger Wert in days", "(2, 2025, -1.5)", "(2, 2025, 'viel')")
+        check("vacation_adjustments, Nummer 1: der Zeitraum dazu fehlt", "(2, 2025, -1.5)", "(99, 2025, -1.5)")
         check("der Ort dazu fehlt", "(5, 2, 23.45)", "(5, 9, 23.45)")
     }
 

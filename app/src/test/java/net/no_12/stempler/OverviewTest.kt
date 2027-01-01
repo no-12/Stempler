@@ -79,7 +79,7 @@ class OverviewTest {
         unit: PeriodUnit, date: String, today: String,
         sessions: List<WorkSession> = this.sessions, locations: List<WorkLocation> = emptyList()
     ) = PeriodReport.create(
-        unit, date, today, System.currentTimeMillis(), schedule, VacationAccounts(schedule, emptyMap(), absences, 2026, today),
+        unit, date, today, System.currentTimeMillis(), schedule, VacationAccounts(schedule, emptyList(), absences, 2026, today),
         sessions, absences, locations, listOf(RoadDistance(homeId = 2, locationId = 1, km = 12.5))
     )
 
@@ -244,7 +244,7 @@ class OverviewTest {
         val sessions = sessions + session(7, "2026-12-30", 1.0).copy(locationId = 2)
         val profiles = WorkSchedule(profiles.periods.map { if (it.name.isEmpty()) it.copy(paidOutHours = 3.5) else it })
         fun create(unit: PeriodUnit, date: String) = PeriodReport.create(
-            unit, date, "2027-01-10", 0, profiles, VacationAccounts(profiles, emptyMap(), absences, 2026, "2027-01-10"),
+            unit, date, "2027-01-10", 0, profiles, VacationAccounts(profiles, emptyList(), absences, 2026, "2027-01-10"),
             sessions, absences, locations, emptyList()
         )
         fun profile(date: String) = create(PeriodUnit.PROFILE, date)
@@ -270,7 +270,7 @@ class OverviewTest {
     @Test
     fun `a profile shows the days per place and no tax details`() {
         val report = PeriodReport.create(
-            PeriodUnit.PROFILE, "2026-12-28", "2027-01-10", 0, profiles, VacationAccounts(profiles, emptyMap(), absences, 2026, "2027-01-10"),
+            PeriodUnit.PROFILE, "2026-12-28", "2027-01-10", 0, profiles, VacationAccounts(profiles, emptyList(), absences, 2026, "2027-01-10"),
             sessions, absences, listOf(WorkLocation(1, "Office")), emptyList()
         )
         compose.setContent {

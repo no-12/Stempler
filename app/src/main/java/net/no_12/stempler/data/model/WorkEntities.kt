@@ -244,9 +244,15 @@ object LeftoverExpiry {
     fun format(expiry: String): String = TimeUtils.formatDayAndMonth("2024-$expiry") // leap year
 }
 
-@Entity(tableName = "vacation_adjustments")
+@Entity(
+    tableName = "vacation_adjustments",
+    primaryKeys = ["periodId", "year"],
+    foreignKeys = [
+        ForeignKey(entity = WorkPeriod::class, parentColumns = ["id"], childColumns = ["periodId"], onDelete = ForeignKey.CASCADE)
+    ]
+)
 data class VacationAdjustment(
-    @PrimaryKey
+    val periodId: Long,
     val year: Int,
     val days: Double
 )

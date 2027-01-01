@@ -111,6 +111,28 @@ private val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
+/** Extra vacation belongs to a period: the last one that started by the end of the year. */
+private val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE `vacation_adjustments_new` (`periodId` INTEGER NOT NULL, `year` INTEGER NOT NULL, `days` REAL NOT NULL, " +
+                "PRIMARY KEY(`periodId`, `year`), " +
+                "FOREIGN KEY(`periodId`) REFERENCES `work_periods`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        db.execSQL(
+            """
+            INSERT INTO vacation_adjustments_new (periodId, year, days)
+            SELECT p.id, a.year, a.days FROM vacation_adjustments a JOIN work_periods p ON p.id = (
+                SELECT id FROM work_periods WHERE IFNULL(validFrom, '') <= a.year || '-12-31' ORDER BY IFNULL(validFrom, '') DESC LIMIT 1
+            )
+            """
+        )
+        db.execSQL("DROP TABLE vacation_adjustments")
+        db.execSQL("ALTER TABLE vacation_adjustments_new RENAME TO vacation_adjustments")
+    }
+}
+
 internal val MIGRATIONS = arrayOf(
-    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7
+    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
+    MIGRATION_7_8
 )
