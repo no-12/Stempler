@@ -47,6 +47,7 @@ import net.no_12.stempler.domain.Overview
 import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.domain.VacationAccounts
+import net.no_12.stempler.domain.Totals
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.domain.WorkedTime
 import net.no_12.stempler.domain.workedTime
@@ -236,6 +237,31 @@ class OverviewTest {
         assertEquals(listOf(true, false), listOf(-1, 1).map { unit.canMove(today, it, profiles) })
         assertEquals("Bis 28.12.26" to "Neu AG", unit.titleAt("2020-01-01", profiles) to unit.titleAt(today, profiles))
         assertEquals("2026-12-29" to "2100-12-31", unit.rangeAt(today, profiles))
+    }
+
+    @Test
+    fun `the total covers all periods with the same employer`() {
+        val today = "2027-01-10"
+        val schedule = WorkSchedule(
+            listOf(
+                WorkPeriod(1, name = "Alt"),
+                WorkPeriod(2, validFrom = "2026-12-28", name = "Vollzeit", isNewEmployer = true, paidOutHours = 1.0),
+                WorkPeriod(3, validFrom = "2026-12-29", name = "Teilzeit", dailyTargetHours = 6.0, paidOutHours = 0.5)
+            )
+        )
+        val unit = PeriodUnit.PROFILE
+        assertEquals("2026-12-28" to "2100-12-31", unit.rangeAt(today, schedule))
+        assertEquals("Ab 28.12.26" to "Alt", unit.titleAt(today, schedule) to unit.titleAt("2026-12-01", schedule))
+        assertEquals("2026-12-27", unit.move(today, -1, today, schedule))
+        assertEquals(today, unit.move("2026-12-27", 1, today, schedule))
+
+        val accounts = VacationAccounts(schedule, emptyList(), absences, 2026, today)
+        val report = PeriodReport.create(unit, today, today, 0, schedule, accounts, sessions, absences, emptyList(), emptyList())
+        assertEquals(1.5, report.overview.paidOutHours, 0.0)
+        val totals = Totals.calculate(sessions, absences, schedule, accounts, today, 0)!!
+        assertEquals(report.overview.overtimeHours, totals.overtimeHours!!, 0.0)
+        assertEquals(accounts.of(2027).remaining, totals.vacationDays, 0.0)
+        assertEquals(null, Totals.calculate(emptyList(), emptyList(), schedule, accounts, today, 0))
     }
 
     @Test

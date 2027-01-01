@@ -36,9 +36,21 @@ data class WorkSchedule(private val unsorted: List<WorkPeriod> = listOf(WorkPeri
     fun periodsIn(from: String, to: String): List<WorkPeriod> =
         periods.filter { period -> rangeOf(period).let { (first, last) -> first <= to && last >= from } }
 
-    fun rangeLabel(period: WorkPeriod): String {
-        val from = period.validFrom?.let(TimeUtils::formatShortDate)
-        val until = rangeOf(period).second.takeIf { it != LAST_DAY }?.let(TimeUtils::formatShortDate)
+    /** All periods with the employer of [day]. Several if e.g. the hours changed. */
+    fun employmentAt(day: String): List<WorkPeriod> {
+        val index = periods.indexOf(settingsAt(day))
+        val start = (index downTo 1).firstOrNull { periods[it].isNewEmployer } ?: 0
+        val end = (index + 1..periods.lastIndex).firstOrNull { periods[it].isNewEmployer } ?: periods.size
+        return periods.subList(start, end)
+    }
+
+    fun rangeOf(periods: List<WorkPeriod>): Pair<String, String> = rangeOf(periods.first()).first to rangeOf(periods.last()).second
+
+    fun rangeLabel(period: WorkPeriod): String = rangeLabel(listOf(period))
+
+    fun rangeLabel(periods: List<WorkPeriod>): String {
+        val from = periods.first().validFrom?.let(TimeUtils::formatShortDate)
+        val until = rangeOf(periods).second.takeIf { it != LAST_DAY }?.let(TimeUtils::formatShortDate)
         return when {
             from != null && until != null -> "$from – $until"
             from != null -> "Ab $from"

@@ -1,5 +1,6 @@
 package net.no_12.stempler.ui.screens
 
+import net.no_12.stempler.ui.components.ChoiceRow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -109,16 +110,12 @@ fun ProfileScreen(
                 }
                 item {
                     AppCard(modifier = Modifier.testTag("appearance_card"), title = "Darstellung") {
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            ThemeMode.entries.forEachIndexed { index, mode ->
-                                SegmentedButton(
-                                    selected = mode == appearance.themeMode,
-                                    onClick = { onAppearanceChange(appearance.copy(themeMode = mode)) },
-                                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-                                    modifier = Modifier.testTag("theme_${mode.name}")
-                                ) { Text(mode.label) }
-                            }
-                        }
+                        ChoiceRow(
+                            options = ThemeMode.entries.map { it to it.label },
+                            selected = appearance.themeMode,
+                            onSelect = { onAppearanceChange(appearance.copy(themeMode = it)) },
+                            optionTestTag = { "theme_${it.name}" }
+                        )
                     }
                 }
             }

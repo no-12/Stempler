@@ -1,5 +1,7 @@
 package net.no_12.stempler.ui.components
 
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -144,6 +146,46 @@ fun PeriodSwitcher(
     }
     if (isPicking && jump != null) PeriodPickerDialog(unit, jump, onDismiss = { isPicking = false })
 }
+
+/** Buttons in one row, or chips that wrap if the labels would not fit. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun <T> ChoiceRow(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    optionTestTag: (T) -> String,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        if (maxWidth / LocalDensity.current.fontScale / options.size >= MIN_CHOICE_WIDTH) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                options.forEachIndexed { index, (option, label) ->
+                    SegmentedButton(
+                        selected = option == selected,
+                        onClick = { onSelect(option) },
+                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                        icon = {}, // leaves the room to the label
+                        modifier = Modifier.testTag(optionTestTag(option))
+                    ) { Text(label, fontWeight = if (option == selected) FontWeight.Bold else null, maxLines = 1) }
+                }
+            }
+        } else {
+            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { (option, label) ->
+                    FilterChip(
+                        selected = option == selected,
+                        onClick = { onSelect(option) },
+                        label = { Text(label) },
+                        modifier = Modifier.testTag(optionTestTag(option))
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val MIN_CHOICE_WIDTH = 78.dp
 
 @Composable
 fun KpiCard(

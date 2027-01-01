@@ -1,5 +1,6 @@
 package net.no_12.stempler.ui.screens
 
+import net.no_12.stempler.ui.components.ChoiceRow
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -79,19 +80,8 @@ fun StatisticsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            val units = listOf(PeriodUnit.WEEK to "Woche", PeriodUnit.MONTH to "Monat", PeriodUnit.YEAR to "Jahr", PeriodUnit.PROFILE to "Profil")
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier.fillMaxWidth().testTag("stats_view_mode_toggle")
-            ) {
-                units.forEachIndexed { index, (option, label) ->
-                    SegmentedButton(
-                        selected = option == unit,
-                        onClick = { onUnitChange(option) },
-                        shape = SegmentedButtonDefaults.itemShape(index, units.size),
-                        modifier = Modifier.testTag("stats_${option.name}")
-                    ) { Text(label) }
-                }
-            }
+            val units = listOf(PeriodUnit.WEEK to "Woche", PeriodUnit.MONTH to "Monat", PeriodUnit.YEAR to "Jahr", PeriodUnit.PROFILE to "Gesamt")
+            ChoiceRow(units, unit, onUnitChange, { "stats_${it.name}" }, Modifier.testTag("stats_view_mode_toggle"))
         }
 
         stickyHeader {

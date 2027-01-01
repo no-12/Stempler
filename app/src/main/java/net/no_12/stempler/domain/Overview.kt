@@ -9,7 +9,7 @@ data class CalculationLine(val label: String, val hours: Double) {
     val value: String get() = TimeUtils.formatDecimalHours(hours)
 }
 
-/** @property paidOutHours only for a profile. Weeks, months and years show the overtime as it was worked. */
+/** @property paidOutHours only for a whole employment. Weeks, months and years show the overtime as it was worked. */
 data class Overview(
     val workedTime: WorkedTime,
     val balance: WorkBalance.Balance,

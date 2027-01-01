@@ -1,5 +1,6 @@
 package net.no_12.stempler.ui.screens
 
+import net.no_12.stempler.domain.Totals
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.layout.*
@@ -107,6 +108,21 @@ fun TimeTrackingScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // First and without anything above it, so that the buttons never move
+        item {
+            StopwatchCard(
+                state = state,
+                liveDurationSeconds = liveDurationSeconds,
+                chosenLocationId = chosenLocationId,
+                onChooseLocation = { chosenLocationId = it },
+                onRefreshLocation = onRefreshLocation,
+                onStartWork = onStartWork,
+                onPauseWork = onPauseWork,
+                onResumeWork = onResumeWork,
+                onStopWork = onStopWork
+            )
+        }
+
         item {
             TodaySummaryCard(state, workedToday)
         }
@@ -127,20 +143,6 @@ fun TimeTrackingScreen(
 
         if (activeSession != null && activeSession.isForgotten(now)) {
             item { ForgottenWorkCard(activeSession, onEnd = onEndForgottenWork) }
-        }
-
-        item {
-            StopwatchCard(
-                state = state,
-                liveDurationSeconds = liveDurationSeconds,
-                chosenLocationId = chosenLocationId,
-                onChooseLocation = { chosenLocationId = it },
-                onRefreshLocation = onRefreshLocation,
-                onStartWork = onStartWork,
-                onPauseWork = onPauseWork,
-                onResumeWork = onResumeWork,
-                onStopWork = onStopWork
-            )
         }
 
         if (state.sessions.isEmpty() && todaySessions.isEmpty() && state.todayAbsences.isEmpty()) {
@@ -209,6 +211,26 @@ private fun TodaySummaryCard(state: TimeTrackingUiState, workedMinutes: Int) {
         if (state.creditedMinutes > 0) {
             HintText("davon Abwesenheit: ${TimeUtils.formatDuration(state.creditedMinutes)}", Modifier.testTag("credited_today"))
         }
+        state.totals?.let { TotalsRow(it) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TotalsRow(totals: Totals) {
+    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.testTag("totals")
+    ) {
+        totals.overtimeHours?.let {
+            SummaryValue(
+                "Überstunden gesamt", TimeUtils.formatSignedDuration(it),
+                color = if (it < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
+            )
+        }
+        SummaryValue("Resturlaub", TimeUtils.formatDaysWithUnit(totals.vacationDays))
     }
 }
 
