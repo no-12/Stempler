@@ -68,4 +68,4 @@ Follow "Datenbank ändern" in the README: raise `DATABASE_VERSION`, add a migrat
 
 ## Releases and updates
 
-A tag like `v1.2.0` on `main` builds the signed bundle (`release.yml`): the tag becomes the `versionName`, the run number the `versionCode`. Dependabot runs daily and its pull requests are merged by the CI once it is green.
+A tag like `v1.2.0` on `main` builds the signed bundle (`release.yml`): the tag becomes the `versionName`, the run number the `versionCode`. Dependabot runs daily and `.github/workflows/dependabot.yml` turns on GitHub's auto-merge for its pull requests. This needs an active ruleset for `main` that requires the check `build`.

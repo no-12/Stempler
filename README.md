@@ -119,7 +119,7 @@ Der Release-Build ist verkleinert (R8). Er braucht einen eigenen Schlüssel, sie
 
 Bei jedem Push baut GitHub Actions die App, führt Tests und Lint aus und verkleinert den Code wie im Release. Dabei wird auch geprüft, ob die Schemadateien der Datenbank eingecheckt sind.
 
-Dependabot sucht jeden Tag nach neuen Versionen der Bibliotheken, des Build-Systems und der Actions und legt dafür Pull Requests an. Ist die CI grün, werden sie automatisch gemergt, auch größere Versionssprünge. Ist sie rot, bleiben sie offen. Danach läuft die CI noch einmal auf `main`. In die App auf dem Handy kommt ein Update erst mit dem nächsten Release. Gradle selbst aktualisiert man mit `./gradlew wrapper --gradle-version <Version>`.
+Dependabot sucht jeden Tag nach neuen Versionen der Bibliotheken, des Build-Systems und der Actions und legt dafür Pull Requests an. Für sie schaltet `dependabot.yml` das Auto-Merge von GitHub ein: Ist die CI grün, werden sie gemergt, auch größere Versionssprünge. Ist sie rot, bleiben sie offen. Dafür muss in den Einstellungen des Repos „Allow auto-merge“ an sein und ein aktives Ruleset für `main` den Check `build` verlangen. Nach so einem Merge läuft die CI auf `main` nicht noch einmal. In die App auf dem Handy kommt ein Update erst mit dem nächsten Release. Gradle selbst aktualisiert man mit `./gradlew wrapper --gradle-version <Version>`.
 
 Eine App lässt sich nur aktualisieren, wenn der Schlüssel gleich bleibt. Mit einem neuen `debug.keystore` muss eine vorhandene Installation vorher deinstalliert werden, dabei gehen die Daten verloren.
 
