@@ -135,11 +135,17 @@ class WorkRepository(private val db: WorkDatabase) {
         profileDao.insertOrUpdateProfile(profile)
     }
 
-    suspend fun savePeriod(period: WorkPeriod): Boolean = db.withTransaction {
+    /** [extraDays] is the extra vacation by year, null keeps what is stored. */
+    suspend fun savePeriod(period: WorkPeriod, extraDays: Map<Int, Double>? = null): Boolean = db.withTransaction {
         if (periodDao.getPeriods().any { it.id != period.id && it.validFrom == period.validFrom }) {
             return@withTransaction false
         }
-        periodDao.savePeriod(period)
+        val newId = periodDao.savePeriod(period)
+        if (extraDays != null) {
+            val id = if (period.id == 0L) newId else period.id
+            adjustmentDao.deleteAdjustments(id)
+            adjustmentDao.insertAdjustments(extraDays.filterValues { it != 0.0 }.map { (year, days) -> VacationAdjustment(id, year, days) })
+        }
         true
     }
 
@@ -151,12 +157,6 @@ class WorkRepository(private val db: WorkDatabase) {
         periodDao.deletePeriod(periods[index])
         if (index == 0) periodDao.savePeriod(periods[1].copy(validFrom = periods[0].validFrom, isNewEmployer = false))
         true
-    }
-
-    suspend fun saveVacationAdjustments(adjustments: List<VacationAdjustment>) = db.withTransaction {
-        adjustments.forEach {
-            if (it.days == 0.0) adjustmentDao.deleteAdjustment(it.periodId, it.year) else adjustmentDao.saveAdjustment(it)
-        }
     }
 
     suspend fun getActiveLocations(): List<WorkLocation> {

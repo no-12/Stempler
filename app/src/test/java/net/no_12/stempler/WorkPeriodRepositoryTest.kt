@@ -72,20 +72,21 @@ class WorkPeriodRepositoryTest {
     }
 
     @Test
-    fun `vacation adjustments are stored per period and year, and removed with zero or the period`() = runBlocking {
+    fun `corrections of the vacation are saved and deleted with their period`() = runBlocking {
         repository.ensureDefaultLocationsAndProfile()
-        repository.savePeriod(WorkPeriod(validFrom = "2026-07-01"))
-        val (old, new) = periods().map { it.id }
         suspend fun stored() = repository.vacationAdjustments.first().toSet()
-        val kept = VacationAdjustment(old, 2026, 1.5)
-        repository.saveVacationAdjustments(listOf(kept.copy(days = 2.0), VacationAdjustment(new, 2026, 3.0), VacationAdjustment(new, 2027, -1.0)))
-        repository.saveVacationAdjustments(listOf(kept, VacationAdjustment(new, 2026, 0.0)))
-        assertEquals(setOf(kept, VacationAdjustment(new, 2027, -1.0)), stored())
+        val old = periods().single()
+        repository.savePeriod(old, mapOf(2025 to 2.0, 2026 to 1.5))
+        repository.savePeriod(WorkPeriod(validFrom = "2026-07-01"), mapOf(2026 to 3.0, 2027 to 0.0))
+        val new = periods()[1]
+        assertFalse(repository.savePeriod(WorkPeriod(validFrom = "2026-07-01"), mapOf(2026 to 9.0)))
+        assertEquals(setOf(VacationAdjustment(old.id, 2025, 2.0), VacationAdjustment(old.id, 2026, 1.5), VacationAdjustment(new.id, 2026, 3.0)), stored())
 
-        repository.savePeriod(periods()[1].copy(name = "Neu"))
-        assertEquals(2, stored().size)
-        repository.deletePeriod(periods()[1])
-        assertEquals(setOf(kept), stored())
+        repository.savePeriod(old, mapOf(2026 to -1.0))
+        repository.savePeriod(new.copy(name = "Neu"))
+        assertEquals(setOf(VacationAdjustment(old.id, 2026, -1.0), VacationAdjustment(new.id, 2026, 3.0)), stored())
+        repository.deletePeriod(new)
+        assertEquals(setOf(VacationAdjustment(old.id, 2026, -1.0)), stored())
     }
 
     @Test

@@ -95,9 +95,11 @@ class ProfileScreenTest {
                 appearance = appearance
             ),
             onAppearanceChange = { appearance = it },
-            onSavePeriod = { savedPeriod = it },
+            onSavePeriod = { period, extraDays ->
+                savedPeriod = period
+                adjustments = adjustments.filter { it.periodId != period.id } + extraDays!!.map { VacationAdjustment(period.id, it.key, it.value) }
+            },
             onDeletePeriod = { deletedPeriod = it },
-            onSaveVacationAdjustments = { adjustments = it },
             onDefaultTransportationChange = { profile = profile.copy(defaultTransportation = it) },
             onRemoveTag = { profile = profile.copy(registeredTagUid = "") },
             onLocateDevice = { null },
@@ -273,32 +275,44 @@ class ProfileScreenTest {
     }
 
     @Test
-    fun `vacation of a year can be corrected`() {
+    fun `vacation is corrected in the period for its years`() {
         schedule = WorkSchedule(listOf(full, part))
         showProfile("WORKING_TIME")
         scrollTo("vacation_total").assertTextEquals("27 Tage")
         scrollTo("vacation_year_next").performClick()
         compose.onNodeWithTag("vacation_total").assertTextEquals("24 Tage")
-        compose.onNodeWithTag("vacation_adjust").performClick()
-        compose.onNodeWithTag("vacation_adjustment_2").performTextReplacement("+2,5")
-        compose.onNodeWithTag("save_vacation_adjustment").performClick()
+
+        scrollTo("period_2").performClick()
+        compose.onNodeWithTag("period_add_extra").performScrollTo().performClick()
+        listOf(2025, 2028).forEach { compose.onNodeWithTag("extra_year_$it").assertDoesNotExist() }
+        compose.onNodeWithTag("extra_year_2026").assertExists()
+        compose.onNodeWithTag("extra_year_2027").performClick()
+        compose.onNodeWithTag("period_extra_2027").performScrollTo().performTextReplacement("-")
+        compose.onNodeWithTag("save_period").assertIsNotEnabled()
+        compose.onNodeWithTag("period_extra_2027").performScrollTo().performTextReplacement("+2,5")
+        compose.onNodeWithTag("save_period").performClick()
+        assertEquals(part, savedPeriod)
         assertEquals(listOf(VacationAdjustment(2, 2027, 2.5)), adjustments)
-        compose.onNodeWithTag("vacation_total").assertTextEquals("26,5 Tage")
+        scrollTo("vacation_total").assertTextEquals("26,5 Tage")
         compose.onNodeWithTag("vacation_breakdown").assertTextEquals("24 aus Arbeitszeit + 2,5 Zusatztage")
 
-        scrollTo("vacation_year_previous").performClick()
-        compose.onNodeWithTag("vacation_adjust").performClick()
-        compose.onNodeWithTag("vacation_adjustment_2").assert(hasText("Ab 01.07.26"))
-        compose.onNodeWithTag("vacation_adjustment_1").performTextReplacement("-")
-        compose.onNodeWithTag("save_vacation_adjustment").assertIsNotEnabled()
-        compose.onNodeWithTag("vacation_adjustment_1").performTextReplacement("-2")
-        compose.onNodeWithTag("vacation_adjustment_2").performTextReplacement("1")
-        compose.onNodeWithTag("save_vacation_adjustment").performClick()
-        assertEquals(listOf(VacationAdjustment(1, 2026, -2.0), VacationAdjustment(2, 2026, 1.0)), adjustments)
-        compose.onNodeWithTag("vacation_total").assertTextEquals("26 Tage")
-
         scrollTo("delete_period_2").performClick()
-        compose.onNodeWithText("Eingetragene Zusatztage gehen verloren.", substring = true).assertExists()
+        compose.onNodeWithText("Eingetragene Urlaubskorrekturen gehen verloren.", substring = true).assertExists()
+        compose.onNodeWithText("Abbrechen").performClick()
+
+        scrollTo("period_2").performClick()
+        compose.onNodeWithTag("remove_extra_2027").performScrollTo().performClick()
+        compose.onNodeWithTag("save_period").performClick()
+        assertEquals(emptyList<VacationAdjustment>(), adjustments)
+    }
+
+    @Test
+    fun `a correction outside of the period is marked`() {
+        schedule = WorkSchedule(listOf(full, part))
+        adjustments = listOf(VacationAdjustment(1, 2027, 5.0))
+        showProfile("WORKING_TIME")
+        scrollTo("period_1").performClick()
+        compose.onNodeWithTag("period_extra_2027").performScrollTo().assert(hasText("zählt deshalb nicht", substring = true))
     }
 
     @Test

@@ -110,7 +110,7 @@ interface WorkPeriodDao {
     suspend fun getPeriods(): List<WorkPeriod>
 
     @Upsert
-    suspend fun savePeriod(period: WorkPeriod)
+    suspend fun savePeriod(period: WorkPeriod): Long
 
     @Delete
     suspend fun deletePeriod(period: WorkPeriod)
@@ -121,11 +121,11 @@ interface VacationAdjustmentDao {
     @Query("SELECT * FROM vacation_adjustments")
     fun observeAdjustments(): Flow<List<VacationAdjustment>>
 
-    @Upsert
-    suspend fun saveAdjustment(adjustment: VacationAdjustment)
+    @Insert
+    suspend fun insertAdjustments(adjustments: List<VacationAdjustment>)
 
-    @Query("DELETE FROM vacation_adjustments WHERE periodId = :periodId AND year = :year")
-    suspend fun deleteAdjustment(periodId: Long, year: Int)
+    @Query("DELETE FROM vacation_adjustments WHERE periodId = :periodId")
+    suspend fun deleteAdjustments(periodId: Long)
 }
 
 @Dao

@@ -23,7 +23,6 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import net.no_12.stempler.data.model.Transport
-import net.no_12.stempler.data.model.VacationAdjustment
 import net.no_12.stempler.ui.components.TransportChips
 import net.no_12.stempler.ui.components.BackupSection
 import net.no_12.stempler.ui.components.HintText
@@ -51,7 +50,6 @@ fun ProfileTab(viewModel: ProfileViewModel = viewModel()) {
         onAppearanceChange = viewModel::setAppearance,
         onSavePeriod = viewModel::savePeriod,
         onDeletePeriod = viewModel::deletePeriod,
-        onSaveVacationAdjustments = viewModel::saveVacationAdjustments,
         onLocateDevice = viewModel::locateDevice,
         onDefaultTransportationChange = viewModel::setDefaultTransportation,
         onRemoveTag = viewModel::removeTag,
@@ -69,9 +67,8 @@ fun ProfileTab(viewModel: ProfileViewModel = viewModel()) {
 fun ProfileScreen(
     state: ProfileUiState,
     onAppearanceChange: (Appearance) -> Unit,
-    onSavePeriod: (WorkPeriod) -> Unit,
+    onSavePeriod: (WorkPeriod, extraDays: Map<Int, Double>?) -> Unit,
     onDeletePeriod: (WorkPeriod) -> Unit,
-    onSaveVacationAdjustments: (List<VacationAdjustment>) -> Unit,
     onLocateDevice: suspend () -> Pair<Double, Double>?,
     onDefaultTransportationChange: (Transport) -> Unit,
     onRemoveTag: () -> Unit,
@@ -139,12 +136,7 @@ fun ProfileScreen(
                 }
 
                 item {
-                    VacationCard(
-                        accounts = vacationAccounts,
-                        schedule = schedule,
-                        initialYear = Dates.yearOf(today),
-                        onSaveAdjustments = onSaveVacationAdjustments
-                    )
+                    VacationCard(accounts = vacationAccounts, initialYear = Dates.yearOf(today))
                 }
             }
 
