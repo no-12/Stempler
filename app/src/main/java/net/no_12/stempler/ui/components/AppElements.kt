@@ -1,14 +1,20 @@
 package net.no_12.stempler.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,7 +78,10 @@ fun AppCard(
     else Card(onClick, modifier.fillMaxWidth(), shape = shape, colors = colors, content = body)
 }
 
-/** @param onMove receives -1 or 1 */
+/**
+ * @param onMove receives -1 or 1
+ * @param jump lets the user pick a year and month by tapping the title
+ */
 @Composable
 fun PeriodSwitcher(
     label: String,
@@ -83,20 +92,37 @@ fun PeriodSwitcher(
     subtitle: String? = null,
     fill: Boolean = true,
     onToday: (() -> Unit)? = null,
-    isTodayEnabled: Boolean = true
+    isTodayEnabled: Boolean = true,
+    jump: PeriodJump? = null
 ) {
+    var isPicking by rememberSaveable { mutableStateOf(false) }
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onMove(-1) }, modifier = Modifier.size(40.dp).testTag("${testTag}_previous")) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = unit.previous)
         }
         Column(modifier = Modifier.weight(1f, fill), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                label,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.testTag("${testTag}_title")
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .then(
+                        if (jump == null) Modifier
+                        else Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClickLabel = "Zeitraum wählen", role = Role.Button) { isPicking = true }
+                            .heightIn(min = 32.dp)
+                            .padding(horizontal = 8.dp)
+                    )
+                    .testTag("${testTag}_title")
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (jump != null) Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+            }
             subtitle?.let { HintText(it, textAlign = TextAlign.Center) }
             if (onToday != null) {
                 // The tappable area is still larger
@@ -114,6 +140,7 @@ fun PeriodSwitcher(
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = unit.next)
         }
     }
+    if (isPicking && jump != null) PeriodPickerDialog(unit, jump, onDismiss = { isPicking = false })
 }
 
 @Composable

@@ -11,6 +11,7 @@ object TimeUtils {
 
     // java.time abbreviates differently depending on the Android version ("Mo.")
     private val DAYS_OF_WEEK = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+    private val MONTHS = listOf("Jan", "Feb", "März", "Apr", "Mai", "Juni", "Juli", "Aug", "Sep", "Okt", "Nov", "Dez")
 
     private val time = formatter("HH:mm")
     private val date = formatter("dd.MM.yyyy")
@@ -38,6 +39,8 @@ object TimeUtils {
     fun formatDayAndMonth(date: String): String = dayAndMonth.format(LocalDate.parse(date))
 
     fun formatMonth(month: YearMonth): String = this.month.format(month)
+
+    fun formatMonthName(month: YearMonth): String = MONTHS[month.monthValue - 1]
 
     fun formatDayOfWeek(date: String): String = DAYS_OF_WEEK[LocalDate.parse(date).dayOfWeek.value - 1]
 

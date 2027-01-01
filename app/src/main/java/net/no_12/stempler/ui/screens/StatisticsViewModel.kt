@@ -15,9 +15,17 @@ import net.no_12.stempler.ui.currentMinute
 import net.no_12.stempler.ui.today
 import net.no_12.stempler.domain.PeriodReport
 import net.no_12.stempler.domain.PeriodUnit
+import net.no_12.stempler.domain.selectableYears
 import net.no_12.stempler.util.Dates
+import java.time.YearMonth
 
-data class StatisticsUiState(val unit: PeriodUnit, val report: PeriodReport, val isCurrent: Boolean)
+data class StatisticsUiState(
+    val unit: PeriodUnit,
+    val report: PeriodReport,
+    val isCurrent: Boolean,
+    val month: YearMonth,
+    val years: IntRange
+)
 
 class StatisticsViewModel(repository: WorkRepository, private val savedState: SavedStateHandle) : ViewModel() {
 
@@ -43,7 +51,9 @@ class StatisticsViewModel(repository: WorkRepository, private val savedState: Sa
                     unit, date, today, now, schedule, vacationAccounts, sessions, absences, locations, roadDistances
                 )
             },
-            isCurrent = unit.rangeAt(date) == unit.rangeAt(today)
+            isCurrent = unit.rangeAt(date) == unit.rangeAt(today),
+            month = Dates.monthOf(date),
+            years = selectableYears(sessions, absences, today, date)
         )
     }.asScreenState(viewModelScope)
 
@@ -53,6 +63,10 @@ class StatisticsViewModel(repository: WorkRepository, private val savedState: Sa
 
     fun move(step: Int) {
         date.value = unit.value.move(date.value, step, Dates.today())
+    }
+
+    fun show(month: YearMonth) {
+        date.value = unit.value.dateIn(month, Dates.today())
     }
 
     fun showToday() {
