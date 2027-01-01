@@ -42,7 +42,8 @@ object MapTiles {
     private fun download(key: TileKey): Bitmap? = try {
         val connection = URL("https://tile.openstreetmap.org/${key.zoom}/${key.x}/${key.y}.png").openConnection() as HttpURLConnection
         try {
-            connection.setRequestProperty("User-Agent", "Stempler-App/1.0 (Android)")
+            // OpenStreetMap asks for a contact
+            connection.setRequestProperty("User-Agent", "Stempler-App/1.0 (Android; google-play-apps@no-12.net)")
             connection.connectTimeout = 4000
             connection.readTimeout = 4000
             // Only responses that are read completely are cached

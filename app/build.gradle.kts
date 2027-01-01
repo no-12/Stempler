@@ -12,7 +12,8 @@ android {
     applicationId = "net.no_12.stempler"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
+    // Google Play accepts each number only once, see .github/workflows/release.yml
+    versionCode = providers.environmentVariable("VERSION_CODE").orNull?.toInt() ?: 1
     versionName = "1.0"
   }
 
