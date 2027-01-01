@@ -1,5 +1,10 @@
 package net.no_12.stempler.ui.screens
 
+import net.no_12.stempler.ui.currentMinute
+import net.no_12.stempler.domain.Totals
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,6 +41,7 @@ import kotlin.math.roundToInt
  * @property uncheckedSessions end is only estimated
  * @property suggestion null while determined for the first time
  * @property locatingIds location is still being determined
+ * @property totals null until something is recorded
  * @property creditedMinutes part of the target covered by absences
  */
 data class TimeTrackingUiState(
@@ -50,7 +56,8 @@ data class TimeTrackingUiState(
     val locations: List<WorkLocation> = emptyList(),
     val suggestion: DevicePlace? = null,
     val locatingIds: Set<Long> = emptySet(),
-    val backupFailure: String? = null
+    val backupFailure: String? = null,
+    val totals: Totals? = null
 ) {
     val period: WorkPeriod = schedule.settingsAt(today)
 
@@ -76,8 +83,15 @@ class TimeTrackingViewModel(
 ) : ViewModel() {
 
     private class Device(
-        val suggestion: DevicePlace?, val locatingIds: Set<Long>, val autoBackup: AutoBackupState
+        val suggestion: DevicePlace?, val locatingIds: Set<Long>, val autoBackup: AutoBackupState, val totals: Totals?
     )
+
+    private val totals: Flow<Totals?> = combine(
+        combine(repository.allSessions, repository.allAbsences, ::Pair),
+        repository.schedule, repository.vacationAccounts(today), today, currentMinute
+    ) { (sessions, absences), schedule, accounts, today, now ->
+        Totals.calculate(sessions, absences, schedule, accounts, today, now)
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     val uiState: StateFlow<TimeTrackingUiState?> = combine(
         combine(
@@ -95,14 +109,15 @@ class TimeTrackingViewModel(
         },
         repository.allAbsences,
         repository.allLocations,
-        combine(placeSuggester.suggestion, clockIn.locating, autoBackup, ::Device)
+        combine(placeSuggester.suggestion, clockIn.locating, autoBackup, totals, ::Device)
     ) { state, absences, locations, device ->
         state.copy(
             todayAbsences = absences.filter { it.date == state.today },
             locations = locations,
             suggestion = device.suggestion,
             locatingIds = device.locatingIds,
-            backupFailure = device.autoBackup.failure.takeIf { device.autoBackup.isOverdue(System.currentTimeMillis()) }
+            backupFailure = device.autoBackup.failure.takeIf { device.autoBackup.isOverdue(System.currentTimeMillis()) },
+            totals = device.totals
         )
     }.asScreenState(viewModelScope)
 

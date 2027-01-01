@@ -313,7 +313,7 @@ fun WorkPeriodDialog(
             supportingText = {
                 Text(
                     if (parsedPaidOut == null) "Bitte eine Zahl eingeben, z. B. 40 oder 12,5"
-                    else "Alle Stunden zusammen. Sie werden in der Übersicht unter „Profil“ abgezogen."
+                    else "Alle Stunden zusammen. Sie werden in der Übersicht unter „Gesamt“ abgezogen."
                 )
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

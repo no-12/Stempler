@@ -14,8 +14,8 @@ data class DayHours(val day: CalendarDay, val workedHours: Double, val targetHou
 data class PlaceDays(val name: String, val days: Int)
 
 /**
- * @property vacationAtEnd only for a profile that is over
- * @property placeDays only for a profile, the details for the tax return apply to a year
+ * @property vacationAtEnd only for a former employer
+ * @property placeDays only for a whole employment, the details for the tax return apply to a year
  */
 data class PeriodReport(
     val title: String,
@@ -82,28 +82,28 @@ data class PeriodReport(
         ): PeriodReport {
             val range = unit.rangeAt(date, schedule)
             val isWeek = unit == PeriodUnit.WEEK
-            val profile = if (unit == PeriodUnit.PROFILE) schedule.settingsAt(date) else null
-            val (from, to) = if (profile == null) range else range.limitedTo(sessions.map { it.date } + absences.map { it.date } + today)
+            val employment = if (unit == PeriodUnit.PROFILE) schedule.employmentAt(date) else null
+            val (from, to) = if (employment == null) range else range.limitedTo(sessions.map { it.date } + absences.map { it.date } + today)
             val commutes = Commutes.summarize(sessions, locations, roadDistances, schedule, from, to)
             val homeOffice = HomeOffice.summarize(sessions, locations, schedule, from, to, now)
             return PeriodReport(
                 title = unit.titleAt(date, schedule),
                 subtitle = when {
                     isWeek -> "${TimeUtils.formatShortDate(from)} – ${TimeUtils.formatShortDate(to)}"
-                    profile != null && profile.name.isNotBlank() -> schedule.rangeLabel(profile)
+                    employment?.commonName() != null -> schedule.rangeLabel(employment)
                     else -> null
                 },
                 overview = Overview.calculate(sessions, absences, schedule, from, to, today, now)
-                    .copy(paidOutHours = profile?.paidOutHours ?: 0.0),
+                    .copy(paidOutHours = employment.orEmpty().sumOf { it.paidOutHours }),
                 vacation = vacationAccounts.of(Dates.yearOf(date)),
-                vacationAtEnd = profile?.takeIf { range.second < today }?.let(vacationAccounts::remainingAtEnd),
+                vacationAtEnd = employment?.takeIf { range.second < today }?.let { vacationAccounts.remainingAtEnd(it.last()) },
                 roundingModes = schedule.roundingModes(from, to),
                 weekDays = if (isWeek) dayHours(sessions, absences, schedule, from, to, now) else emptyList(),
                 commutes = commutes,
                 homeOffice = homeOffice,
                 unknownPlaceDays = unknownPlaceDays(sessions, from, to),
                 hasPrimaryWorkplace = schedule.hasPrimaryWorkplace(from, to),
-                placeDays = if (profile == null) null else placeDays(commutes, homeOffice)
+                placeDays = if (employment == null) null else placeDays(commutes, homeOffice)
             )
         }
 

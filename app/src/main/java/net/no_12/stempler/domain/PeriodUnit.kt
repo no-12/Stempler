@@ -12,14 +12,14 @@ enum class PeriodUnit(val previous: String, val next: String) {
     MONTH("Vorheriger Monat", "Nächster Monat"),
     YEAR("Vorheriges Jahr", "Nächstes Jahr"),
 
-    /** One of the periods of the schedule. */
-    PROFILE("Vorheriges Profil", "Nächstes Profil");
+    /** All the time with one employer, shown as "Gesamt". */
+    PROFILE("Vorheriger Arbeitgeber", "Nächster Arbeitgeber");
 
     fun rangeAt(date: String, schedule: WorkSchedule): Pair<String, String> = when (this) {
         WEEK -> Dates.weekRange(date)
         MONTH -> Dates.monthRange(Dates.monthOf(date))
         YEAR -> Dates.yearRange(Dates.yearOf(date))
-        PROFILE -> schedule.rangeOf(schedule.settingsAt(date))
+        PROFILE -> schedule.rangeOf(schedule.employmentAt(date))
     }
 
     fun move(date: String, step: Int, today: String, schedule: WorkSchedule): String {
@@ -43,14 +43,21 @@ enum class PeriodUnit(val previous: String, val next: String) {
         WEEK -> "KW ${Dates.weekNumber(date)}"
         MONTH -> TimeUtils.formatMonth(Dates.monthOf(date))
         YEAR -> Dates.yearOf(date).toString()
-        PROFILE -> schedule.settingsAt(date).let { period -> period.name.ifBlank { schedule.rangeLabel(period) } }
+        PROFILE -> schedule.employmentAt(date).let { it.commonName() ?: schedule.rangeLabel(it) }
     }
 }
 
-private fun WorkSchedule.neighbor(date: String, step: Int) = periods.getOrNull(periods.indexOf(settingsAt(date)) + step)
+/** Null without a name, or if the periods have different ones. */
+internal fun List<WorkPeriod>.commonName(): String? = map { it.name }.distinct().singleOrNull()?.ifBlank { null }
 
-private fun WorkSchedule.dayIn(period: WorkPeriod, today: String): String =
-    if (settingsAt(today) == period) today else period.validFrom ?: rangeOf(period).second
+private fun WorkSchedule.neighbor(date: String, step: Int): List<WorkPeriod>? {
+    val current = employmentAt(date)
+    val next = if (step < 0) periods.indexOf(current.first()) - 1 else periods.indexOf(current.last()) + 1
+    return periods.getOrNull(next)?.let { employmentAt(it.validFrom ?: rangeOf(it).first) }
+}
+
+private fun WorkSchedule.dayIn(employment: List<WorkPeriod>, today: String): String =
+    if (employmentAt(today) == employment) today else employment.first().validFrom ?: rangeOf(employment).second
 
 /** All years with entries, and at least the one of [shown], the current and the next year. */
 fun selectableYears(sessions: List<WorkSession>, absences: List<Absence>, today: String, shown: String): IntRange {

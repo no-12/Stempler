@@ -6,6 +6,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 object TimeUtils {
 
@@ -48,6 +50,13 @@ object TimeUtils {
         val hours = totalMinutes / 60
         val mins = totalMinutes % 60
         return "${hours}h ${mins.toString().padStart(2, '0')}m"
+    }
+
+    /** E.g. "+2h 30m" */
+    fun formatSignedDuration(hours: Double): String {
+        val minutes = (hours * 60).roundToInt()
+        val sign = if (minutes > 0) "+" else if (minutes < 0) "−" else ""
+        return sign + formatDuration(abs(minutes))
     }
 
     /** "30" or "4:50" */

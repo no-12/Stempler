@@ -10,10 +10,14 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
 import net.no_12.stempler.ui.screens.HistoryTab
@@ -22,12 +26,16 @@ import net.no_12.stempler.ui.screens.StatisticsTab
 import net.no_12.stempler.ui.screens.TimeTrackingTab
 
 private val MIN_LABEL_SIZE = 6.sp
+private const val MAX_LABEL_SCALE = 1.6f
 
-enum class AppScreen(val title: String, val icon: ImageVector) {
-    TIMER("Stempeluhr", Icons.Default.Timer),
-    HISTORY("Kalender", Icons.Default.CalendarMonth),
-    STATS("Übersicht", Icons.Default.BarChart),
-    PROFILE("Einstellungen", Icons.Default.Settings)
+/** @property splitTitle in two lines, for a large font */
+enum class AppScreen(val title: String, private val splitAt: Int, val icon: ImageVector) {
+    TIMER("Stempeluhr", 7, Icons.Default.Timer),
+    HISTORY("Kalender", 5, Icons.Default.CalendarMonth),
+    STATS("Übersicht", 4, Icons.Default.BarChart),
+    PROFILE("Einstellungen", 7, Icons.Default.Settings);
+
+    val splitTitle: String get() = title.take(splitAt) + "-\n" + title.drop(splitAt)
 }
 
 @Composable
@@ -36,6 +44,8 @@ fun MainApp(
     modifier: Modifier = Modifier
 ) {
     var currentScreen by rememberSaveable { mutableStateOf(AppScreen.TIMER) }
+    // Every tab stays as it was left
+    val tabStates = rememberSaveableStateHolder()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
@@ -66,8 +76,10 @@ fun MainApp(
                 modifier = Modifier.testTag("main_bottom_nav"),
                 windowInsets = WindowInsets.navigationBars
             ) {
-                val initialSize = MaterialTheme.typography.labelMedium.fontSize
-                var labelSize by remember { mutableStateOf(initialSize) }
+                val fontScale = LocalDensity.current.fontScale
+                val isSplit = fontScale > 1.3f
+                val initialSize = MaterialTheme.typography.labelMedium.fontSize * minOf(1f, MAX_LABEL_SCALE / fontScale)
+                var labelSize by remember(initialSize) { mutableStateOf(initialSize) }
                 AppScreen.entries.forEach { screen ->
                     NavigationBarItem(
                         selected = currentScreen == screen,
@@ -75,12 +87,15 @@ fun MainApp(
                         icon = { Icon(screen.icon, contentDescription = null) },
                         label = {
                             Text(
-                                text = screen.title,
+                                text = if (isSplit) screen.splitTitle else screen.title,
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontSize = labelSize,
+                                    lineHeight = labelSize * 1.15f,
+                                    textAlign = TextAlign.Center,
                                     letterSpacing = 0.sp
                                 ),
-                                maxLines = 1,
+                                maxLines = if (isSplit) 2 else 1,
+                                modifier = Modifier.semantics { if (isSplit) contentDescription = screen.title },
                                 softWrap = false,
                                 onTextLayout = {
                                     if (it.hasVisualOverflow && labelSize > MIN_LABEL_SIZE) labelSize *= 0.95f
@@ -98,11 +113,13 @@ fun MainApp(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when (currentScreen) {
-                AppScreen.TIMER -> TimeTrackingTab()
-                AppScreen.HISTORY -> HistoryTab()
-                AppScreen.STATS -> StatisticsTab()
-                AppScreen.PROFILE -> ProfileTab()
+            tabStates.SaveableStateProvider(currentScreen.name) {
+                when (currentScreen) {
+                    AppScreen.TIMER -> TimeTrackingTab()
+                    AppScreen.HISTORY -> HistoryTab()
+                    AppScreen.STATS -> StatisticsTab()
+                    AppScreen.PROFILE -> ProfileTab()
+                }
             }
         }
     }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
@@ -98,7 +99,7 @@ private val DAY_PADDING = 2.dp
 private val DAY_MARGIN = 8.dp
 
 private const val MAX_COMPACT_LETTER_SCALE = 1.3f
-private const val FREE_DAY_ALPHA = 0.4f
+private const val FREE_DAY_ALPHA = 0.65f // a contrast of 5:1
 
 /** @param collapse 0 = normal, 1 = compact */
 @Composable
@@ -181,8 +182,7 @@ private fun MonthGrid(
                 Text(
                     label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                        .copy(alpha = if (index + 1 in workDays) 1f else FREE_DAY_ALPHA)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (index + 1 in workDays) 1f else FREE_DAY_ALPHA)
                 )
             }
         }
@@ -242,13 +242,7 @@ private fun DayCell(
             .padding(DAY_PADDING)
             .clip(shape)
             .background(marks.firstOrNull()?.color() ?: Color.Transparent)
-            .then(
-                when {
-                    isSelected -> Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape)
-                    isToday -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape)
-                    else -> Modifier
-                }
-            ),
+            .then(if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape) else Modifier),
         contentAlignment = Alignment.Center
     ) {
         val number = @Composable {
@@ -257,7 +251,10 @@ private fun DayCell(
                 fontSize = 14.sp,
                 lineHeight = NUMBER_LINE,
                 fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                color = LocalContentColor.current.copy(alpha = if (isSubdued) FREE_DAY_ALPHA else 1f)
+                color = if (isToday) MaterialTheme.colorScheme.onPrimary
+                else LocalContentColor.current.copy(alpha = if (isSubdued) FREE_DAY_ALPHA else 1f),
+                modifier = if (isToday) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape).padding(horizontal = 5.dp)
+                else Modifier
             )
         }
         val letters = @Composable {

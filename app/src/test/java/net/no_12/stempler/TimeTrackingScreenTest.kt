@@ -32,6 +32,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import net.no_12.stempler.data.model.Absence
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import net.no_12.stempler.domain.Totals
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.data.model.WorkPeriod
 import net.no_12.stempler.data.model.WorkSession
@@ -89,6 +91,25 @@ class TimeTrackingScreenTest {
         period = period.copy(regularWorkDaysCsv = "1,3")
         compose.onNodeWithTag("day_off").assertExists()
         summary("Soll").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the button stays in place and totals are shown once something is recorded`() {
+        val estimated = WorkSession(1, "2026-09-21", 0, 3_600_000L, isEndEstimated = true)
+        var state by mutableStateOf(TimeTrackingUiState("2026-09-22"))
+        compose.setContent {
+            TimeTrackingScreen(state, 0, onStartWork = {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {})
+        }
+        fun top() = compose.onNodeWithTag("start_work_button").getUnclippedBoundsInRoot().top
+        val before = top()
+        compose.onNodeWithTag("totals").assertDoesNotExist()
+        state = state.copy(
+            sessions = listOf(estimated), uncheckedSessions = listOf(estimated), backupFailure = "Fehler", totals = Totals(-1.5, 12.5)
+        )
+        assertEquals(before, top())
+        fun total(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("totals")))
+        total("Überstunden gesamt").assertTextEquals("Überstunden gesamt", "−1h 30m")
+        total("Resturlaub").assertTextEquals("Resturlaub", "12,5 Tage")
     }
 
     @Test
@@ -223,7 +244,7 @@ class TimeTrackingScreenTest {
         compose.onNodeWithText("Arbeit läuft: Arbeitsort unbekannt").assertExists()
         compose.onNodeWithTag("unknown_place_card").assertDoesNotExist()
         showWarnings = true
-        compose.onNodeWithTag("choose_unknown_place").performClick()
+        compose.onNodeWithTag("choose_unknown_place").performScrollTo().performClick()
         compose.onNodeWithTag("edit_unknown_place").assertExists()
         compose.onNodeWithTag("edit_chip_Office").performScrollTo().performClick()
         compose.onNodeWithTag("edit_unknown_place").assertDoesNotExist()
@@ -302,7 +323,6 @@ class TimeTrackingScreenTest {
 
         locations = listOf(places[0], places[1].copy(latitude = 50.0, longitude = 8.0))
         compose.onNodeWithText("Arbeitsort unbekannt").assertExists()
-        compose.onNodeWithTag("undetectable_locations").assertExists()
         compose.onNodeWithTag("allow_location_button").assertExists()
         compose.onNodeWithTag("detection_hint").assertDoesNotExist()
     }

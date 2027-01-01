@@ -17,7 +17,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Ein- und Ausstempeln und Pausen per Knopf oder NFC. Beim Einstempeln bestimmt die App den Standort und trägt den nächsten Arbeitsort im Umkreis von 500 m ein. Die Ungenauigkeit der Ortung kommt dazu; ist sie größer als 500 m, etwa ohne Freigabe des genauen Standorts, bleibt der Ort unbekannt. Ein selbst gewählter Ort oder der feste Ort eines NFC-Chips gilt immer.
 - Als Transportmittel gilt der Standard aus den Einstellungen. Weicht es ab, ändert man es im Eintrag.
 - Arbeitsort unbekannt: Ist kein Ort in der Nähe oder der Standort nach 10 Sekunden nicht genau genug bestimmbar, bleibt der Ort offen. War beim Tippen auf „Einstempeln“ schon ein Ort erkannt, gilt dieser, falls die neue Ortung scheitert. Das steht überall als Warnung, bis man ihn nachträgt. In den Einstellungen unter „Arbeitsorte“ lässt sie sich abschalten. Orte ohne Koordinaten werden nicht erkannt.
-- Oben steht, wie viel heute noch bis zum Soll fehlt und wann es ohne weitere Pause erreicht ist.
+- Unter der Stempeluhr steht, wie viel heute noch bis zum Soll fehlt und wann es ohne weitere Pause erreicht ist, dazu die Überstunden beim aktuellen Arbeitgeber und der Resturlaub.
 - Jeder Arbeitsort kann einen eigenen NFC-Chip haben, dazu gibt es einen Chip ohne festen Ort. Unbekannte Chips werden ignoriert.
 - Nach „Feierabend“ und nach dem Löschen lässt sich das in der Meldung unten rückgängig machen. Der Eintrag läuft dann weiter, als wäre nichts gewesen.
 - Bis zum ersten Eintrag zeigt die Stempeluhr, mit welcher Arbeitszeit die App rechnet. Ein Tipp genügt zum Anpassen.
@@ -31,9 +31,9 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Transportmittel je Eintrag: Auto (eigenes oder Dienstwagen), Fahrrad, Mitfahrt, Motorrad, öffentliche Verkehrsmittel oder zu Fuß.
 - „Weg weicht ab“ für Tage ohne normalen Hin- und Rückweg: nur Hinweg, nur Rückweg oder kein Weg ab Zuhause.
 
-**Übersicht** (Woche, Monat, Jahr und Profil, blättern per Pfeil oder Wischen, Tippen auf den Titel springt zu jedem Jahr und Monat, „Heute“ führt zurück)
+**Übersicht** (Woche, Monat, Jahr und Gesamt, blättern per Pfeil oder Wischen, Tippen auf den Titel springt zu jedem Jahr und Monat, „Heute“ führt zurück)
 - Arbeitszeit, Überstunden, Urlaub und Krankheit, in der Woche auch jeder einzelne Tag. Tippen auf „Überstunden“ zeigt die Rechnung.
-- „Profil“ fasst einen ganzen Zeitraum aus den Einstellungen zusammen, zum Beispiel alle Jahre bei einem Arbeitgeber, mit dem Resturlaub am Ende und den Tagen je Arbeitsort.
+- „Gesamt“ fasst alle Zeiträume bei einem Arbeitgeber zusammen, mit dem Resturlaub am Ende und den Tagen je Arbeitsort.
 - Karte „Arbeitsorte & Steuererklärung“: Tage und Anteil je Arbeitsort mit den Angaben für die Steuer, siehe unten.
 - Bericht zum Teilen als Text.
 
@@ -41,7 +41,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Arbeitszeit in Zeiträumen mit „gültig ab“: Soll, Arbeitstage, Rundung, Bundesland, Jahresurlaub, Verfall von Resturlaub und erste Tätigkeitsstätte.
 - Ein Zeitraum endet mit dem nächsten oder an einem festen Tag. Danach gibt es kein Soll und keinen Urlaub.
 - Ein Zeitraum kann einen Namen haben und als „Neuer Arbeitgeber“ markiert sein. Dann beginnt der Resturlaub an diesem Tag bei null.
-- Ausgezahlte Überstunden trägt man beim Zeitraum ein. Sie werden nur in der Übersicht unter „Profil“ abgezogen, Woche, Monat und Jahr zeigen die geleisteten Überstunden.
+- Ausgezahlte Überstunden trägt man beim Zeitraum ein. Sie werden nur in der Übersicht unter „Gesamt“ und auf der Stempeluhr abgezogen, Woche, Monat und Jahr zeigen die geleisteten Überstunden.
 - Urlaubsanspruch je Jahr, monatsweise berechnet, mit automatischem Übertrag. Zu viel genommener Urlaub wird im Folgejahr abgezogen, aber nicht beim nächsten Arbeitgeber. Zusatztage trägt man beim Zeitraum für einzelne Jahre ein.
 - Urlaub und Sonderurlaub gibt es auch für halbe Tage, Krankheit nur für ganze.
 - Krankheit und Sonderurlaub im Urlaub verbrauchen keinen Urlaub. Dafür trägt man sie zusätzlich zum Urlaub ein.

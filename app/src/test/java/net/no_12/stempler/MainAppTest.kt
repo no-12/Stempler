@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
 import android.content.ComponentName
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
@@ -41,6 +43,7 @@ import net.no_12.stempler.data.repository.WorkRepository
 import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.util.Dates
+import net.no_12.stempler.util.TimeUtils
 
 /** Robolectric never settles text fields in dialogs on wider screens. */
 private const val NARROW = "w320dp-h470dp"
@@ -108,17 +111,17 @@ class MainAppTest {
     }
 
     @Test
-    fun `tab names fit into one line even with a large font`() {
+    fun `tab names fit, with a large font in two lines`() {
         for (scale in listOf(1f, 1.5f, 2f)) {
             RuntimeEnvironment.setFontScale(scale)
             compose.activityRule.scenario.recreate()
             compose.waitForIdle()
-            for (title in listOf("Stempeluhr", "Kalender", "Übersicht", "Einstellungen")) {
+            for (tab in SCREEN_TAGS.keys) {
                 val layouts = mutableListOf<TextLayoutResult>()
-                compose.onNode(hasText(title) and hasAnyAncestor(hasTestTag("main_bottom_nav")), useUnmergedTree = true)
+                compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and hasAnyAncestor(hasTestTag("nav_item_$tab")), useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-                assertFalse("$title at $scale", layouts.single().hasVisualOverflow)
-                assertEquals(1, layouts.single().lineCount)
+                assertFalse("$tab at $scale", layouts.single().hasVisualOverflow)
+                assertEquals(if (scale > 1.3f) 2 else 1, layouts.single().lineCount)
             }
         }
     }
@@ -138,6 +141,20 @@ class MainAppTest {
                 runBlocking { repository.updateProfile { it.copy(registeredTagUid = uid) } }
                 waitForState(state)
             }
+    }
+
+    @Test
+    fun `every tab stays as it was left`() {
+        open("history")
+        val title = TimeUtils.formatMonth(Dates.monthOf(Dates.today()).minusMonths(1))
+        compose.onNodeWithTag("calendar_previous").performClick()
+        compose.onNodeWithTag("calendar_title").assertTextEquals(title)
+        open("profile")
+        compose.onNodeWithTag("settings_PLACES").performClick()
+        open("history")
+        compose.onNodeWithTag("calendar_title").assertTextEquals(title)
+        open("profile")
+        compose.onNodeWithTag("locations_card").assertExists()
     }
 
     private fun rotate() {

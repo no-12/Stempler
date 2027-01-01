@@ -1,10 +1,5 @@
 package net.no_12.stempler.ui.components
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -58,9 +52,7 @@ fun StopwatchCard(
     val chosenLocation = activeLocations.firstOrNull { it.id == chosenLocationId }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .scale(pulseScale(isRunning)),
+        modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
@@ -89,21 +81,6 @@ fun StopwatchCard(
             }
         }
     }
-}
-
-@Composable
-private fun pulseScale(isRunning: Boolean): Float {
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = if (isRunning) 1.04f else 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_scale"
-    )
-    return scale
 }
 
 @Composable
@@ -170,6 +147,7 @@ private fun LiveTimer(durationSeconds: Long) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlaceChoice(
     locations: List<WorkLocation>,
@@ -180,28 +158,28 @@ private fun PlaceChoice(
 ) {
     val foundLocation = locations.firstOrNull { it.id == (suggestion as? DevicePlace.Known)?.location?.id }
     val isPlaceMissing = chosenLocation == null && suggestion is DevicePlace.Unknown
-    val undetectable = locations.filter { it.latitude == null || it.longitude == null }
-    val isDetectionSetUp = undetectable.size < locations.size
+    val isDetectionSetUp = locations.any { it.latitude != null && it.longitude != null }
+    val needsPermission = isPlaceMissing && isDetectionSetUp && suggestion == DevicePlace.Unknown.NO_PERMISSION
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
         ) {
             if (isPlaceMissing && isDetectionSetUp) {
-                UnknownPlace(style = MaterialTheme.typography.bodySmall)
+                UnknownPlace(Modifier.align(Alignment.CenterVertically), MaterialTheme.typography.bodySmall)
             } else {
                 Icon(
                     imageVector = Icons.Default.LocationOn,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.align(Alignment.CenterVertically).size(16.dp)
                 )
                 Text(
+                    modifier = Modifier.align(Alignment.CenterVertically),
                     text = chosenLocation?.let { "Gewählt: ${it.name}" }
                         ?: foundLocation?.let { "Per Standort erkannt: ${it.name}" }
                         ?: if (isPlaceMissing) "Arbeitsort wählen" else LOCATING_TEXT,
@@ -210,7 +188,9 @@ private fun PlaceChoice(
                     fontWeight = FontWeight.Medium
                 )
             }
-            if (isDetectionSetUp) IconButton(
+            if (needsPermission) {
+                TextButton(onClick = onRefreshLocation, modifier = Modifier.testTag("allow_location_button")) { Text("Standort freigeben") }
+            } else if (isDetectionSetUp) IconButton(
                 onClick = {
                     onChoose(null)
                     onRefreshLocation()
@@ -231,19 +211,8 @@ private fun PlaceChoice(
                 Modifier.testTag("detection_hint"),
                 TextAlign.Center
             )
-        } else if (chosenLocation == null && suggestion is DevicePlace.Unknown) {
-            HintText("${suggestion.reason}. Du kannst den Ort selbst wählen.", textAlign = TextAlign.Center)
-            if (undetectable.isNotEmpty()) HintText(
-                "Ohne Koordinaten in den Einstellungen nicht erkennbar: ${undetectable.joinToString { it.name }}",
-                Modifier.testTag("undetectable_locations"),
-                TextAlign.Center
-            )
-        }
-        if (suggestion == DevicePlace.Unknown.NO_PERMISSION && isDetectionSetUp) {
-            TextButton(
-                onClick = onRefreshLocation,
-                modifier = Modifier.testTag("allow_location_button")
-            ) { Text("Standort freigeben") }
+        } else if (chosenLocation == null && suggestion is DevicePlace.Unknown && !needsPermission) {
+            HintText(suggestion.reason, textAlign = TextAlign.Center)
         }
 
         Row(
