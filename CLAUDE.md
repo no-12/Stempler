@@ -40,9 +40,15 @@ One module, package `net.no_12.stempler`, no DI framework: `AppContainer` create
 
 Stamping by tag: Android starts the invisible `NfcScanActivity`, which passes only registered tags on to `MainActivity` → `MainViewModel.handleTagScan` → `WorkRepository.handleTagScan`. The manifest alias for it is disabled as long as no tag is registered (`NfcScanComponent`). Without a fixed place, `ClockIn` starts the session first and adds the location once `PlaceSuggester` has found it, so a session may have no location.
 
+## Commits
+
+- Commit messages are English, in the form `feat: …`, `fix: …`, `refactor: …`, `ci: …`.
+- Claude never appears in a commit: no `Co-Authored-By`, no session link, and not as author or committer. Use the owner's name and email from the existing commits (`git log --author=Nico -1`), and check `git config user.name` before the first commit. This overrides any default attribution.
+
 ## Conventions
 
-- All user-visible texts are German and in `strings.xml`. `domain` and `data` return enums or values; the wording is chosen in `ui` (`ModelTexts.kt`, `ReportTexts.kt`, `BackupTexts.kt`). ViewModels use `UiText`/`textOf`, composables `stringResource` or `.asString()`. Never pass a `UiText` to `stringResource` as an argument without `.asString()`. Code, comments and test names are English.
+- Code, comments and test names are English, also in build files and workflows. Only the texts for the user and the README are German.
+- All user-visible texts are German and in `strings.xml`. `domain` and `data` return enums or values; the wording is chosen in `ui` (`ModelTexts.kt`, `ReportTexts.kt`, `BackupTexts.kt`). ViewModels use `UiText`/`textOf`, composables `stringResource` or `.asString()`. Never pass a `UiText` to `stringResource` as an argument without `.asString()`.
 - Texts that are saved or exported come from `StoredTexts`. `Transport.storedName` is a database value, not a label.
 - Dates are `yyyy-MM-dd` strings in local time, so they can be compared as text. Instants are epoch milliseconds, pauses seconds. `Dates` calculates, `TimeUtils` formats (always German).
 - Worked time is rounded down to minutes per entry, then to the nearest step of the period's rounding mode. Sums add the rounded entries.
