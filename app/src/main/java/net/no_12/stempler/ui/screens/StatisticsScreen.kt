@@ -77,6 +77,7 @@ fun StatisticsScreen(
     val unit = state.unit
     val report = state.report
     val context = LocalContext.current
+    val shareTitle = stringResource(R.string.share_chooser)
 
     LazyColumn(
         modifier = Modifier
@@ -131,7 +132,7 @@ fun StatisticsScreen(
                         putExtra(Intent.EXTRA_TEXT, report.text.resolve(context.resources))
                         type = "text/plain"
                     }
-                    val shareIntent = Intent.createChooser(sendIntent, context.getString(R.string.share_chooser))
+                    val shareIntent = Intent.createChooser(sendIntent, shareTitle)
                     context.startActivity(shareIntent)
                 },
                 modifier = Modifier.fillMaxWidth().testTag("share_summary_button"),

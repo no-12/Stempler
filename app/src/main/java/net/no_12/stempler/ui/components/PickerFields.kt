@@ -140,7 +140,7 @@ fun <T> DropdownField(
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .fillMaxWidth()
-                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                 .testTag(testTag)
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

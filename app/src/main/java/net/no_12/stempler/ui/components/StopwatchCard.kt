@@ -143,7 +143,7 @@ private fun LiveTimer(durationSeconds: Long) {
     val minutes = (durationSeconds % 3600) / 60
     val seconds = durationSeconds % 60
     Text(
-        text = String.format(Locale.getDefault(), "%02d:%02d:%02d", hours, minutes, seconds),
+        text = String.format(Locale.GERMAN, "%02d:%02d:%02d", hours, minutes, seconds),
         fontFamily = FontFamily.Monospace,
         fontSize = 44.sp,
         fontWeight = FontWeight.ExtraBold,
