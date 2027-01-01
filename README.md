@@ -38,7 +38,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Bericht zum Teilen als Text.
 
 **Einstellungen** (Seiten „Arbeitszeit & Urlaub“, „Arbeitsorte & Arbeitsweg“ und „Datensicherung“)
-- Arbeitszeit in Zeiträumen mit „gültig ab“: Soll, Arbeitstage, Rundung, Bundesland, Jahresurlaub, Verfall von Resturlaub und erste Tätigkeitsstätte.
+- Arbeitszeit in Zeiträumen mit „gültig ab“: Soll, Arbeitstage, Rundung, Bundesland, Jahresurlaub, Verfall von Resturlaub und erste Tätigkeitsstätte. Seltenes wie Name, Ende, Arbeitgeberwechsel, Auszahlung und Urlaubskorrektur steht unter „Weitere Angaben“.
 - Ein Zeitraum endet mit dem nächsten oder an einem festen Tag. Danach gibt es kein Soll und keinen Urlaub.
 - Ein Zeitraum kann einen Namen haben und als „Neuer Arbeitgeber“ markiert sein. Dann beginnt der Resturlaub an diesem Tag bei null.
 - Ausgezahlte Überstunden trägt man beim Zeitraum ein. Sie werden nur in der Übersicht unter „Gesamt“ und auf der Stempeluhr abgezogen, Woche, Monat und Jahr zeigen die geleisteten Überstunden.

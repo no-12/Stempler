@@ -103,6 +103,29 @@ fun FullSizeDialog(onDismiss: () -> Unit, hasChanges: Boolean = false, content: 
     }
 }
 
+/** A page of its own for forms that are too long for an [AppDialog]. */
+@Composable
+fun FullSizeForm(
+    title: String,
+    onDismiss: () -> Unit,
+    confirmText: String,
+    onConfirm: () -> Unit,
+    confirmEnabled: Boolean,
+    confirmTestTag: String,
+    hasChanges: Boolean,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    FullSizeDialog(onDismiss, hasChanges) {
+        FullSizeDialogContent(title, onDismiss, confirmText, onConfirm, confirmEnabled, confirmTestTag, "dismiss_dialog") {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content
+            )
+        }
+    }
+}
+
 @Composable
 fun FullSizeDialogContent(
     title: String,

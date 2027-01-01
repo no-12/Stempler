@@ -1,5 +1,9 @@
 package net.no_12.stempler.ui.components
 
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -178,6 +182,13 @@ fun WorkPeriodDialog(
     var paidOut by rememberSaveable { mutableStateOf(if (period.paidOutHours == 0.0) "" else TimeUtils.formatForInput(period.paidOutHours)) }
     var extraTexts by rememberSaveable { mutableStateOf(extraDays.orEmpty().mapValues { formatSigned(it.value) }) }
 
+    var showMore by rememberSaveable {
+        mutableStateOf(
+            period.name.isNotBlank() || period.validUntil != null || (period.isNewEmployer && period.id != 0L) ||
+                period.paidOutHours > 0 || !extraDays.isNullOrEmpty()
+        )
+    }
+
     val parsedExtra = extraTexts.mapValues { parseExtraDays(it.value) }
     val parsedPaidOut = if (paidOut.isBlank()) 0.0 else parseDecimal(paidOut)?.takeIf { it in 0.0..MAX_PAID_OUT_HOURS }
     val parsedHours = parseDecimal(hours)?.takeIf { it > 0 && it <= 24 }
@@ -200,12 +211,13 @@ fun WorkPeriodDialog(
         }
     }
 
-    AppDialog(
+    val isMoreNeeded = endError != null || parsedPaidOut == null || parsedExtra.values.any { it == null }
+    FullSizeForm(
         title = if (period.id == 0L) "Neuer Zeitraum" else "Zeitraum bearbeiten",
         onDismiss = onDismiss,
         confirmText = "Speichern",
         onConfirm = {
-            if (parsedHours == null || parsedVacation == null || parsedPaidOut == null) return@AppDialog
+            if (parsedHours == null || parsedVacation == null || parsedPaidOut == null) return@FullSizeForm
             onSave(
                 period.copy(
                     validFrom = validFrom,
@@ -226,16 +238,12 @@ fun WorkPeriodDialog(
         },
         confirmEnabled = dateError == null && endError == null && parsedHours != null && parsedVacation != null &&
             parsedPaidOut != null && parsedExtra.values.none { it == null } && workDays.isNotEmpty(),
-        confirmTestTag = "save_period"
-    ) {
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text("Name (optional)") },
-            singleLine = true,
-            supportingText = { Text("Z. B. der Arbeitgeber oder „Teilzeit“") },
-            modifier = Modifier.fillMaxWidth().testTag("period_name")
+        confirmTestTag = "save_period",
+        hasChanges = hasChanged(
+            name, isNewEmployer, validFrom, validUntil, hours, workDays.sorted(), rounding, federalState, leftoverExpiry,
+            primaryWorkplaceId, vacation, paidOut, extraTexts.toSortedMap()
         )
+    ) {
         DateField(
             label = if (isFirst) "Beginn (optional)" else "Gültig ab",
             date = validFrom ?: today,
@@ -257,31 +265,8 @@ fun WorkPeriodDialog(
                 "Trage hier deinen Jobbeginn ein, wenn du mitten im Jahr angefangen hast. Davor gibt es kein Soll und keinen Urlaub."
             )
         }
-        DateField(
-            label = "Ende (optional)",
-            date = validUntil ?: maxOf(today, validFrom.orEmpty()),
-            onDateChange = { validUntil = it },
-            modifier = Modifier.fillMaxWidth().testTag("period_valid_until"),
-            displayText = validUntil?.let { TimeUtils.formatShortDate(it) } ?: "Offen"
-        )
-        if (endError != null) ErrorText(endError, modifier = Modifier.testTag("period_end_error"))
-        if (validUntil != null) {
-            TextButton(
-                onClick = { validUntil = null },
-                modifier = Modifier.testTag("period_clear_end")
-            ) { Text("Ende entfernen") }
-            HintText("Der letzte Tag, der noch zählt. Danach gibt es kein Soll und keinen Urlaub, bis ein neuer Zeitraum beginnt.")
-        }
-        if (!isFirst) {
-            SwitchRow(
-                title = "Neuer Arbeitgeber",
-                isChecked = isNewEmployer,
-                onChange = { isNewEmployer = it },
-                testTag = "period_new_employer",
-                hint = "Der Resturlaub beginnt an diesem Tag bei null, auch wenn vorher zu viel genommen wurde. Was offen war, muss der alte Arbeitgeber in der Regel auszahlen."
-            )
-        }
 
+        FormSection("Arbeitszeit")
         OutlinedTextField(
             value = hours,
             onValueChange = { hours = it },
@@ -293,44 +278,6 @@ fun WorkPeriodDialog(
             } else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth().testTag("period_hours")
-        )
-        DropdownField(
-            label = "Rundung",
-            options = RoundingMode.values().toList(),
-            selected = rounding,
-            optionLabel = { it.displayName },
-            onSelect = { rounding = it },
-            testTag = "period_rounding",
-            optionTestTag = { "rounding_${it.name}" }
-        )
-
-        OutlinedTextField(
-            value = paidOut,
-            onValueChange = { paidOut = it },
-            label = { Text("Ausgezahlte Überstunden (optional)") },
-            singleLine = true,
-            isError = parsedPaidOut == null,
-            supportingText = {
-                Text(
-                    if (parsedPaidOut == null) "Bitte eine Zahl eingeben, z. B. 40 oder 12,5"
-                    else "Alle Stunden zusammen. Sie werden in der Übersicht unter „Gesamt“ abgezogen."
-                )
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.fillMaxWidth().testTag("period_paid_out")
-        )
-
-        // May be archived meanwhile
-        val workplaces = locations.filter { !it.isHome }.sortedBy { it.isArchived }
-        DropdownField(
-            label = "Erste Tätigkeitsstätte",
-            options = listOf(null) + workplaces.map { it.id },
-            selected = primaryWorkplaceId,
-            optionLabel = { id -> workplaces.firstOrNull { it.id == id }?.label ?: "Keine" },
-            onSelect = { primaryWorkplaceId = it },
-            testTag = "period_primary_workplace",
-            optionTestTag = { "primary_workplace_${it ?: "none"}" },
-            supportingText = "Der Ort, dem dein Arbeitgeber dich dauerhaft zugeordnet hat. Wichtig für die Entfernungspauschale."
         )
 
         Text("Arbeitstage", style = MaterialTheme.typography.labelMedium)
@@ -346,6 +293,17 @@ fun WorkPeriodDialog(
             }
         }
 
+        DropdownField(
+            label = "Rundung",
+            options = RoundingMode.values().toList(),
+            selected = rounding,
+            optionLabel = { it.displayName },
+            onSelect = { rounding = it },
+            testTag = "period_rounding",
+            optionTestTag = { "rounding_${it.name}" }
+        )
+
+        FormSection("Urlaub")
         OutlinedTextField(
             value = vacation,
             onValueChange = { vacation = it },
@@ -361,16 +319,6 @@ fun WorkPeriodDialog(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth().testTag("period_vacation")
         )
-        if (extraDays != null) {
-            val currentYear = Dates.yearOf(today)
-            val startYear = validFrom?.let(Dates::yearOf) ?: minOf(firstYear ?: currentYear, currentYear)
-            val endYear = (validUntil ?: nextStart?.let { Dates.plusDays(it, -1) })?.let(Dates::yearOf)
-            ExtraDaysFields(
-                texts = extraTexts,
-                years = startYear..(endYear ?: maxOf(startYear, currentYear + 1)),
-                onChange = { extraTexts = it }
-            )
-        }
         DropdownField(
             label = "Resturlaub verfällt",
             options = listOf(
@@ -406,8 +354,10 @@ fun WorkPeriodDialog(
                 displayText = LeftoverExpiry.format(expiry)
             )
         }
+
+        FormSection("Feiertage")
         DropdownField(
-            label = "Bundesland (für Feiertage)",
+            label = "Bundesland",
             options = listOf(null) + FederalState.values(),
             selected = federalState,
             optionLabel = { it?.displayName ?: "Nur bundesweite Feiertage" },
@@ -416,7 +366,103 @@ fun WorkPeriodDialog(
             optionTestTag = { "federal_state_${it?.name ?: "none"}" },
             supportingText = "Feiertage, die nur in manchen Gemeinden gelten (z. B. Mariä Himmelfahrt in Bayern), bitte als Sonderurlaub eintragen."
         )
+
+        FormSection("Steuer")
+        // May be archived meanwhile
+        val workplaces = locations.filter { !it.isHome }.sortedBy { it.isArchived }
+        DropdownField(
+            label = "Erste Tätigkeitsstätte",
+            options = listOf(null) + workplaces.map { it.id },
+            selected = primaryWorkplaceId,
+            optionLabel = { id -> workplaces.firstOrNull { it.id == id }?.label ?: "Keine" },
+            onSelect = { primaryWorkplaceId = it },
+            testTag = "period_primary_workplace",
+            optionTestTag = { "primary_workplace_${it ?: "none"}" },
+            supportingText = "Der Ort, dem dein Arbeitgeber dich dauerhaft zugeordnet hat. Wichtig für die Entfernungspauschale."
+        )
+
+        HorizontalDivider()
+        val isMoreShown = showMore || isMoreNeeded
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = if (isMoreShown) "Ausblenden" else "Einblenden") { showMore = !isMoreShown }
+                .padding(vertical = 8.dp)
+                .testTag("period_more")
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Weitere Angaben", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                HintText(if (extraDays == null) "Name, Ende und ausgezahlte Überstunden" else "Name, Ende, Arbeitgeberwechsel, Auszahlung und Urlaubskorrektur")
+            }
+            Icon(if (isMoreShown) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+        }
+        if (isMoreShown) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Name (optional)") },
+                singleLine = true,
+                supportingText = { Text("Z. B. der Arbeitgeber oder „Teilzeit“") },
+                modifier = Modifier.fillMaxWidth().testTag("period_name")
+            )
+            DateField(
+                label = "Ende (optional)",
+                date = validUntil ?: maxOf(today, validFrom.orEmpty()),
+                onDateChange = { validUntil = it },
+                modifier = Modifier.fillMaxWidth().testTag("period_valid_until"),
+                displayText = validUntil?.let { TimeUtils.formatShortDate(it) } ?: "Offen"
+            )
+            if (endError != null) ErrorText(endError, modifier = Modifier.testTag("period_end_error"))
+            if (validUntil != null) {
+                TextButton(
+                    onClick = { validUntil = null },
+                    modifier = Modifier.testTag("period_clear_end")
+                ) { Text("Ende entfernen") }
+                HintText("Der letzte Tag, der noch zählt. Danach gibt es kein Soll und keinen Urlaub, bis ein neuer Zeitraum beginnt.")
+            }
+            if (!isFirst) {
+                SwitchRow(
+                    title = "Neuer Arbeitgeber",
+                    isChecked = isNewEmployer,
+                    onChange = { isNewEmployer = it },
+                    testTag = "period_new_employer",
+                    hint = "Der Resturlaub beginnt an diesem Tag bei null, auch wenn vorher zu viel genommen wurde. Was offen war, muss der alte Arbeitgeber in der Regel auszahlen."
+                )
+            }
+            OutlinedTextField(
+                value = paidOut,
+                onValueChange = { paidOut = it },
+                label = { Text("Ausgezahlte Überstunden (optional)") },
+                singleLine = true,
+                isError = parsedPaidOut == null,
+                supportingText = {
+                    Text(
+                        if (parsedPaidOut == null) "Bitte eine Zahl eingeben, z. B. 40 oder 12,5"
+                        else "Alle Stunden zusammen. Sie werden in der Übersicht unter „Gesamt“ abgezogen."
+                    )
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth().testTag("period_paid_out")
+            )
+            if (extraDays != null) {
+                val currentYear = Dates.yearOf(today)
+                val startYear = validFrom?.let(Dates::yearOf) ?: minOf(firstYear ?: currentYear, currentYear)
+                val endYear = (validUntil ?: nextStart?.let { Dates.plusDays(it, -1) })?.let(Dates::yearOf)
+                ExtraDaysFields(
+                    texts = extraTexts,
+                    years = startYear..(endYear ?: maxOf(startYear, currentYear + 1)),
+                    onChange = { extraTexts = it }
+                )
+            }
+        }
     }
+}
+
+@Composable
+private fun FormSection(title: String) {
+    HorizontalDivider()
+    Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 }
 
 private fun parseExtraDays(text: String): Double? =
@@ -489,7 +535,7 @@ fun VacationCard(accounts: VacationAccounts, initialYear: Int) {
             modifier = Modifier.testTag("vacation_total")
         )
         HintText(account.breakdown(), modifier = Modifier.testTag("vacation_breakdown"))
-        HintText("Korrigieren kannst du den Urlaub oben im Zeitraum.")
+        HintText("Korrigieren kannst du den Urlaub oben im Zeitraum unter „Weitere Angaben“.")
     }
 }
 
