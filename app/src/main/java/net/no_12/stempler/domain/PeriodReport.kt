@@ -1,0 +1,93 @@
+package net.no_12.stempler.domain
+
+import net.no_12.stempler.data.model.Absence
+import net.no_12.stempler.data.model.RoadDistance
+import net.no_12.stempler.data.model.RoundingMode
+import net.no_12.stempler.data.model.WorkLocation
+import net.no_12.stempler.data.model.WorkSession
+import net.no_12.stempler.util.Dates
+
+data class DayHours(val day: CalendarDay, val workedHours: Double, val targetHours: Double)
+
+/** @property place null = home office */
+data class PlaceDays(val place: WorkLocation?, val days: Int)
+
+/**
+ * @property employment only for [PeriodUnit.EMPLOYMENT]
+ * @property isOver for a former employer, [vacation] is what was left at the end
+ * @property placeDays only for a whole employment, the details for the tax return apply to a year
+ */
+data class PeriodReport(
+    val unit: PeriodUnit,
+    val date: String,
+    val employment: Employment?,
+    val overview: Overview,
+    val vacation: VacationAccount,
+    val isOver: Boolean,
+    val roundingModes: Set<RoundingMode>,
+    val weekDays: List<DayHours>,
+    val commutes: List<CommuteSummary>,
+    val homeOffice: HomeOfficeSummary,
+    val unknownPlaceDays: Int,
+    val hasPrimaryWorkplace: Boolean,
+    val placeDays: List<PlaceDays>?
+) {
+    val vacationAtEnd: Double? get() = vacation.remaining.takeIf { isOver }
+
+    companion object {
+        fun create(
+            unit: PeriodUnit,
+            date: String,
+            today: String,
+            now: Long,
+            schedule: WorkSchedule,
+            vacationAccounts: VacationAccounts,
+            sessions: List<WorkSession>,
+            absences: List<Absence>,
+            locations: List<WorkLocation>,
+            roadDistances: List<RoadDistance>
+        ): PeriodReport {
+            val range = unit.rangeAt(date, schedule)
+            val isWeek = unit == PeriodUnit.WEEK
+            val employment = if (unit == PeriodUnit.EMPLOYMENT) schedule.employmentAt(date) else null
+            val (from, to) = if (employment == null) range else range.limitedTo(sessions.map { it.date } + absences.map { it.date } + today)
+            val isOver = employment != null && range.second < today
+            val commutes = Commutes.summarize(sessions, locations, roadDistances, schedule, from, to)
+            val homeOffice = HomeOffice.summarize(sessions, locations, schedule, from, to, now)
+            return PeriodReport(
+                unit = unit,
+                date = date,
+                employment = employment?.let(schedule::employment),
+                overview = Overview.calculate(sessions, absences, schedule, from, to, today, now)
+                    .copy(paidOutHours = employment.orEmpty().sumOf { it.paidOutHours }),
+                vacation = if (employment != null && isOver) vacationAccounts.accountAtEnd(employment.last()) else vacationAccounts.of(Dates.yearOf(date)),
+                isOver = isOver,
+                roundingModes = schedule.roundingModes(from, to),
+                weekDays = if (isWeek) dayHours(sessions, absences, schedule, from, to, now) else emptyList(),
+                commutes = commutes,
+                homeOffice = homeOffice,
+                unknownPlaceDays = unknownPlaceDays(sessions, from, to),
+                hasPrimaryWorkplace = schedule.hasPrimaryWorkplace(from, to),
+                placeDays = if (employment == null) null else placeDays(commutes, homeOffice)
+            )
+        }
+
+        private fun Pair<String, String>.limitedTo(dates: List<String>) = maxOf(first, dates.min()) to minOf(second, dates.max())
+
+        private fun placeDays(commutes: List<CommuteSummary>, homeOffice: HomeOfficeSummary): List<PlaceDays> =
+            (commutes.groupBy { it.location }.map { (place, group) -> PlaceDays(place, group.sumOf { it.totalDays }) } +
+                PlaceDays(place = null, homeOffice.totalDays))
+                .filter { it.days > 0 }
+                .sortedByDescending { it.days }
+
+        private fun dayHours(
+            sessions: List<WorkSession>, absences: List<Absence>, schedule: WorkSchedule, from: String, to: String, now: Long
+        ): List<DayHours> = WorkBalance.calendarDays(sessions, absences, schedule, from, to, now).map { day ->
+            DayHours(
+                day = day,
+                workedHours = sessions.filter { it.date == day.date }.workedTime(schedule, now).roundedHours,
+                targetHours = schedule.settingsAt(day.date).dailyTargetHours
+            )
+        }
+    }
+}

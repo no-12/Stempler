@@ -15,4 +15,12 @@
 .cxx
 local.properties
 .env
-debug.keystore
+
+# Signing keys
+*.jks
+*.keystore
+
+# Personal data must never be committed
+# Also copies like "backup.sql (1)"
+*.sql*
+*.xlsx*

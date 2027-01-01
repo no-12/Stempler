@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Zeiterfassung"
+rootProject.name = "Stempler"
 
 include(":app")
