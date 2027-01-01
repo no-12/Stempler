@@ -32,7 +32,18 @@ import androidx.compose.ui.unit.dp
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.domain.PeriodUnit
 
-/** @param selection while entries are being marked, [onClick] is not called */
+/** Shows that tapping opens something. */
+@Composable
+fun OpenIcon() = Icon(
+    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+    contentDescription = null,
+    tint = MaterialTheme.colorScheme.onSurfaceVariant
+)
+
+/**
+ * @param selection while entries are being marked, [onClick] is not called
+ * @param showOpenIcon for cards that are not obviously tappable
+ */
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
@@ -44,16 +55,14 @@ fun AppCard(
     spacing: Dp = if (isCompact) 8.dp else 12.dp,
     onClick: (() -> Unit)? = null,
     selection: CardSelection? = null,
+    showOpenIcon: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(16.dp)
     val containerColor = if (selection?.isSelected == true) MaterialTheme.colorScheme.primaryContainer else color
     val colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = MaterialTheme.colorScheme.onSurface)
     val body: @Composable ColumnScope.() -> Unit = {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(if (isCompact) 12.dp else 16.dp),
-            verticalArrangement = Arrangement.spacedBy(spacing)
-        ) {
+        CardContent(showOpenIcon && selection?.isActive != true, if (isCompact) 12.dp else 16.dp, spacing) {
             if (title != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (icon != null) {
@@ -79,6 +88,14 @@ fun AppCard(
     val cardModifier = if (selection == null) modifier else modifier.clip(shape).selectableCard(selection, onClick)
     if (onClick == null || selection != null) Card(cardModifier.fillMaxWidth(), shape, colors, content = body)
     else Card(onClick, modifier.fillMaxWidth(), shape = shape, colors = colors, content = body)
+}
+
+@Composable
+private fun CardContent(showOpenIcon: Boolean, padding: Dp, spacing: Dp, content: @Composable ColumnScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(padding), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
+        if (showOpenIcon) OpenIcon()
+    }
 }
 
 /**

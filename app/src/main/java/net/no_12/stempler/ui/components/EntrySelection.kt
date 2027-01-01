@@ -79,17 +79,3 @@ fun SelectionBar(selection: EntrySelection, onDelete: () -> Unit, onCancel: () -
         }
     }
 }
-
-@Composable
-fun DeleteSelectionDialog(selection: EntrySelection, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AppDialog(
-        title = "Einträge löschen",
-        onDismiss = onDismiss,
-        confirmText = "Löschen",
-        onConfirm = onConfirm,
-        isDestructive = true,
-        confirmTestTag = "confirm_delete_selection"
-    ) {
-        Text("${selection.label} löschen?")
-    }
-}

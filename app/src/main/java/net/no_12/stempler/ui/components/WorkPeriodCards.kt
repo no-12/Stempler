@@ -90,7 +90,7 @@ fun WorkPeriodsCard(
 
     SettingsListCard(
         title = "Arbeitszeit",
-        hint = "Ändert sich etwas, lege einen neuen Zeitraum an. Frühere Tage rechnen dann weiter mit den alten Werten. Zum Korrigieren auf einen Zeitraum tippen.",
+        hint = "Ändert sich etwas, lege einen neuen Zeitraum an. Frühere Tage rechnen dann weiter mit den alten Werten.",
         onAdd = { editing = schedule.periods.last().copy(id = 0, validFrom = today, name = "", isNewEmployer = false, validUntil = null, paidOutHours = 0.0) },
         testTag = "work_periods_card",
         addTestTag = "add_period_button"

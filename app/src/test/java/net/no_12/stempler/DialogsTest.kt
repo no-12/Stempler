@@ -1,5 +1,11 @@
 package net.no_12.stempler
 
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import net.no_12.stempler.data.model.WorkPeriod
+import net.no_12.stempler.domain.WorkSchedule
+import net.no_12.stempler.domain.VacationAccounts
 import androidx.compose.ui.test.assertIsOn
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
@@ -130,6 +136,22 @@ class DialogsTest {
         compose.onNodeWithTag("absence_half_day_checkbox").performClick()
         goBack()
         assertTrue("nothing to lose", isDismissed)
+    }
+
+    @Test
+    fun `vacation left is shown while entering it`() {
+        val schedule = WorkSchedule(listOf(WorkPeriod(yearlyVacationAllowance = 1)))
+        compose.setContent {
+            AddAbsenceDialog("2026-12-21", onDismiss = {}, onSave = {}, VacationAccounts(schedule, today = "2026-12-10"))
+        }
+        fun assertPreview(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag("vacation_preview"))).assertExists()
+        assertPreview("1 Urlaubstag, danach noch 0 für 2026")
+        compose.onNodeWithTag("absence_end_date_input").performScrollTo().performClick()
+        compose.onNodeWithText("23. Dezember 2026", substring = true).performClick()
+        compose.onNodeWithTag("confirm_date_picker").performClick()
+        assertPreview("3 Urlaubstage, damit 2 zu viel für 2026")
+        compose.onNodeWithTag("absence_type_KRANKHEIT").performScrollTo().performClick()
+        compose.onNodeWithTag("vacation_preview").assertDoesNotExist()
     }
 
     @Test

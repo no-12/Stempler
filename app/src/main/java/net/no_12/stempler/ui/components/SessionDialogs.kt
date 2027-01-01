@@ -30,8 +30,7 @@ import net.no_12.stempler.domain.overlapMessage
 class EntryEditState(
     session: MutableState<WorkSession?>,
     isCheckingEnd: MutableState<Boolean>,
-    absence: MutableState<Absence?>,
-    isDeleting: MutableState<Boolean>
+    absence: MutableState<Absence?>
 ) {
     var session by session
         private set
@@ -40,8 +39,6 @@ class EntryEditState(
         private set
     var absence by absence
         private set
-
-    var isDeleting by isDeleting
 
     fun edit(session: WorkSession, isCheckingEnd: Boolean = false) {
         this.session = session
@@ -55,7 +52,6 @@ class EntryEditState(
     fun close() {
         session = null
         absence = null
-        isDeleting = false
     }
 }
 
@@ -64,12 +60,12 @@ fun rememberEntryEditState(): EntryEditState {
     val session = rememberSaveable { mutableStateOf<WorkSession?>(null) }
     val isCheckingEnd = rememberSaveable { mutableStateOf(false) }
     val absence = rememberSaveable { mutableStateOf<Absence?>(null) }
-    val isDeleting = rememberSaveable { mutableStateOf(false) }
-    return remember(session, isCheckingEnd, absence, isDeleting) {
-        EntryEditState(session, isCheckingEnd, absence, isDeleting)
+    return remember(session, isCheckingEnd, absence) {
+        EntryEditState(session, isCheckingEnd, absence)
     }
 }
 
+/** Deletes without asking, it can be undone in the message below. */
 @Composable
 fun EntryEditDialogs(
     state: EntryEditState,
@@ -89,32 +85,30 @@ fun EntryEditDialogs(
             locations = locations,
             defaultTransportation = defaultTransportation,
             onDismiss = state::close,
-            onDelete = { state.isDeleting = true },
+            onDelete = {
+                onDelete(session.id)
+                state.close()
+            },
             onSave = { updated ->
                 onUpdate(session, if (state.isCheckingEnd) updated.copy(isEndEstimated = false) else updated)
                 state.close()
             }
         )
-        if (state.isDeleting) DeleteEntryDialog("Arbeitszeit", onDismiss = { state.isDeleting = false }) {
-            onDelete(session.id)
-            state.close()
-        }
     }
     state.absence?.let { absence ->
         EditAbsenceDialog(
             absence = absence,
             others = absences.filter { it.date == absence.date && it.id != absence.id },
             onDismiss = state::close,
-            onDelete = { state.isDeleting = true },
+            onDelete = {
+                onDeleteAbsence(absence.id)
+                state.close()
+            },
             onSave = {
                 onUpdateAbsence(it)
                 state.close()
             }
         )
-        if (state.isDeleting) DeleteEntryDialog("Abwesenheit", onDismiss = { state.isDeleting = false }) {
-            onDeleteAbsence(absence.id)
-            state.close()
-        }
     }
 }
 
@@ -365,20 +359,5 @@ private fun SessionFormDialog(
         errorMessage?.let {
             ErrorText(it, modifier = Modifier.testTag("${tagPrefix}_error"))
         }
-    }
-}
-
-@Composable
-private fun DeleteEntryDialog(kind: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AppDialog(
-        title = "$kind löschen",
-        onDismiss = onDismiss,
-        confirmText = "Löschen",
-        onConfirm = onConfirm,
-        isDestructive = true,
-        confirmTestTag = "confirm_delete_button",
-        dismissTestTag = "cancel_delete_button"
-    ) {
-        Text("Möchtest du diesen Eintrag löschen?")
     }
 }

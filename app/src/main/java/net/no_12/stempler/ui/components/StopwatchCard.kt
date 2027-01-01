@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.no_12.stempler.data.model.UNKNOWN_PLACE
@@ -312,7 +311,6 @@ private fun RunningButtons(isPaused: Boolean, onPause: () -> Unit, onResume: () 
                 .weight(1f)
                 .heightIn(min = 52.dp)
                 .testTag("stop_work_button"),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
             shape = RoundedCornerShape(14.dp)
         ) {
             Icon(Icons.Default.Stop, contentDescription = null)

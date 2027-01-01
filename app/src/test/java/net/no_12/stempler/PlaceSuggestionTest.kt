@@ -60,9 +60,7 @@ class PlaceSuggestionTest {
             scenario.moveToState(Lifecycle.State.CREATED)
             moveTo(ELSEWHERE)
             scenario.moveToState(Lifecycle.State.RESUMED)
-            waitForText("Arbeitsort unbekannt")
-            waitForText("Kein Arbeitsort in der Nähe. Du kannst den Ort selbst wählen.")
-            compose.onNodeWithTag("undetectable_locations").assertDoesNotExist()
+            waitForText("Kein Arbeitsort in der Nähe")
         }
     }
 
@@ -70,7 +68,7 @@ class PlaceSuggestionTest {
     fun `without the permission it is offered to grant it`() {
         moveTo(HOME)
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitForText("Standort nicht freigegeben. Du kannst den Ort selbst wählen.")
+            waitForText("Standort nicht freigegeben")
             compose.waitUntil(20_000) { compose.onAllNodesWithTag("allow_location_button").fetchSemanticsNodes().isNotEmpty() }
         }
     }

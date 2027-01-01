@@ -1,5 +1,6 @@
 package net.no_12.stempler.ui.screens
 
+import net.no_12.stempler.domain.VacationAccounts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +25,8 @@ data class HistoryUiState(
     val profile: UserProfile = UserProfile(),
     val schedule: WorkSchedule = WorkSchedule(),
     val locations: List<WorkLocation> = emptyList(),
-    val now: Long = System.currentTimeMillis()
+    val now: Long = System.currentTimeMillis(),
+    val vacationAccounts: VacationAccounts = VacationAccounts()
 )
 
 class HistoryViewModel(
@@ -39,9 +41,10 @@ class HistoryViewModel(
             HistoryUiState(today, sessions, absences, profile, schedule)
         },
         repository.allLocations,
-        currentMinute
-    ) { state, locations, now ->
-        state.copy(locations = locations, now = now)
+        currentMinute,
+        repository.vacationAccounts(today)
+    ) { state, locations, now, accounts ->
+        state.copy(locations = locations, now = now, vacationAccounts = accounts)
     }.asScreenState(viewModelScope)
 
     fun addSession(session: WorkSession) {

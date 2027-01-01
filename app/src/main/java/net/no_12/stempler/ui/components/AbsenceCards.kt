@@ -28,7 +28,8 @@ fun AbsenceCard(
         isCompact = true,
         spacing = 4.dp,
         onClick = onEdit,
-        selection = selection
+        selection = selection,
+        showOpenIcon = true
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f)) {

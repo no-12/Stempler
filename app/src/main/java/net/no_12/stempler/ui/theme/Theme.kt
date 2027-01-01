@@ -22,7 +22,27 @@ private val DarkColorScheme = darkColorScheme(
     tertiaryContainer = DarkTealTertiaryContainer,
     onTertiaryContainer = DarkTealOnTertiaryContainer,
     background = BlackBackgroundDark,
-    surface = SlateSurfaceDark
+    surface = SlateSurfaceDark,
+    onPrimaryContainer = NavyPrimaryContainer,
+    onSecondary = CyanOnSecondaryContainer,
+    onTertiary = TealOnTertiaryContainer,
+    onBackground = Slate200,
+    onSurface = Slate200,
+    surfaceVariant = Slate700,
+    onSurfaceVariant = Slate300,
+    surfaceTint = DarkNavyPrimary,
+    outline = Slate400,
+    outlineVariant = Slate600,
+    surfaceBright = Slate700,
+    surfaceDim = Slate900,
+    surfaceContainerLowest = BlackBackgroundDark,
+    surfaceContainerLow = Slate900,
+    surfaceContainer = Slate850,
+    surfaceContainerHigh = SlateSurfaceDark,
+    surfaceContainerHighest = Slate750,
+    inverseSurface = Slate200,
+    inverseOnSurface = Slate900,
+    inversePrimary = NavyPrimary
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -37,7 +57,24 @@ private val LightColorScheme = lightColorScheme(
     tertiaryContainer = TealTertiaryContainer,
     onTertiaryContainer = TealOnTertiaryContainer,
     background = SlateBackgroundLight,
-    surface = SlateSurfaceLight
+    surface = SlateSurfaceLight,
+    onBackground = Slate900,
+    onSurface = Slate900,
+    surfaceVariant = Slate200,
+    onSurfaceVariant = Slate600,
+    surfaceTint = NavyPrimary,
+    outline = Slate500,
+    outlineVariant = Slate300,
+    surfaceBright = SlateSurfaceLight,
+    surfaceDim = Slate300,
+    surfaceContainerLowest = SlateSurfaceLight,
+    surfaceContainerLow = SlateBackgroundLight,
+    surfaceContainer = Slate50,
+    surfaceContainerHigh = Slate100,
+    surfaceContainerHighest = Slate200,
+    inverseSurface = SlateSurfaceDark,
+    inverseOnSurface = Slate50,
+    inversePrimary = DarkNavyPrimary
 )
 
 @Composable
