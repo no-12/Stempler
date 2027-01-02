@@ -119,11 +119,11 @@ Danach:
 
 Der Release-Build ist verkleinert (R8). Er braucht einen eigenen Schlüssel, siehe [Veröffentlichen](#veröffentlichen).
 
-Bei jedem Push baut GitHub Actions die App, führt Tests und Lint aus und verkleinert den Code wie im Release. Dabei wird auch geprüft, ob die Schemadateien der Datenbank eingecheckt sind.
+Bei jedem Push baut GitHub Actions die App, führt Tests und Lint aus und verkleinert den Code wie im Release. Dabei wird auch geprüft, ob die Schemadateien der Datenbank eingecheckt sind und `gradle-wrapper.jar` das Original von Gradle ist.
 
 Auf allen Branches außer `main` hängt die Debug-Version danach 14 Tage lang als APK am Lauf „CI“. So lässt sich ein Pull Request vor dem Mergen auf dem Handy ausprobieren. Dafür braucht es das Secret `DEBUG_KEYSTORE_BASE64`, siehe [Veröffentlichen](#veröffentlichen). Ohne das Secret und bei Dependabot gibt es keine APK. Jede Debug-Version aus GitHub Actions lässt sich über eine ältere installieren.
 
-Dependabot sucht jeden Tag nach neuen Versionen der Bibliotheken, des Build-Systems und der Actions und legt dafür Pull Requests an. Für sie schaltet `dependabot.yml` das Auto-Merge von GitHub ein: Ist die CI grün, werden sie gemergt, auch größere Versionssprünge. Ist sie rot, bleiben sie offen. Dafür muss in den Einstellungen des Repos „Allow auto-merge“ an sein und ein aktives Ruleset für `main` den Check `build` verlangen. Nach so einem Merge läuft die CI auf `main` nicht noch einmal. In die App auf dem Handy kommt ein Update erst mit dem nächsten Release. Auch Gradle selbst aktualisiert Dependabot mit. Verlangt ein Update ein neueres Android SDK, bleibt der Pull Request rot, bis man `compileSdk` in `app/build.gradle.kts` von Hand erhöht.
+Dependabot sucht jeden Tag nach neuen Versionen der Bibliotheken, des Build-Systems und der Actions und legt dafür Pull Requests an, sobald eine Version 7 Tage alt ist. Für sie schaltet `auto-merge.yml` das Auto-Merge von GitHub ein: Ist die CI grün, werden sie gemergt, auch größere Versionssprünge. Ist sie rot, bleiben sie offen. Dafür muss in den Einstellungen des Repos „Allow auto-merge“ an sein und ein aktives Ruleset für `main` den Check `build` verlangen. Nach so einem Merge läuft die CI auf `main` nicht noch einmal, dafür jeden Montag. In die App auf dem Handy kommt ein Update erst mit dem nächsten Release. Auch Gradle selbst aktualisiert Dependabot mit. Verlangt ein Update ein neueres Android SDK, bleibt der Pull Request rot, bis man `compileSdk` in `app/build.gradle.kts` von Hand erhöht.
 
 Eine App lässt sich nur aktualisieren, wenn der Schlüssel gleich bleibt. Mit einem neuen `debug.keystore` muss eine vorhandene Installation vorher deinstalliert werden, dabei gehen die Daten verloren.
 

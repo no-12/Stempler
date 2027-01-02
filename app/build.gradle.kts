@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -63,7 +65,16 @@ android {
   buildFeatures {
     compose = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      all { test ->
+        test.maxParallelForks = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 3)
+        // The log of the CI is often all there is to find out why a test failed
+        test.testLogging { exceptionFormat = TestExceptionFormat.FULL }
+      }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
