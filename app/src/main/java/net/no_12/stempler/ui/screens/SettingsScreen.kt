@@ -38,6 +38,7 @@ import net.no_12.stempler.ui.components.LocationTagReader
 import net.no_12.stempler.ui.components.LocationsCard
 import net.no_12.stempler.ui.components.SettingsPageCard
 import net.no_12.stempler.ui.components.TransportChips
+import net.no_12.stempler.ui.components.WorkNotificationCard
 import net.no_12.stempler.ui.components.WorkPeriodsCard
 import net.no_12.stempler.ui.components.shortSummary
 import net.no_12.stempler.ui.theme.Appearance
@@ -49,6 +50,7 @@ fun SettingsTab(page: MutableState<SettingsPage?>, viewModel: SettingsViewModel 
     SettingsScreen(
         state = state ?: return,
         onAppearanceChange = viewModel::setAppearance,
+        onNotificationsDenied = viewModel::onNotificationsDenied,
         onSavePeriod = viewModel::savePeriod,
         onDeletePeriod = viewModel::deletePeriod,
         onLocateDevice = viewModel::locateDevice,
@@ -69,6 +71,7 @@ fun SettingsTab(page: MutableState<SettingsPage?>, viewModel: SettingsViewModel 
 fun SettingsScreen(
     state: SettingsUiState,
     onAppearanceChange: (Appearance) -> Unit,
+    onNotificationsDenied: () -> Unit,
     onSavePeriod: (WorkPeriod, extraDays: Map<Int, Double>?) -> Unit,
     onDeletePeriod: (WorkPeriod) -> Unit,
     onLocateDevice: suspend () -> Coordinates?,
@@ -103,6 +106,13 @@ fun SettingsScreen(
                 }
                 item {
                     SettingsPage.BACKUP.Link(stringResource(R.string.backup_summary)) { page = it }
+                }
+                item {
+                    WorkNotificationCard(
+                        isOn = appearance.showWorkNotification,
+                        onChange = { onAppearanceChange(appearance.copy(showWorkNotification = it)) },
+                        onDenied = onNotificationsDenied
+                    )
                 }
                 item {
                     AppCard(modifier = Modifier.testTag("appearance_card"), title = stringResource(R.string.appearance)) {

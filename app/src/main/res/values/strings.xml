@@ -152,6 +152,8 @@
     <string name="no_entries_hint_tag">Tippe auf \'Einstempeln\' oder halte deinen NFC-Chip ans Handy.</string>
     <string name="no_entries_hint">Tippe auf \'Einstempeln\'.</string>
     <string name="status_running">Arbeit läuft: %1$s</string>
+    <string name="work_running">Arbeit läuft</string>
+    <string name="work_since">Seit %1$s Uhr</string>
     <string name="status_paused">Pause läuft</string>
     <string name="status_off">Nicht eingestempelt</string>
     <string name="place_chosen">Gewählt: %1$s</string>
@@ -367,6 +369,10 @@
 
     <!-- Settings -->
     <string name="backup_summary">Exportieren, importieren, täglich sichern</string>
+    <string name="work_notification">Laufende Arbeit als Benachrichtigung</string>
+    <string name="work_notification_hint">Mit Zeit, „Pause“ und „Feierabend“. Je nach Handy lässt sich damit auch auf dem Sperrbildschirm stempeln.</string>
+    <string name="work_notification_channel">Laufende Arbeit</string>
+    <string name="notifications_refused">Benachrichtigungen nicht erlaubt. Du kannst das in den Android-Einstellungen der App ändern.</string>
     <string name="appearance">Darstellung</string>
     <string name="transport_hint">Dein Standard für den Arbeitsweg, z. B. beim Stempeln per NFC.</string>
     <string name="free_tag_title">NFC-Chip ohne festen Ort</string>

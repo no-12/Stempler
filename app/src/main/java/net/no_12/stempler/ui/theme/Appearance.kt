@@ -14,7 +14,11 @@ enum class ThemeMode(@param:StringRes val label: Int) {
     DARK(R.string.theme_dark)
 }
 
-data class Appearance(val themeMode: ThemeMode = ThemeMode.SYSTEM, val showPlaceWarnings: Boolean = true)
+data class Appearance(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val showPlaceWarnings: Boolean = true,
+    val showWorkNotification: Boolean = false
+)
 
 val LocalShowPlaceWarnings = staticCompositionLocalOf { true }
 
@@ -26,7 +30,8 @@ class AppearanceSettings(context: Context) {
     private val _appearance = MutableStateFlow(
         Appearance(
             themeMode = ThemeMode.entries.firstOrNull { it.name == preferences.getString(THEME_MODE, null) } ?: ThemeMode.SYSTEM,
-            showPlaceWarnings = preferences.getBoolean(PLACE_WARNINGS, true)
+            showPlaceWarnings = preferences.getBoolean(PLACE_WARNINGS, true),
+            showWorkNotification = preferences.getBoolean(WORK_NOTIFICATION, false)
         )
     )
     val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
@@ -35,6 +40,7 @@ class AppearanceSettings(context: Context) {
         preferences.edit()
             .putString(THEME_MODE, appearance.themeMode.name)
             .putBoolean(PLACE_WARNINGS, appearance.showPlaceWarnings)
+            .putBoolean(WORK_NOTIFICATION, appearance.showWorkNotification)
             .apply()
         _appearance.value = appearance
     }
@@ -42,5 +48,6 @@ class AppearanceSettings(context: Context) {
     private companion object {
         const val THEME_MODE = "theme_mode"
         const val PLACE_WARNINGS = "place_warnings"
+        const val WORK_NOTIFICATION = "work_notification"
     }
 }
