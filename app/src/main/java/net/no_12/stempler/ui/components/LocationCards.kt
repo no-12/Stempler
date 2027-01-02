@@ -154,11 +154,14 @@ private fun LocationRow(
             location.isHome -> stringResource(R.string.position_known)
             else -> stringResource(R.string.position_known_no_home)
         },
-        details = when {
-            location.isArchived -> stringResource(R.string.archived)
-            location.tagText() != null -> stringResource(R.string.with_tag)
-            else -> null
-        },
+        details = listOfNotNull(
+            location.address.ifEmpty { null },
+            when {
+                location.isArchived -> stringResource(R.string.archived)
+                location.tagText() != null -> stringResource(R.string.with_tag)
+                else -> null
+            }
+        ).joinToString(" • ").ifEmpty { null },
         onEdit = onEdit,
         testTag = "location_${location.id}",
         warning = stringResource(R.string.place_not_detected)
@@ -210,7 +213,7 @@ private fun LocationDialog(
         confirmText = stringResource(R.string.save),
         onConfirm = {
             val roadKm = if (draft.isHome) emptyMap() else roadTexts.mapValues { parseRoadKm(it.value) }
-            onSave(draft.copy(name = draft.name.trim()), roadKm)
+            onSave(draft.copy(name = draft.name.trim(), address = draft.address.trim()), roadKm)
         },
         confirmEnabled = draft.name.isNotBlank() && !isNameTaken &&
             (draft.isHome || roadTexts.values.all { it.isBlank() || parseRoadKm(it) != null }),
@@ -250,6 +253,15 @@ private fun LocationDialog(
                 )
             }
         }
+
+        OutlinedTextField(
+            value = draft.address,
+            onValueChange = { draft = draft.copy(address = it) },
+            label = { Text(stringResource(R.string.address)) },
+            singleLine = true,
+            supportingText = { Text(stringResource(R.string.address_optional)) },
+            modifier = Modifier.fillMaxWidth().testTag("location_address")
+        )
 
         Text(stringResource(R.string.position), style = MaterialTheme.typography.labelMedium)
         Text(
@@ -316,8 +328,10 @@ private fun LocationDialog(
             homeCoordinates = currentHome?.coordinates,
             onLocateDevice = onLocateDevice,
             onDismiss = { showPicker = false },
-            onSave = {
-                draft = draft.copy(latitude = it.latitude, longitude = it.longitude)
+            onSave = { position, foundAddress ->
+                draft = draft.copy(
+                    latitude = position.latitude, longitude = position.longitude, address = foundAddress ?: draft.address
+                )
                 showPicker = false
             }
         )

@@ -65,6 +65,7 @@ import net.no_12.stempler.util.parseDecimal
 
 private const val PLACE_ZOOM = 16.5
 
+/** @param onSave gets the address only if one was chosen from the search */
 @Composable
 fun LocationPickerDialog(
     location: WorkLocation,
@@ -72,7 +73,7 @@ fun LocationPickerDialog(
     homeCoordinates: Coordinates?,
     onLocateDevice: suspend () -> Coordinates?,
     onDismiss: () -> Unit,
-    onSave: (Coordinates) -> Unit
+    onSave: (Coordinates, foundAddress: String?) -> Unit
 ) {
     val context = LocalContext.current
     val addressSearch = remember(context) { AddressSearch(context) }
@@ -93,7 +94,7 @@ internal fun LocationPicker(
     onLocateDevice: suspend () -> Coordinates?,
     onSearchAddress: suspend (String) -> List<FoundAddress>,
     onDismiss: () -> Unit,
-    onSave: (Coordinates) -> Unit,
+    onSave: (Coordinates, foundAddress: String?) -> Unit,
     onPinChange: (isChanged: Boolean) -> Unit = {}
 ) {
     val savedPosition = location.coordinates
@@ -107,13 +108,14 @@ internal fun LocationPicker(
     }
     var latitudeText by rememberSaveable { mutableStateOf(savedPosition?.latitude.toCoordinateText()) }
     var longitudeText by rememberSaveable { mutableStateOf(savedPosition?.longitude.toCoordinateText()) }
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(location.address) }
+    var foundAddress by rememberSaveable { mutableStateOf<String?>(null) }
     var results by remember { mutableStateOf(emptyList<FoundAddress>()) }
     var message by remember { mutableStateOf<UiText?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var isBusy by remember { mutableStateOf(false) }
 
-    LaunchedEffect(pin) { onPinChange(pin != savedPosition) }
+    LaunchedEffect(pin, foundAddress) { onPinChange(pin != savedPosition || foundAddress != null) }
 
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -138,6 +140,11 @@ internal fun LocationPicker(
         camera = MapCamera(position.latitude, position.longitude, maxOf(camera.zoom, PLACE_ZOOM))
     }
 
+    fun showAddress(address: FoundAddress) {
+        showPlace(address.position)
+        foundAddress = address.label
+    }
+
     fun start(action: suspend () -> Unit) {
         cancelJob()
         focusManager.clearFocus()
@@ -157,7 +164,7 @@ internal fun LocationPicker(
             try {
                 val found = onSearchAddress(text)
                 if (found.size == 1) {
-                    showPlace(found.single().position)
+                    showAddress(found.single())
                 } else {
                     results = found
                     if (found.isEmpty()) message = textOf(R.string.address_not_found)
@@ -191,7 +198,7 @@ internal fun LocationPicker(
         title = stringResource(R.string.position_set),
         onDismiss = onDismiss,
         confirmText = stringResource(R.string.apply),
-        onConfirm = { pin?.let(onSave) },
+        onConfirm = { pin?.let { onSave(it, foundAddress) } },
         confirmEnabled = pin != null,
         confirmTestTag = "save_position",
         dismissTestTag = "cancel_position",
@@ -270,7 +277,7 @@ internal fun LocationPicker(
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { showPlace(address.position) }
+                                    .clickable { showAddress(address) }
                                     .padding(horizontal = 16.dp, vertical = 14.dp)
                                     .testTag("address_result_$index")
                             )

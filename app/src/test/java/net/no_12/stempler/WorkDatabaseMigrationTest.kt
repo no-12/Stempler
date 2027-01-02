@@ -14,6 +14,7 @@ import net.no_12.stempler.data.model.AbsenceType
 import net.no_12.stempler.data.model.CommuteTrips
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.VacationAdjustment
+import net.no_12.stempler.data.model.WorkLocation
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.ui.text
 import org.json.JSONObject
@@ -141,6 +142,20 @@ class WorkDatabaseMigrationTest {
             assertEquals(listOf("" to false, "" to false), periods.map { it.name to it.isNewEmployer })
             assertEquals(listOf(null, null), periods.map { it.validUntil })
             assertEquals(listOf(0.0, 0.0), periods.map { it.paidOutHours })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `locations get an empty address`() {
+        create(8, location(1, 1), location(2, 0))
+        val db = WorkDatabase.buildDatabase(context, name)
+        try {
+            assertEquals(
+                listOf(WorkLocation(1, "L1", 50.0, 8.0, isHome = true), WorkLocation(2, "L2", 50.0, 8.0)),
+                runBlocking { db.backupDao().readAll().locations }
+            )
         } finally {
             db.close()
         }

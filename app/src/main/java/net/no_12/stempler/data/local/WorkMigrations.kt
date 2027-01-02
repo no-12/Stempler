@@ -100,4 +100,11 @@ private fun assignExtraVacation(db: SupportSQLiteDatabase) {
     db.execSQL("ALTER TABLE vacation_adjustments_new RENAME TO vacation_adjustments")
 }
 
-internal val MIGRATIONS = arrayOf(MIGRATION_1_8)
+/** Address of a location. */
+private val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `work_locations` ADD COLUMN `address` TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+internal val MIGRATIONS = arrayOf(MIGRATION_1_8, MIGRATION_8_9)
