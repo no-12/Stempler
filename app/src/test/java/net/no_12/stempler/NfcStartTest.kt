@@ -67,7 +67,12 @@ class NfcStartTest {
         }
         startByTag().use {
             waitForText("Bitte das Ende vom 01.06.26 prüfen")
-            compose.onNodeWithTag("time_tracking_screen").performScrollToNode(hasTestTag("estimated_end_card_1"))
+            // The message can be faster than the list
+            compose.waitUntil(20_000) {
+                runCatching {
+                    compose.onNodeWithTag("time_tracking_screen").performScrollToNode(hasTestTag("estimated_end_card_1"))
+                }.isSuccess
+            }
             compose.onNodeWithText("Geschätztes Ende", substring = true).assertExists()
             compose.onNodeWithTag("confirm_estimated_end_1").performScrollTo().performClick()
             compose.waitUntil(20_000) { compose.onAllNodesWithTag("estimated_end_card_1").fetchSemanticsNodes().isEmpty() }
