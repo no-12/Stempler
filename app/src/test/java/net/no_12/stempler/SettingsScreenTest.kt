@@ -1,5 +1,9 @@
 package net.no_12.stempler
 
+import android.app.NotificationManager
+import android.content.Context
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
@@ -24,6 +28,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
 import net.no_12.stempler.ui.theme.Appearance
 import net.no_12.stempler.ui.theme.ThemeMode
 import org.junit.Assert.assertEquals
@@ -31,6 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import net.no_12.stempler.data.model.Transport
 import net.no_12.stempler.data.model.FederalState
@@ -93,6 +99,7 @@ class SettingsScreenTest {
                 appearance = appearance
             ),
             onAppearanceChange = { appearance = it },
+            onNotificationsDenied = {},
             onSavePeriod = { period, extraDays ->
                 savedPeriod = period
                 adjustments = adjustments.filter { it.periodId != period.id } + extraDays!!.map { VacationAdjustment(period.id, it.key, it.value) }
@@ -451,6 +458,24 @@ class SettingsScreenTest {
         compose.onNodeWithTag("period_vacation").performScrollTo().performTextReplacement("28")
         compose.onNodeWithTag("save_period").performClick()
         assertEquals(exact.copy(yearlyVacationAllowance = 28), savedPeriod)
+    }
+
+    @Test
+    fun `the notification can only be switched on if android allows it`() {
+        val manager = ApplicationProvider.getApplicationContext<Context>().getSystemService(NotificationManager::class.java)
+        showSettings(null)
+        scrollTo("work_notification_switch").assertIsOff().performClick()
+        assertEquals(Appearance(showWorkNotification = true), appearance)
+        compose.onNodeWithTag("work_notification_switch").assertIsOn().performClick()
+        assertEquals(Appearance(), appearance)
+
+        shadowOf(manager).setNotificationsEnabled(false)
+        compose.onNodeWithTag("settings_PLACES").performClick()
+        compose.onNodeWithTag("settings_back").performClick()
+        scrollTo("work_notification_switch").performClick()
+        assertEquals(Appearance(), appearance)
+        appearance = Appearance(showWorkNotification = true)
+        compose.onNodeWithTag("work_notification_switch").assertIsOff()
     }
 
     @Test

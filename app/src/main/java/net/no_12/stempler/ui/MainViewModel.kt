@@ -26,6 +26,7 @@ class MainViewModel(
     private val notifier: Notifier,
     val appearance: StateFlow<Appearance>,
     private val backUp: suspend () -> Unit,
+    private val refreshNotification: suspend () -> Unit,
     setTagScanEnabled: (Boolean) -> Unit
 ) : ViewModel() {
 
@@ -58,6 +59,7 @@ class MainViewModel(
         viewModelScope.launch {
             setup.join()
             placeSuggester.refresh()
+            refreshNotification()
             backUp()
         }
     }

@@ -1,5 +1,6 @@
 package net.no_12.stempler.data.repository
 
+import java.io.Serializable
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -35,7 +36,7 @@ import net.no_12.stempler.util.Dates
 data class StartedWork(val session: WorkSession, val shortened: List<WorkSession>)
 
 /** @property moved entries before their start was moved to the time of clocking out */
-data class StoppedWork(val before: WorkSession, val after: WorkSession, val moved: List<WorkSession>) {
+data class StoppedWork(val before: WorkSession, val after: WorkSession, val moved: List<WorkSession>) : Serializable {
     val end: Long get() = checkNotNull(after.endTimeMillis)
 }
 

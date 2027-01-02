@@ -40,6 +40,8 @@ One module, package `net.no_12.stempler`, no DI framework: `AppContainer` create
 
 Stamping by tag: Android starts the invisible `NfcScanActivity`, which passes only registered tags on to `MainActivity` → `MainViewModel.handleTagScan` → `WorkRepository.handleTagScan`. The manifest alias for it is disabled as long as no tag is registered (`NfcScanComponent`). Without a fixed place, `ClockIn` starts the session first and adds the location once `PlaceSuggester` has found it, so a session may have no location.
 
+`WorkNotification` shows the running session outside the app. It follows the database, and its buttons go through `WorkNotificationReceiver` to the same functions of `WorkRepository`. There is no service: Android counts the time, and the receiver shows the notification again after a restart.
+
 ## Commits
 
 - Commit messages are English, in the form `feat: …`, `fix: …`, `refactor: …`, `ci: …`.

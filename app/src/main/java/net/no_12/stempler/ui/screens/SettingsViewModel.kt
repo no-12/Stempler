@@ -69,6 +69,11 @@ class SettingsViewModel(
 
     fun setAppearance(appearance: Appearance) = appearanceSettings.set(appearance)
 
+    /** After two refusals only the Android settings help. */
+    fun onNotificationsDenied() {
+        viewModelScope.launch { notifier.show(textOf(R.string.notifications_refused)) }
+    }
+
     fun setDefaultTransportation(transportation: Transport) {
         viewModelScope.launch { repository.updateProfile { it.copy(defaultTransportation = transportation) } }
     }
