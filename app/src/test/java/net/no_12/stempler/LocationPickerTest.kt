@@ -43,6 +43,7 @@ class LocationPickerTest {
     val compose = createComposeRule()
 
     private var saved: Coordinates? = null
+    private var savedAddress: String? = null
     private var devicePosition: Coordinates? = null
     private var locate: suspend () -> Coordinates? = { devicePosition }
     private var search: suspend (String) -> List<FoundAddress> = { emptyList() }
@@ -55,7 +56,10 @@ class LocationPickerTest {
             onLocateDevice = { locate() },
             onSearchAddress = { search(it) },
             onDismiss = {},
-            onSave = { saved = it }
+            onSave = { position, address ->
+                saved = position
+                savedAddress = address
+            }
         )
     }
 
@@ -153,6 +157,7 @@ class LocationPickerTest {
         compose.onNodeWithTag("address_result_1").assertTextEquals("Hauptstraße 1, Berlin").performClick()
         compose.onNodeWithTag("address_result_0").assertDoesNotExist()
         assertEquals(Coordinates(52.5, 13.3), save())
+        assertEquals("Hauptstraße 1, Berlin", savedAddress)
 
         compose.onNodeWithTag("address_input").performTextReplacement("Köln")
         compose.onNodeWithTag("search_address").performClick()
@@ -166,6 +171,27 @@ class LocationPickerTest {
         compose.onNodeWithTag("picker_message").assertTextEquals("Adresssuche nicht erreichbar")
         assertEquals(listOf("Hauptstraße 1", "Köln", "xyz", "offline"), queries)
         assertEquals(Coordinates(50.9, 6.9), save())
+    }
+
+    @Test
+    fun `a saved address is ready to be searched, but only replaced by a result`() {
+        val queries = mutableListOf<String>()
+        search = {
+            queries += it
+            listOf(FoundAddress("Hauptstraße 1, 53111 Bonn", Coordinates(50.7, 7.1)))
+        }
+        showPicker(WorkLocation(1, "Office", 50.0, 8.0, address = "Hauptstraße 1"))
+        tapMap(Offset(100f, 0f))
+        save()
+        assertEquals(null, savedAddress)
+        assertEquals(emptyList<String>(), queries)
+
+        compose.onNodeWithTag("search_address").performClick()
+        // Moving the pin to the entrance keeps the address
+        tapMap(Offset(20f, 0f))
+        assertEquals(50.7, save().latitude, 0.01)
+        assertEquals("Hauptstraße 1, 53111 Bonn", savedAddress)
+        assertEquals(listOf("Hauptstraße 1"), queries)
     }
 
     @Test

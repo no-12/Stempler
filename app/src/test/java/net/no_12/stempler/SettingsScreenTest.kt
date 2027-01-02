@@ -333,13 +333,15 @@ class SettingsScreenTest {
     @Test
     fun `tapping a location edits all of its settings`() {
         val office = WorkLocation(5, "Office", 50.1, 8.0, tagUid = "AA:BB")
-        locations = listOf(WorkLocation(4, "Home", 50.0, 8.0, isHome = true, tagUid = "CC"), office)
+        locations = listOf(WorkLocation(4, "Home", 50.0, 8.0, isHome = true, tagUid = "CC"), office, WorkLocation(6, "Kunde", address = "Hauptstraße 1, Bonn"))
         showSettings("PLACES")
         compose.onNodeWithText("11,1 km Luftlinie von Zuhause").assertExists()
+        compose.onNodeWithText("Hauptstraße 1, Bonn").assertExists()
         scrollTo("location_5").performClick()
         compose.onNodeWithTag("location_name").performTextReplacement("home")
         compose.onNodeWithTag("save_location").assertIsNotEnabled()
         compose.onNodeWithTag("location_name").performTextReplacement(" Zentrale ")
+        compose.onNodeWithTag("location_address").performScrollTo().performTextReplacement(" Straße 1 ")
 
         compose.onNodeWithTag("location_tag").assertTextEquals("AA:BB")
         compose.onNodeWithTag("location_read_tag").performScrollTo().performClick()
@@ -350,7 +352,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Gehört bisher zu 'Home'", substring = true).assertExists()
         assertEquals(null, savedLocation)
         compose.onNodeWithTag("save_location").performClick()
-        assertEquals(office.copy(name = "Zentrale", tagUid = "CC"), savedLocation)
+        assertEquals(office.copy(name = "Zentrale", tagUid = "CC", address = "Straße 1"), savedLocation)
         compose.onNodeWithTag("location_name").assertDoesNotExist()
     }
 

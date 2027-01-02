@@ -61,7 +61,7 @@ class BackupTest {
     private val everything = BackupData(
         locations = listOf(
             WorkLocation(1, "Altes Zuhause", 50.123456789012345, -8.1E-7, isHome = true, isArchived = true),
-            WorkLocation(2, "Büro 🏢 'Mitte';\n-- DROP", 50.1, 8.0, tagUid = "04:5B"),
+            WorkLocation(2, "Büro 🏢 'Mitte';\n-- DROP", 50.1, 8.0, tagUid = "04:5B", address = "Straße 1, 76133 Karlsruhe"),
             WorkLocation(5, "Zuhause", isHome = true)
         ),
         roadDistances = listOf(RoadDistance(1, 2, 6.0), RoadDistance(5, 2, 23.45)),

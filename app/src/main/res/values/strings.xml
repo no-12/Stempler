@@ -510,6 +510,8 @@
     <string name="place_move_hint_primary">War er deine erste Tätigkeitsstätte, lege auch bei „Arbeitszeit“ einen neuen Zeitraum an.</string>
 
     <!-- Map -->
+    <string name="address">Adresse</string>
+    <string name="address_optional">Freiwillig. Die Suche unter „Standort“ füllt sie aus.</string>
     <string name="address_not_found">Keine Adresse gefunden</string>
     <string name="address_search_failed">Adresssuche nicht erreichbar</string>
     <string name="position_failed">Standort konnte nicht ermittelt werden (Ortung prüfen)</string>

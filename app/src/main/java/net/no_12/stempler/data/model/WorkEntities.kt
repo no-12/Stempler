@@ -95,7 +95,8 @@ data class WorkLocation(
     val longitude: Double? = null,
     val isHome: Boolean = false,
     val tagUid: String = "", // empty = no tag
-    val isArchived: Boolean = false // kept for old sessions, not selectable
+    val isArchived: Boolean = false, // kept for old sessions, not selectable
+    val address: String = "" // only for the user, places are recognized by their coordinates
 ) : Serializable {
     val coordinates: Coordinates? get() = if (latitude != null && longitude != null) Coordinates(latitude, longitude) else null
 }

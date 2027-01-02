@@ -25,7 +25,7 @@ class Converters {
 }
 
 /** Every new version needs a migration, see "Datenbank ändern" in README.md. */
-internal const val DATABASE_VERSION = 8
+internal const val DATABASE_VERSION = 9
 
 @Database(
     entities = [WorkSession::class, Absence::class, UserProfile::class, WorkLocation::class,
