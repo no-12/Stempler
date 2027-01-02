@@ -100,7 +100,7 @@ Die Regeln können sich ändern. Vor dem Übertragen bitte die Zahlen und die ak
 
 Voraussetzungen: JDK 17 oder neuer und das Android SDK (Plattform 37.2).
 
-Der Debug-Build ist mit `debug.keystore` im Projektordner signiert. Die Datei ist nicht eingecheckt. Er heißt auf dem Handy „Stempler Debug“ und hat die App-ID `net.no_12.stempler.debug`. So lässt er sich neben der Version aus dem Play Store installieren, mit eigenen Daten. Die tägliche Sicherung braucht dann in jeder App einen eigenen Ordner, sonst löschen sie sich gegenseitig alte Stände. Sind in beiden Apps NFC-Chips registriert, fragt Android beim Scannen, welche App gemeint ist.
+Der Debug-Build ist mit `debug.keystore` im Projektordner signiert. Die Datei ist nicht eingecheckt. Er heißt auf dem Handy „Stempler Debug“ und hat die App-ID `net.no_12.stempler.debug`. So lässt er sich neben der Version aus dem Play Store installieren, mit eigenen Daten. Für die tägliche Sicherung wählt man am besten je App einen eigenen Ordner, weil die Dateien gleich heißen. Sind in beiden Apps NFC-Chips registriert, fragt Android beim Scannen, welche App gemeint ist.
 
 Außerhalb von AI Studio den Schlüssel einmalig anlegen:
 
