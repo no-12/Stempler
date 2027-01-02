@@ -59,6 +59,7 @@ data class WorkSession(
     fun withChanges(before: WorkSession, after: WorkSession): WorkSession {
         fun <T> pick(field: (WorkSession) -> T): T = field(if (field(before) == field(after)) this else after)
         return copy(
+            date = pick { it.date },
             startTimeMillis = pick { it.startTimeMillis },
             endTimeMillis = pick { it.endTimeMillis },
             pauseDurationSeconds = pick { it.pauseDurationSeconds },

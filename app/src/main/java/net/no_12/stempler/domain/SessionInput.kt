@@ -3,6 +3,7 @@ package net.no_12.stempler.domain
 import java.io.Serializable
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.util.TimeUtils
 import net.no_12.stempler.util.localDateTime
@@ -18,6 +19,12 @@ data class SessionInput(
     val endTime: String?,
     val pauseMinutes: String
 ) : Serializable {
+    /** Moves the end along, so that the session stays as long as it was. */
+    fun withDate(newDate: String): SessionInput =
+        copy(date = newDate, endDate = endDate?.let { LocalDate.parse(it).plusDays(daysTo(newDate)).toString() })
+
+    private fun daysTo(other: String): Long = ChronoUnit.DAYS.between(LocalDate.parse(date), LocalDate.parse(other))
+
     /**
      * Null if valid.
      *
@@ -27,9 +34,10 @@ data class SessionInput(
         val pause = parsePause() ?: return SessionError.INVALID_PAUSE
         val end = endMillis()
         val durationMinutes = ((end ?: now) - startMillis()) / 60_000L
+        val moved = stored?.withDate(date)
         return when {
             end == null && startMillis() > now && !hasSameStart(stored) -> SessionError.START_IN_FUTURE
-            end != null && durationMinutes <= 0 && !(hasSameStart(stored) && hasSameEnd(stored)) -> SessionError.END_BEFORE_START
+            end != null && durationMinutes <= 0 && !(hasSameStart(moved) && hasSameEnd(moved)) -> SessionError.END_BEFORE_START
             pause > durationMinutes.coerceAtLeast(0) -> SessionError.PAUSE_TOO_LONG
             else -> null
         }
@@ -43,18 +51,23 @@ data class SessionInput(
         locationId = locationId
     )
 
-    /** Untouched times and pauses keep their seconds, an untouched end stays estimated. */
+    /** Untouched times and pauses keep their seconds, an untouched end stays estimated. Both also on another day. */
     fun applyTo(session: WorkSession): WorkSession {
         val before = from(session)
-        val start = if (hasSameStart(before)) session.startTimeMillis else startMillis()
-        val end = if (hasSameEnd(before)) session.endTimeMillis else endMillis()
+        val moved = before.withDate(date)
+        val days = before.daysTo(date)
+        fun move(millis: Long) = if (days == 0L) millis else localDateTime(millis).plusDays(days).toMillis()
+
+        val start = if (hasSameStart(moved)) move(session.startTimeMillis) else startMillis()
+        val end = if (hasSameEnd(moved)) session.endTimeMillis?.let(::move) else endMillis()
 
         val edited = session.copy(
+            date = if (days == 0L) session.date else date,
             startTimeMillis = start,
             endTimeMillis = end,
             pauseDurationSeconds = if (pauseMinutes == before.pauseMinutes) session.pauseDurationSeconds else parsePauseSeconds(),
             currentPauseStartMillis = session.currentPauseStartMillis?.coerceAtLeast(start),
-            isEndEstimated = session.isEndEstimated && hasSameEnd(before)
+            isEndEstimated = session.isEndEstimated && hasSameEnd(moved)
         )
         return if (end == null) edited else edited.withPauseEnded(end)
     }

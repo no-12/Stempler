@@ -30,7 +30,6 @@ import net.no_12.stempler.ui.label
 import net.no_12.stempler.ui.overlapMessage
 import net.no_12.stempler.ui.text
 import net.no_12.stempler.util.Dates
-import net.no_12.stempler.util.TimeUtils
 
 @Stable
 class EntryEditState(
@@ -141,7 +140,6 @@ fun EditSessionDialog(
         saveLabel = stringResource(R.string.save),
         initialInput = remember(session) { SessionInput.from(session) },
         initial = if (hadCommute) session else session.copy(transportation = defaultTransportation),
-        dateEditable = false,
         sessions = sessions,
         locations = locations,
         toSession = { input, edited -> input.applyTo(edited) },
@@ -172,7 +170,6 @@ fun ManualSessionDialog(
         initial = WorkSession(
             date = initialDate, startTimeMillis = 0, locationId = initialLocationId, transportation = defaultTransportation
         ),
-        dateEditable = true,
         sessions = sessions,
         locations = locations,
         toSession = { input, edited ->
@@ -197,7 +194,6 @@ private fun SessionFormDialog(
     saveLabel: String,
     initialInput: SessionInput,
     initial: WorkSession,
-    dateEditable: Boolean,
     sessions: List<WorkSession>,
     locations: List<WorkLocation>,
     toSession: (input: SessionInput, edited: WorkSession) -> WorkSession,
@@ -249,23 +245,12 @@ private fun SessionFormDialog(
         onDelete = onDelete,
         hasChanges = hasChanged(input, locationId, homeId, transportation, tripsDiffer, commuteTrips, notes)
     ) {
-        if (dateEditable) {
-            DateField(
-                label = stringResource(R.string.date),
-                date = input.date,
-                onDateChange = { date ->
-                    input = input.copy(date = date, endDate = input.endDate?.takeIf { it > date })
-                },
-                modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_date_input")
-            )
-        } else {
-            Text(
-                text = stringResource(R.string.date_value, TimeUtils.formatDateDisplay(input.date)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-
+        DateField(
+            label = stringResource(R.string.date),
+            date = input.date,
+            onDateChange = { input = input.withDate(it) },
+            modifier = Modifier.fillMaxWidth().testTag("${tagPrefix}_date_input")
+        )
         TimeField(
             label = stringResource(R.string.start_time),
             time = input.startTime,
