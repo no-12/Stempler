@@ -4,8 +4,13 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
+import android.text.format.DateFormat
+import android.widget.FrameLayout
+import android.widget.TextClock
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
+import java.util.Calendar
+import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -49,6 +54,14 @@ class WorkNotificationTest {
 
     private fun Notification?.press(button: String) = this!!.actions.single { it.title == button }.actionIntent.send()
 
+    /** What the clock shows then. */
+    private fun Notification.elapsedAt(millis: Long): String {
+        val clock = contentView.apply(context, FrameLayout(context)).findViewById<TextClock>(R.id.elapsed)
+        val time = Calendar.getInstance(TimeZone.getTimeZone(clock.timeZone)).apply { timeInMillis = millis }
+        assertEquals(clock.format24Hour.toString(), clock.format12Hour.toString())
+        return DateFormat.format(clock.format24Hour, time).toString()
+    }
+
     private fun startApp() {
         AppearanceSettings(context).set(Appearance(showWorkNotification = true))
         context.appContainer
@@ -70,14 +83,16 @@ class WorkNotificationTest {
         val session = startWork()
         waitUntil { running.title == "Arbeit läuft: Büro" }
         assertEquals(listOf("Pause", "Feierabend"), running.buttons)
-        assertEquals(session.startTimeMillis + 600_000L, running.`when`)
-        assertTrue(running.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        val zero = session.startTimeMillis + 600_000L
+        assertEquals("0h 00m", running.elapsedAt(zero))
+        assertEquals("0h 50m", running.elapsedAt(zero + 50 * 60_000L))
+        assertEquals("15h 07m", running.elapsedAt(zero + (15 * 60 + 7) * 60_000L))
         assertTrue(NotificationCompat.getOngoing(running))
 
         running.press("Pause")
         waitUntil { running.title == "Pause läuft" }
         assertEquals(listOf("Weiter", "Feierabend"), running.buttons)
-        assertEquals(session().currentPauseStartMillis, running.`when`)
+        assertEquals("0h 30m", running.elapsedAt(session().currentPauseStartMillis!! + 30 * 60_000L))
 
         running.press("Weiter")
         waitUntil { running.title == "Arbeit läuft: Büro" }
@@ -93,6 +108,19 @@ class WorkNotificationTest {
         waitUntil { running.title == "Arbeit läuft: Büro" }
         assertNull(stopped)
         assertNull(session().endTimeMillis)
+    }
+
+    @Test
+    fun `the clock counts from every time of the day`() {
+        startApp()
+        listOf(0, 1, 11 * 60 + 59, 12 * 60, 12 * 60 + 1, 23 * 60 + 59).forEach { minute ->
+            val start = 1_798_000_000_000L / 86_400_000L * 86_400_000L + minute * 60_000L
+            runBlocking {
+                repository.deleteEntries(repository.allSessions.first().map { it.id }.toSet(), emptySet())
+                repository.insertManualSession(WorkSession(date = "2026-12-22", startTimeMillis = start))
+            }
+            waitUntil({ "minute $minute" }) { running?.elapsedAt(start + 61 * 60_000L) == "1h 01m" }
+        }
     }
 
     @Test

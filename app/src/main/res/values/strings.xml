@@ -153,6 +153,8 @@
     <string name="no_entries_hint">Tippe auf \'Einstempeln\'.</string>
     <string name="status_running">Arbeit läuft: %1$s</string>
     <string name="work_running">Arbeit läuft</string>
+    <!-- Hours and minutes of a clock, letters outside the quotes are replaced -->
+    <string name="elapsed_format">H\'h\' mm\'m\'</string>
     <string name="work_since">Seit %1$s Uhr</string>
     <string name="status_paused">Pause läuft</string>
     <string name="status_off">Nicht eingestempelt</string>

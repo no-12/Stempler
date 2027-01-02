@@ -5,10 +5,16 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.widget.RemoteViews
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationCompat.Metric.TimeDifference
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.IntentCompat
+import java.time.Instant
+import java.util.Locale
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -100,16 +106,48 @@ class WorkNotification(
     private fun runningBuilder(title: UiText, session: WorkSession): NotificationCompat.Builder {
         val pauseStart = session.currentPauseStartMillis
         return builder(title)
-            .setContentText(textOf(R.string.work_since, TimeUtils.formatTime(session.startTimeMillis)).resolve(context.resources))
+            .setElapsedTime(
+                title = title.resolve(context.resources),
+                label = context.getString(if (pauseStart == null) R.string.working_time else R.string.pause),
+                since = textOf(R.string.work_since, TimeUtils.formatTime(session.startTimeMillis)).resolve(context.resources),
+                zeroMillis = pauseStart ?: (session.startTimeMillis + session.pauseDurationSeconds * 1000L)
+            )
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setOngoing(true)
-            .setRequestPromotedOngoing(true)
-            .setUsesChronometer(true)
-            .setWhen(pauseStart ?: (session.startTimeMillis + session.pauseDurationSeconds * 1000L))
+            .setShowWhen(false)
             .addAction(
                 if (pauseStart == null) action(R.string.pause, ACTION_PAUSE) else action(R.string.resume, ACTION_RESUME)
             )
             .addAction(action(R.string.clock_out, ACTION_STOP))
+    }
+
+    /**
+     * In hours and minutes. The chronometer of a notification always shows seconds, so a clock counts instead,
+     * until Android 17 can do it. Own layouts are never promoted to a live update.
+     */
+    private fun NotificationCompat.Builder.setElapsedTime(title: String, label: String, since: String, zeroMillis: Long) = apply {
+        setContentText(since)
+        if (Build.VERSION.SDK_INT >= 37) {
+            val elapsed = TimeDifference.forStopwatch(Instant.ofEpochMilli(zeroMillis), TimeDifference.FORMAT_ADAPTIVE)
+            setStyle(NotificationCompat.MetricStyle().addMetric(NotificationCompat.Metric(elapsed, label)).setCriticalMetric(0))
+            setRequestPromotedOngoing(true)
+        } else {
+            setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            setCustomContentView(
+                RemoteViews(context.packageName, R.layout.notification_running).apply {
+                    setTextViewText(R.id.title, title)
+                    setString(R.id.elapsed, "setTimeZone", timeZoneWithMidnightAt(zeroMillis))
+                    setTextViewText(R.id.since, since)
+                }
+            )
+        }
+    }
+
+    /** A clock in this time zone shows the hours and minutes since then, for one day. */
+    private fun timeZoneWithMidnightAt(millis: Long): String {
+        val minuteOfDay = Math.floorMod(Math.floorDiv(millis, 60_000L), MINUTES_PER_DAY).toInt()
+        val offset = if (minuteOfDay <= MINUTES_PER_DAY / 2) -minuteOfDay else MINUTES_PER_DAY.toInt() - minuteOfDay
+        return "GMT%s%02d:%02d".format(Locale.ROOT, if (offset < 0) "-" else "+", abs(offset) / 60, abs(offset) % 60)
     }
 
     private fun stoppedNotification(work: StoppedWork): Notification {
@@ -164,6 +202,7 @@ class WorkNotification(
         const val RUNNING_ID = 1
         const val STOPPED_ID = 2
         private const val CHANNEL = "running_work"
+        private const val MINUTES_PER_DAY = 24 * 60L
         private const val STOPPED_TIMEOUT_MILLIS = 2 * 60_000L
 
         private const val ACTION_PAUSE = "net.no_12.stempler.PAUSE"
