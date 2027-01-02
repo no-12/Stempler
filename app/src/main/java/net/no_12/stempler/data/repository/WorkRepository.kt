@@ -77,6 +77,9 @@ class WorkRepository(private val db: WorkDatabase, private val texts: StoredText
 
     val roadDistances: Flow<List<RoadDistance>> = roadDistanceDao.observeRoadDistances()
 
+    /** These are archived by [deleteLocation], all others are removed. */
+    val usedLocationIds: Flow<Set<Long>> = sessionDao.observeUsedLocationIds().map { it.toSet() }
+
     val schedule: Flow<WorkSchedule> = periodDao.observePeriods().filter { it.isNotEmpty() }.map { WorkSchedule(it) }
 
     val vacationAdjustments: Flow<List<VacationAdjustment>> = adjustmentDao.observeAdjustments()

@@ -33,6 +33,9 @@ interface WorkSessionDao {
     @Query("SELECT EXISTS(SELECT 1 FROM work_sessions WHERE locationId = :locationId OR homeId = :locationId)")
     suspend fun isLocationUsed(locationId: Long): Boolean
 
+    @Query("SELECT locationId FROM work_sessions WHERE locationId IS NOT NULL UNION SELECT homeId FROM work_sessions WHERE homeId IS NOT NULL")
+    fun observeUsedLocationIds(): Flow<List<Long>>
+
     @Query("UPDATE work_sessions SET homeId = :homeId WHERE homeId IS NULL AND locationId NOT IN (SELECT id FROM work_locations WHERE isHome = 1)")
     suspend fun fillUnknownHome(homeId: Long)
 

@@ -66,6 +66,7 @@ class SettingsScreenTest {
     private var deletedPeriod: WorkPeriod? = null
     private var adjustments by mutableStateOf(emptyList<VacationAdjustment>())
     private var locations by mutableStateOf(emptyList<WorkLocation>())
+    private var usedLocationIds by mutableStateOf(emptySet<Long>())
     private var tagReading by mutableStateOf(TagReading())
     private var appearance by mutableStateOf(Appearance())
     private var savedLocation: WorkLocation? = null
@@ -94,6 +95,7 @@ class SettingsScreenTest {
                 schedule = schedule,
                 vacationAccounts = VacationAccounts(schedule, adjustments, emptyList(), null, "2026-12-29"),
                 locations = locations,
+                usedLocationIds = usedLocationIds,
                 roadDistances = roadDistances,
                 tagReading = tagReading,
                 appearance = appearance
@@ -419,6 +421,22 @@ class SettingsScreenTest {
         assertEquals(office.copy(name = "Altbau", isArchived = true), savedLocation)
         scrollTo("restore_location_2").performClick()
         compose.onNodeWithTag("location_2").assertExists()
+    }
+
+    @Test
+    fun `a location with entries is archived instead of deleted`() {
+        val office = WorkLocation(2, "Office")
+        locations = listOf(WorkLocation(1, "Home", isHome = true), office, WorkLocation(3, "Customer"))
+        usedLocationIds = setOf(1, 2)
+        showSettings("PLACES")
+        compose.onNodeWithTag("archive_location_1").assertDoesNotExist()
+        compose.onNodeWithTag("delete_location_2").assertDoesNotExist()
+        compose.onNodeWithTag("archive_location_3").assertDoesNotExist()
+        scrollTo("delete_location_3").assertExists()
+        scrollTo("archive_location_2").performClick()
+        compose.onNodeWithText("Arbeitsort archivieren?").assertExists()
+        compose.onNodeWithTag("confirm_archive_location").performClick()
+        assertEquals(office, deletedLocation)
     }
 
     @Test

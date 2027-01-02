@@ -46,7 +46,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 - Der Urlaubsanspruch je Jahr wird monatsweise berechnet, mit automatischem Übertrag. Zu viel genommener Urlaub wird im Folgejahr abgezogen, aber nicht beim nächsten Arbeitgeber. Zusatztage trägt man beim Zeitraum für einzelne Jahre ein.
 - Urlaub und Sonderurlaub gibt es auch für halbe Tage, Krankheit nur für ganze.
 - Krankheit und Sonderurlaub im Urlaub verbrauchen keinen Urlaub. Dafür trägt man sie zusätzlich zum Urlaub ein.
-- Arbeitsorte mit Standort, NFC-Chip und Straßenstrecke ab Zuhause, auf Wunsch mit Adresse. Wer den Standort über die Adresssuche festlegt, bekommt sie eingetragen. Erkannt wird ein Ort nur an seinen Koordinaten. Es gibt genau ein aktives Zuhause, frühere Orte bleiben archiviert.
+- Arbeitsorte mit Standort, NFC-Chip und Straßenstrecke ab Zuhause, auf Wunsch mit Adresse. Wer den Standort über die Adresssuche festlegt, bekommt sie eingetragen. Erkannt wird ein Ort nur an seinen Koordinaten. Es gibt genau ein aktives Zuhause, frühere Orte bleiben archiviert. Ein Ort mit Einträgen lässt sich nur archivieren, einer ohne wird gelöscht.
 - Datensicherung: Export aller Daten als SQL-Datei, die jeder Texteditor und jedes SQLite-Programm lesen kann (z. B. `sqlite3 stempler.db < stempler-2026-12-30.sql`). Der Import prüft die Datei und ersetzt nach einer Rückfrage alles.
 - Tägliche Sicherung in einen Ordner auf dem Handy. Die letzten unterschiedlichen Stände bleiben erhalten (einstellbar, anfangs 7), andere Dateien im Ordner rührt die App nicht an.
 - Export und tägliche Sicherung lassen sich mit einem Passwort verschlüsseln, siehe [Verschlüsselte Sicherungen](#verschlüsselte-sicherungen).

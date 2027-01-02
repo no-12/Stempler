@@ -143,6 +143,7 @@ fun SettingsScreen(
                 item {
                     LocationsCard(
                         locations = locations,
+                        usedLocationIds = state.usedLocationIds,
                         roadDistances = state.roadDistances,
                         tagReader = LocationTagReader(
                             isReading = tagReading.target == TagTarget.EditedLocation,
