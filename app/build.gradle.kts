@@ -46,6 +46,9 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      // Installed next to the version from the Play Store, with its own data
+      applicationIdSuffix = ".debug"
+      versionNameSuffix = "-debug"
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")

@@ -100,7 +100,9 @@ Die Regeln können sich ändern. Vor dem Übertragen bitte die Zahlen und die ak
 
 Voraussetzungen: JDK 17 oder neuer und das Android SDK (Plattform 37.2).
 
-Der Debug-Build ist mit `debug.keystore` im Projektordner signiert. Die Datei ist nicht eingecheckt. Außerhalb von AI Studio einmalig anlegen:
+Der Debug-Build ist mit `debug.keystore` im Projektordner signiert. Die Datei ist nicht eingecheckt. Er heißt auf dem Handy „Stempler Debug“ und hat die App-ID `net.no_12.stempler.debug`. So lässt er sich neben der Version aus dem Play Store installieren, mit eigenen Daten. Die tägliche Sicherung braucht dann in jeder App einen eigenen Ordner, sonst löschen sie sich gegenseitig alte Stände. Sind in beiden Apps NFC-Chips registriert, fragt Android beim Scannen, welche App gemeint ist.
+
+Außerhalb von AI Studio den Schlüssel einmalig anlegen:
 
 ```sh
 keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
@@ -139,6 +141,7 @@ In GitHub unter „Settings → Environments“ die Umgebung `release` anlegen, 
 |---|---|
 | `UPLOAD_KEYSTORE_BASE64` | Ausgabe von `base64` |
 | `UPLOAD_KEYSTORE_PASSWORD` | Passwort des Schlüssels |
+| `DEBUG_KEYSTORE_BASE64` | Ausgabe von `base64` für `debug.keystore`, siehe [Bauen](#bauen) |
 
 Ein Release beginnt mit einem Tag auf `main`, im Terminal oder auf GitHub unter „Releases → Draft a new release“:
 
@@ -150,11 +153,13 @@ git push origin v1.2.0
 
 GitHub Actions baut daraus nach allen Tests ein signiertes App-Bundle (`.aab`). Es hängt danach am Release auf GitHub und wird in der Play Console hochgeladen. Gibt es zum Tag noch kein Release, legt der Workflow es an.
 
+Daneben hängt eine Debug-Version als APK, zum Ausprobieren direkt auf dem Handy. Sie heißt dort „Stempler Debug“.
+
 Der sichtbare `versionName` kommt aus dem Tag, hier `1.2.0`. Der `versionCode` ist die Nummer des Laufs und steigt so von selbst. „Re-run“ behält die Nummer. Wurde sie schon hochgeladen, braucht es einen neuen Tag. Lokale Builds haben immer Version `1.0` und Code 1.
 
 Die Datenschutzerklärung liegt in `docs/datenschutz.html`. Google Play braucht sie unter einer öffentlichen Adresse. Ändert sich, welche Daten die App speichert oder überträgt, muss auch sie angepasst werden.
 
-Die Version aus dem Play Store hat einen anderen Schlüssel als ein Debug-Build. Vor dem Wechsel die Daten exportieren, die alte App deinstallieren und die Daten danach importieren.
+Die Version aus dem Play Store und die Debug-Version sind zwei getrennte Apps. Daten nimmt man per Export und Import mit.
 
 ## Texte
 

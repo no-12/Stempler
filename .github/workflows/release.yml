@@ -11,7 +11,7 @@ jobs:
   bundle:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: release # holds the secrets for the upload key
+    environment: release # holds the secrets for the keys
     env:
       KEYSTORE_PATH: ${{ github.workspace }}/../upload.jks
       VERSION_CODE: ${{ github.run_number }}
@@ -44,8 +44,20 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           keytool -list -keystore "$KEYSTORE_PATH" -storepass:env STORE_PASSWORD -alias upload > /dev/null
 
-      - name: Test and lint
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug --console=plain
+      # The same key every time, so that a new debug build updates the one before
+      - name: Restore the debug key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::The secret DEBUG_KEYSTORE_BASE64 is missing, see 'Veröffentlichen' in README.md"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > debug.keystore
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null
+
+      - name: Test, lint and build the debug version
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --console=plain
 
       - name: Build the signed bundle
         env:
@@ -54,14 +66,20 @@ jobs:
         # The configuration cache would store the passwords
         run: ./gradlew :app:bundleRelease --no-configuration-cache --console=plain
 
-      - name: Remove the upload key
+      - name: Remove the keys
         if: always()
-        run: rm -f "$KEYSTORE_PATH"
+        run: rm -f "$KEYSTORE_PATH" debug.keystore
+
+      - name: Name the files after the version
+        run: |
+          mkdir dist
+          cp app/build/outputs/bundle/release/app-release.aab "dist/stempler-$VERSION_NAME.aab"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/stempler-$VERSION_NAME-debug.apk"
 
       - uses: actions/upload-artifact@v7
         with:
           name: stempler-${{ env.VERSION_NAME }}-${{ github.run_number }}
-          path: app/build/outputs/bundle/release/app-release.aab
+          path: dist
           if-no-files-found: error
 
   # A job of its own, so that the build cannot write to the repository
@@ -77,10 +95,9 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
     steps:
-      - name: Attach the bundle to the release
+      - name: Attach the files to the release
         run: |
-          gh run download "$GITHUB_RUN_ID" --name "stempler-${TAG#v}-$GITHUB_RUN_NUMBER"
-          mv app-release.aab "stempler-${TAG#v}.aab"
+          gh run download "$GITHUB_RUN_ID" --name "stempler-${TAG#v}-$GITHUB_RUN_NUMBER" --dir dist
           # It already exists if the tag was created together with a release on GitHub
           gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes
-          gh release upload "$TAG" "stempler-${TAG#v}.aab" --clobber
+          gh release upload "$TAG" dist/* --clobber
