@@ -2,6 +2,8 @@ package net.no_12.stempler.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,6 +48,7 @@ class LocationTagReader(
 @Composable
 fun LocationsCard(
     locations: List<WorkLocation>,
+    usedLocationIds: Set<Long>,
     roadDistances: List<RoadDistance>,
     tagReader: LocationTagReader,
     deviceCoordinates: Coordinates?,
@@ -72,7 +75,8 @@ fun LocationsCard(
             LocationRow(location, active, roadDistances, onEdit = { editing = location }) {
                 // The home can only be replaced
                 if (active.size > 1 && !location.isHome) {
-                    DeleteButton(stringResource(R.string.delete_named, location.name), { deleting = location }, "delete_location_${location.id}")
+                    if (location.id in usedLocationIds) ArchiveButton(location, onClick = { deleting = location })
+                    else DeleteButton(stringResource(R.string.delete_named, location.name), { deleting = location }, "delete_location_${location.id}")
                 }
             }
         }
@@ -122,7 +126,18 @@ fun LocationsCard(
     }
 
     deleting?.let { location ->
-        DeleteSettingDialog(
+        if (location.id in usedLocationIds) AppDialog(
+            title = stringResource(R.string.place_archive_title),
+            onDismiss = { deleting = null },
+            confirmText = stringResource(R.string.archive),
+            onConfirm = {
+                onDelete(location)
+                deleting = null
+            },
+            confirmTestTag = "confirm_archive_location"
+        ) {
+            Text(stringResource(R.string.place_archive_text, location.name))
+        } else DeleteSettingDialog(
             title = stringResource(R.string.place_delete_title),
             text = stringResource(R.string.place_delete_text, location.name),
             onConfirm = {
@@ -131,6 +146,17 @@ fun LocationsCard(
             },
             onDismiss = { deleting = null },
             confirmTestTag = "confirm_delete_location"
+        )
+    }
+}
+
+@Composable
+private fun ArchiveButton(location: WorkLocation, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.testTag("archive_location_${location.id}")) {
+        Icon(
+            Icons.Default.Archive,
+            contentDescription = stringResource(R.string.archive_named, location.name),
+            modifier = Modifier.size(18.dp)
         )
     }
 }

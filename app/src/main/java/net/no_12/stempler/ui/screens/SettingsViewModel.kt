@@ -34,6 +34,7 @@ data class SettingsUiState(
     val schedule: WorkSchedule,
     val vacationAccounts: VacationAccounts,
     val locations: List<WorkLocation> = emptyList(),
+    val usedLocationIds: Set<Long> = emptySet(),
     val roadDistances: List<RoadDistance> = emptyList(),
     val deviceCoordinates: Coordinates? = null,
     val tagReading: TagReading = TagReading(),
@@ -54,12 +55,13 @@ class SettingsViewModel(
         ) { today, profile, schedule, accounts, locations ->
             SettingsUiState(today, profile, schedule, accounts, locations)
         },
-        repository.roadDistances,
+        combine(repository.usedLocationIds, repository.roadDistances, ::Pair),
         placeSuggester.deviceCoordinates,
         tagReader.reading,
         appearanceSettings.appearance
-    ) { state, roadDistances, deviceCoordinates, tagReading, appearance ->
+    ) { state, (usedLocationIds, roadDistances), deviceCoordinates, tagReading, appearance ->
         state.copy(
+            usedLocationIds = usedLocationIds,
             roadDistances = roadDistances,
             deviceCoordinates = deviceCoordinates,
             tagReading = tagReading,

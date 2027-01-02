@@ -87,6 +87,7 @@ class SettingsViewModelTest {
                 WorkSession(date = "2026-06-01", startTimeMillis = 0, endTimeMillis = 1, locationId = location("Kunde").id)
             )
         }
+        waitUntil { state!!.usedLocationIds == setOf(location("Kunde").id, location("Zuhause").id) }
         assertMessage("Das Zuhause wird für die Entfernungen gebraucht und lässt sich nur ersetzen.") { viewModel.deleteLocation(location("Zuhause")) }
         assertMessage("Arbeitsort 'Büro' entfernt") { viewModel.deleteLocation(location("Büro")) }
         assertMessage("'Kunde' archiviert, vorhandene Einträge behalten den Ort") { viewModel.deleteLocation(location("Kunde")) }
