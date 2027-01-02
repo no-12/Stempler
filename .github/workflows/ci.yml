@@ -40,12 +40,6 @@ jobs:
               -alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug"
           fi
 
-      # Minutes since 1970, as in release.yml: every debug build can be installed over an older one
-      - name: Set the version
-        run: |
-          echo "VERSION_CODE=$(( $(date +%s) / 60 ))" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
-
       - name: Build, test and lint
         run: ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:minifyReleaseWithR8 --continue --console=plain
 
@@ -66,15 +60,22 @@ jobs:
           path: app/build/reports
           if-no-files-found: ignore
 
-      - name: Name the APK after the commit
+      # After the tests, because Gradle repeats them all when the version changes.
+      # Minutes since 1970, as in release.yml: every debug build can be installed over an older one.
+      - name: Build the APK with a version
+        id: apk
         if: steps.key.outputs.fixed == 'true' && github.ref_name != github.event.repository.default_branch
-        run: mv app/build/outputs/apk/debug/app-debug.apk "stempler-$VERSION_NAME-debug.apk"
+        run: |
+          export VERSION_CODE=$(( $(date +%s) / 60 )) VERSION_NAME=${GITHUB_SHA::7}
+          ./gradlew :app:assembleDebug --console=plain
+          mv app/build/outputs/apk/debug/app-debug.apk "stempler-$VERSION_NAME-debug.apk"
+          echo "file=stempler-$VERSION_NAME-debug.apk" >> "$GITHUB_OUTPUT"
 
       - name: Upload the APK to try out a pull request
-        if: steps.key.outputs.fixed == 'true' && github.ref_name != github.event.repository.default_branch
+        if: steps.apk.outputs.file
         uses: actions/upload-artifact@v7
         with:
-          path: stempler-${{ env.VERSION_NAME }}-debug.apk
+          path: ${{ steps.apk.outputs.file }}
           archive: false # can be installed without unpacking a ZIP file
           retention-days: 14
           if-no-files-found: error
