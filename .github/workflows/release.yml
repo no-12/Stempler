@@ -57,7 +57,10 @@ jobs:
           keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null
 
       - name: Test, lint and build the debug version
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --console=plain
+        # Another version code than the bundle, see ci.yml
+        run: |
+          export VERSION_CODE=$(( $(date +%s) / 60 ))
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --console=plain
 
       - name: Build the signed bundle
         env:
