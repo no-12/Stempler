@@ -6,6 +6,8 @@ updates:
       interval: cron # "daily" leaves out the weekend
       cronjob: "0 4 * * *"
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7 # time to notice broken or manipulated versions, as they are merged automatically
     commit-message:
       prefix: build
     groups:
@@ -26,6 +28,8 @@ updates:
       interval: cron # "daily" leaves out the weekend
       cronjob: "0 4 * * *"
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7 # time to notice broken or manipulated versions, as they are merged automatically
     commit-message:
       prefix: ci
     groups:

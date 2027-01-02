@@ -68,4 +68,4 @@ Follow "Datenbank ändern" in the README: raise `DATABASE_VERSION`, add a migrat
 
 ## Releases and updates
 
-A tag like `v1.2.0` on `main` builds the signed bundle (`release.yml`): the tag becomes the `versionName`, the run number the `versionCode`. It also builds a debug APK and attaches both to the release on GitHub. Debug builds have the app id suffix `.debug`, so they are installed next to the version from the Play Store. Dependabot runs daily and `.github/workflows/dependabot.yml` turns on GitHub's auto-merge for its pull requests. This needs an active ruleset for `main` that requires the check `build`.
+A tag like `v1.2.0` builds the signed bundle (`release.yml`), but only from a commit on `main`: the tag becomes the `versionName`, the run number the `versionCode`. It also builds a debug APK and attaches both to the release on GitHub. Debug builds have the app id suffix `.debug`, so they are installed next to the version from the Play Store. Dependabot runs daily and `.github/workflows/auto-merge.yml` turns on GitHub's auto-merge for its pull requests. This needs an active ruleset for `main` that requires the check `build`.
