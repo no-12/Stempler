@@ -20,7 +20,6 @@ import net.no_12.stempler.ui.screens.HistoryViewModel
 import net.no_12.stempler.ui.screens.StatisticsViewModel
 import net.no_12.stempler.util.Dates
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -52,8 +51,8 @@ class RunningTimeTest {
         val start = System.currentTimeMillis() - 54_000
         val before = state
         runBlocking { repository.insertManualSession(WorkSession(date = Dates.today(), startTimeMillis = start)) }
-        waitUntil { state != before }
-        assertEquals(0, minutes(state!!))
+        // Another change can come first, then the session is still missing
+        waitUntil { state != before && minutes(state!!) == 0 }
         Thread.sleep((start + 60_500 - System.currentTimeMillis()).coerceAtLeast(0))
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(61))
         waitUntil { minutes(state!!)!! >= 1 }
