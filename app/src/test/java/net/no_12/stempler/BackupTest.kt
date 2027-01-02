@@ -150,6 +150,7 @@ class BackupTest {
         assertRejected("keine Sicherung", "ATTACH DATABASE 'x' AS y;$dump")
         assertRejected("keine Sicherung", dump.replace("COMMIT;", "DROP TABLE absences; COMMIT;"))
         assertRejected("neueren Version", dump.replace("user_version = $DATABASE_VERSION;", "user_version = ${DATABASE_VERSION + 1};"))
+        assertRejected("alten Testversion", dump.replace("user_version = $DATABASE_VERSION;", "user_version = 5;"))
         assertRejected("Aufbau", dump.replace("`isHalfDay` INTEGER NOT NULL, ", "").lines().filterNot { "`absences` (`id`" in it && "INSERT" in it }.joinToString("\n"))
         assertRejected("beschädigt", dump.replace("VALUES (20, '2026-06-10', ", "VALUES (20, NULL, "))
         listOf(dump.length / 2, dump.length - 10, dump.indexOf("INSERT INTO `absences`")).forEach {

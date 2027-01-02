@@ -603,6 +603,7 @@
     <string name="import_unreadable">Die Datei ist nicht lesbar. Wurde sie bearbeitet, speichere sie als UTF-8.</string>
     <string name="import_too_large">Die Datei ist zu groß für eine Sicherung.</string>
     <string name="import_newer_version">Die Sicherung stammt aus einer neueren Version der App.</string>
+    <string name="import_test_version">Die Sicherung stammt aus einer alten Testversion der App und wird nicht mehr unterstützt.</string>
     <string name="import_wrong_structure">Der Aufbau der Sicherung passt nicht zur App.</string>
     <string name="import_several_running">Mehrere Arbeitszeiten ohne Ende.</string>
     <string name="import_same_period_start">Mehrere Zeiträume beginnen am selben Tag.</string>
