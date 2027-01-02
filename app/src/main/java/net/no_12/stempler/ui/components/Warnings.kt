@@ -82,7 +82,7 @@ fun BackupWarningCard(failure: AutoBackupFailure) {
 }
 
 @Composable
-fun UnknownPlaceCard(sessions: List<WorkSession>, onChoose: (WorkSession) -> Unit) {
+fun UnknownPlaceCard(sessions: List<WorkSession>, onShowInCalendar: (date: String) -> Unit) {
     val oldest = sessions.first()
     val since = stringResource(R.string.clock_time, TimeUtils.formatDateAndTime(oldest.startTimeMillis))
     WarningCard(
@@ -90,6 +90,6 @@ fun UnknownPlaceCard(sessions: List<WorkSession>, onChoose: (WorkSession) -> Uni
         title = stringResource(R.string.unknown_place),
         text = if (sessions.size == 1) stringResource(R.string.unknown_place_one, since) else stringResource(R.string.unknown_place_many, sessions.size, since)
     ) {
-        Button(onClick = { onChoose(oldest) }, modifier = Modifier.testTag("choose_unknown_place")) { Text(stringResource(R.string.choose_place)) }
+        Button(onClick = { onShowInCalendar(oldest.date) }, modifier = Modifier.testTag("show_unknown_place")) { Text(stringResource(R.string.show_in_calendar)) }
     }
 }
