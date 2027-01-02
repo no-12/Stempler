@@ -5,6 +5,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import net.no_12.stempler.data.model.WorkSession
+import net.no_12.stempler.domain.SessionError
 import net.no_12.stempler.domain.SessionInput
 import net.no_12.stempler.domain.netMinutes
 
@@ -39,6 +40,42 @@ class SessionInputTest {
             it.copy(id = 7, startTimeMillis = it.startTimeMillis + 42_000)
         }
         assertEquals(session, SessionInput.from(session).applyTo(session))
+    }
+
+    @Test
+    fun `a session keeps its times to the second on another day`() {
+        val session = day.copy(startTime = "22:00", endDate = "2026-06-02", endTime = "06:00").toSession(locationId = 1)
+            .let { it.copy(startTimeMillis = it.startTimeMillis + 42_000, isEndEstimated = true) }
+        val moved = SessionInput.from(session).withDate("2026-05-31")
+        assertEquals("2026-06-01", moved.endDate)
+        assertEquals(
+            session.copy(
+                date = "2026-05-31",
+                startTimeMillis = session.startTimeMillis - 86_400_000L,
+                endTimeMillis = session.endTimeMillis!! - 86_400_000L
+            ),
+            moved.applyTo(session)
+        )
+        assertEquals("2026-06-03", SessionInput.from(day.toSession(1)).withDate("2026-06-03").applyTo(day.toSession(1)).let(SessionInput::from).date)
+    }
+
+    @Test
+    fun `the local time stays when a session moves across the clock change`() {
+        val session = day.copy(date = "2026-03-27").toSession(locationId = 1)
+        val moved = SessionInput.from(session).withDate("2026-03-30").applyTo(session)
+        assertEquals(day.copy(date = "2026-03-30"), SessionInput.from(moved))
+    }
+
+    @Test
+    fun `a running session cannot move to the future, but keeps its pause in the past`() {
+        val session = day.toSession(locationId = 1).let {
+            it.copy(endTimeMillis = null, currentPauseStartMillis = it.startTimeMillis + 3_600_000L)
+        }
+        val input = SessionInput.from(session)
+        assertEquals(SessionError.START_IN_FUTURE, input.withDate("2026-06-02").validate(input, session.startTimeMillis + 7_200_000L))
+        val moved = input.withDate("2026-05-31").applyTo(session)
+        assertEquals("2026-05-31" to session.currentPauseStartMillis, moved.date to moved.currentPauseStartMillis)
+        assertNull(moved.endTimeMillis)
     }
 
     @Test
@@ -85,6 +122,7 @@ class SessionInputTest {
         val stored = SessionInput.from(session)
         assertNull(stored.validate(stored))
         assertEquals(session, stored.applyTo(session))
+        assertNull(stored.withDate("2026-06-02").validate(stored))
         assertNotNull(stored.copy(pauseMinutes = "1").validate(stored))
         assertNotNull(stored.copy(startTime = "08:01").validate(stored))
         assertNotNull(stored.validate())

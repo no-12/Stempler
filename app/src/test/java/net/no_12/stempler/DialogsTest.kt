@@ -256,6 +256,32 @@ class DialogsTest {
     }
 
     @Test
+    fun `an entry moves to another day unless the time is taken there`() {
+        val session = SessionInput("2026-06-01", "08:00", null, "12:00", "0").toSession(locationId = 1).copy(id = 1)
+        val other = SessionInput("2026-06-03", "09:00", null, "10:00", "0").toSession(locationId = 1).copy(id = 2)
+        var saved: WorkSession? = null
+        compose.setContent {
+            EditSessionDialog(
+                session, listOf(session, other), listOf(WorkLocation(1, "Office")), Transport.CAR, onDismiss = {}, onDelete = {}, onSave = { saved = it }
+            )
+        }
+        fun moveTo(day: String) {
+            compose.onNodeWithTag("edit_date_input").performScrollTo().performClick()
+            compose.onNodeWithText(day, substring = true).performClick()
+            compose.onNodeWithTag("confirm_date_picker").performClick()
+            compose.onNodeWithTag("save_edit_session_button").performClick()
+        }
+        moveTo("Mittwoch, 3. Juni 2026")
+        compose.onNodeWithTag("edit_error").performScrollTo()
+            .assertTextEquals("Überschneidet sich mit einem anderen Eintrag (03.06.2026, 09:00 bis 10:00 Uhr)")
+        assertNull(saved)
+
+        moveTo("Dienstag, 2. Juni 2026")
+        val expected = SessionInput("2026-06-02", "08:00", null, "12:00", "0").toSession(locationId = 1).copy(id = 1)
+        assertEquals(expected, saved?.copy(transportation = null))
+    }
+
+    @Test
     fun `a new entry is only added if the time is free`() {
         val running = SessionInput("2026-06-01", "09:00", null, null, "0").toSession(locationId = 1).copy(id = 1)
         var sessions by mutableStateOf(listOf(running))

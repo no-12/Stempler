@@ -69,6 +69,9 @@ class EntryViewModelsTest {
         val session = sessions().single()
         assertEquals("Eintrag aktualisiert", messageOf { edit.actions.onUpdateSession(session, session.copy(notes = "Kunde")) }.text)
         assertEquals("Kunde", sessions().single().notes)
+        val moved = session.copy(date = "2026-06-02", startTimeMillis = 7_200_000, endTimeMillis = 10_800_000)
+        messageOf { edit.actions.onUpdateSession(session, moved) }
+        assertEquals(moved.copy(notes = "Kunde"), sessions().single())
 
         val deleted = messageOf { edit.actions.onDeleteSession(session.id) }
         assertEquals("Eintrag gelöscht", deleted.text)

@@ -27,7 +27,7 @@ Android-App zur Arbeitszeiterfassung mit NFC-Stempeln, Abwesenheiten und Überst
 **Kalender** (Monate blättern per Pfeil oder Wischen, Tippen auf den Monat springt zu jedem Jahr und Monat)
 - Kalender und Liste mit Arbeitszeiten, Urlaub, Krankheit, Sonderurlaub und Feiertagen.
 - Einträge legt man über den ausgewählten Tag an. Ein leeres Enddatum bedeutet: gleich Startdatum. Bei Urlaub steht im Dialog, wie viele Tage er kostet und wie viele danach bleiben. Einträge dürfen sich zeitlich nicht überschneiden. Stempelt man während einer schon eingetragenen Zeit ein, endet dieser Eintrag dort. Beginnt ein Eintrag erst nach dem Einstempeln, zählt er ab dem Ausstempeln. Bleibt davon nichts übrig, steht er mit null Stunden im Kalender. Die Meldung beim Ausstempeln nennt das, „Rückgängig“ stellt ihn wieder her.
-- Antippen öffnet einen Eintrag zum Bearbeiten oder Löschen, auch bei Abwesenheiten. Langes Drücken wählt mehrere aus, um sie zusammen zu löschen. Gelöscht wird ohne Rückfrage, dafür mit „Rückgängig“ in der Meldung.
+- Antippen öffnet einen Eintrag zum Bearbeiten oder Löschen, auch bei Abwesenheiten. Bei Arbeitszeiten lässt sich auch das Datum ändern, das Ende wandert dann mit. Langes Drücken wählt mehrere aus, um sie zusammen zu löschen. Gelöscht wird ohne Rückfrage, dafür mit „Rückgängig“ in der Meldung.
 - Transportmittel je Eintrag: Auto (eigenes oder Dienstwagen), Fahrrad, Mitfahrt, Motorrad, öffentliche Verkehrsmittel oder zu Fuß.
 - „Weg weicht ab“ für Tage ohne normalen Hin- und Rückweg: nur Hinweg, nur Rückweg oder kein Weg ab Zuhause.
 
