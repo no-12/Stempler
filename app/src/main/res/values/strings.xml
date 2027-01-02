@@ -171,7 +171,7 @@
     <string name="clock_time">%1$s Uhr</string>
     <string name="unknown_place_one">Eintrag vom %1$s</string>
     <string name="unknown_place_many">%1$s Einträge ohne Arbeitsort, der älteste vom %2$s</string>
-    <string name="choose_place">Ort wählen</string>
+    <string name="show_in_calendar">Im Kalender zeigen</string>
     <string name="position_refused">Standort nicht freigegeben. Du kannst das in den Android-Einstellungen der App ändern.</string>
     <string name="pause_started">Pause gestartet</string>
     <string name="pause_ended">Pause beendet – Weiter geht\'s!</string>

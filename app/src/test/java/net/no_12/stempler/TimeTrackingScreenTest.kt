@@ -64,7 +64,7 @@ class TimeTrackingScreenTest {
         ),
         liveDurationSeconds = liveSeconds,
         onStartWork = {}, onPauseWork = {}, onResumeWork = {}, onStopWork = {}, onEndForgottenWork = { endedForgotten++ },
-        entryActions = entryActions(onDeleteAbsence = { deletedAbsence = it }), onRefreshLocation = {}, onSavePeriod = { savedPeriod = it }
+        entryActions = entryActions(onDeleteAbsence = { deletedAbsence = it }), onRefreshLocation = {}, onSavePeriod = { savedPeriod = it }, onShowInCalendar = {}
     )
 
     @Test
@@ -98,7 +98,7 @@ class TimeTrackingScreenTest {
         val estimated = WorkSession(1, "2026-09-21", 0, 3_600_000L, isEndEstimated = true)
         var state by mutableStateOf(TimeTrackingUiState("2026-09-22"))
         compose.setContent {
-            TimeTrackingScreen(state, 0, onStartWork = {}, {}, {}, {}, {}, entryActions(), {}, {})
+            TimeTrackingScreen(state, 0, onStartWork = {}, {}, {}, {}, {}, entryActions(), {}, {}, {})
         }
         fun top() = compose.onNodeWithTag("start_work_button").getUnclippedBoundsInRoot().top
         val before = top()
@@ -197,7 +197,7 @@ class TimeTrackingScreenTest {
             TimeTrackingScreen(
                 TimeTrackingUiState("2026-09-22", locations = places, suggestion = suggestion), 0,
                 onStartWork = { started += it?.id },
-                {}, {}, {}, {}, entryActions(), {}, {}
+                {}, {}, {}, {}, entryActions(), {}, {}, {}
             )
         }
         compose.onNodeWithText("Per Standort erkannt: Office").assertExists()
@@ -215,7 +215,7 @@ class TimeTrackingScreenTest {
 
     @Test
     @Config(qualifiers = "w320dp-h470dp") // text fields in dialogs never settle otherwise
-    fun `an unknown location is a warning and can be added`() {
+    fun `an unknown location is a warning that leads to the calendar`() {
         val session = WorkSession(1, "2026-09-22", System.currentTimeMillis() - 3_600_000L)
         val state = TimeTrackingUiState(
             "2026-09-22", activeSession = session, sessions = listOf(session), todaySessions = listOf(session),
@@ -223,12 +223,12 @@ class TimeTrackingScreenTest {
         )
         var showWarnings by mutableStateOf(false)
         var shown by mutableStateOf(state)
-        var saved: WorkSession? = null
+        var shownDate: String? = null
         compose.setContent {
             CompositionLocalProvider(LocalShowPlaceWarnings provides showWarnings) {
                 TimeTrackingScreen(
                     shown, 0, onStartWork = {},
-                    {}, {}, {}, {}, entryActions(onUpdateSession = { _, after -> saved = after }), {}, {}
+                    {}, {}, {}, {}, entryActions(), {}, {}, onShowInCalendar = { shownDate = it }
                 )
             }
         }
@@ -240,12 +240,9 @@ class TimeTrackingScreenTest {
         compose.onNodeWithTag("unknown_place_card").assertDoesNotExist()
         showWarnings = true
         compose.onNodeWithTag("time_tracking_screen").performScrollToNode(hasTestTag("unknown_place_card"))
-        compose.onNodeWithTag("choose_unknown_place").performClick()
-        compose.onNodeWithTag("edit_unknown_place").assertExists()
-        compose.onNodeWithTag("edit_chip_Office").performScrollTo().performClick()
+        compose.onNodeWithTag("show_unknown_place").performClick()
         compose.onNodeWithTag("edit_unknown_place").assertDoesNotExist()
-        compose.onNodeWithTag("save_edit_session_button").performClick()
-        assertEquals(1L, saved?.locationId)
+        assertEquals("2026-09-22", shownDate)
     }
 
     @Test
@@ -267,20 +264,23 @@ class TimeTrackingScreenTest {
         compose.setContent {
             TimeTrackingScreen(
                 TimeTrackingUiState(
-                    "2026-09-23", sessions = listOf(session), uncheckedSessions = listOf(session), locations = listOf(WorkLocation(1, "Office"))
+                    "2026-09-22", sessions = listOf(session), todaySessions = listOf(session), uncheckedSessions = listOf(session),
+                    locations = listOf(WorkLocation(1, "Office"))
                 ),
                 0, onStartWork = {},
-                {}, {}, {}, {}, entryActions(onUpdateSession = { _, after -> saved += after }), {}, {}
+                {}, {}, {}, {}, entryActions(onUpdateSession = { _, after -> saved += after }), {}, {}, {}
             )
         }
         fun saveFrom(button: String) {
             compose.onNodeWithTag("time_tracking_screen").performScrollToNode(hasTestTag(button))
             compose.onNodeWithTag(button).performClick()
+            compose.onNodeWithTag("edit_unknown_place").assertExists()
             compose.onNodeWithTag("edit_chip_Office").performScrollTo().performClick()
+            compose.onNodeWithTag("edit_unknown_place").assertDoesNotExist()
             compose.onNodeWithTag("save_edit_session_button").performClick()
         }
         saveFrom("edit_estimated_end_1")
-        saveFrom("choose_unknown_place")
+        saveFrom("session_card_1")
         assertEquals(listOf(false, true), saved.map { it.isEndEstimated })
         assertEquals(listOf<Long?>(1, 1), saved.map { it.locationId })
     }
@@ -309,7 +309,7 @@ class TimeTrackingScreenTest {
         compose.setContent {
             TimeTrackingScreen(
                 TimeTrackingUiState("2026-09-22", locations = locations, suggestion = DevicePlace.Unknown.NO_PERMISSION), 0,
-                onStartWork = {}, {}, {}, {}, {}, entryActions(), {}, {}
+                onStartWork = {}, {}, {}, {}, {}, entryActions(), {}, {}, {}
             )
         }
         compose.onNodeWithText("Arbeitsort wählen").assertExists()
@@ -331,7 +331,7 @@ class TimeTrackingScreenTest {
             TimeTrackingScreen(
                 TimeTrackingUiState("2026-09-22", activeSession = session, sessions = listOf(session), todaySessions = listOf(session)), 0,
                 onStartWork = {}, onPauseWork = {}, onResumeWork = { calls += "resume" }, onStopWork = { calls += "stop" },
-                onEndForgottenWork = {}, entryActions(), {}, {}
+                onEndForgottenWork = {}, entryActions(), {}, {}, {}
             )
         }
         compose.onNodeWithTag("pause_work_button").assertDoesNotExist()

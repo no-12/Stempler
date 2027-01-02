@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.pm.PackageManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -25,8 +26,10 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.core.view.WindowCompat
+import java.time.LocalDateTime
 import kotlinx.coroutines.runBlocking
 import net.no_12.stempler.data.local.WorkDatabase
+import net.no_12.stempler.data.model.WorkSession
 import net.no_12.stempler.domain.PeriodUnit
 import net.no_12.stempler.domain.WorkSchedule
 import net.no_12.stempler.nfc.NfcScanComponent
@@ -35,6 +38,7 @@ import net.no_12.stempler.ui.theme.ThemeMode
 import net.no_12.stempler.ui.title
 import net.no_12.stempler.util.Dates
 import net.no_12.stempler.util.TimeUtils
+import net.no_12.stempler.util.toMillis
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -164,6 +168,31 @@ class MainAppTest {
         waitFor("locations_card")
         compose.onNodeWithTag("settings_back").performClick()
         compose.onNodeWithTag("settings_PLACES").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h891dp") // the warning is below the fold otherwise
+    fun `an unknown place leads to its day in the calendar, whatever was shown there`() {
+        val day = Dates.monthRange(Dates.monthOf(Dates.today()).minusMonths(2)).first
+        val start = LocalDateTime.parse("${day}T08:00").toMillis()
+        open("history")
+        compose.onNodeWithTag("history_filter_ABSENCES").performClick()
+        open("timer")
+        runBlocking {
+            testRepository(WorkDatabase.getDatabase(compose.activity)).insertManualSession(WorkSession(1, day, start, start + 3_600_000L))
+        }
+        waitFor("show_unknown_place")
+        compose.onNodeWithTag("show_unknown_place").performScrollTo().performClick()
+        waitFor("session_card_1")
+        compose.onNodeWithTag("calendar_day_$day").assertIsSelected()
+        compose.onNodeWithTag("session_card_1").assertIsDisplayed()
+        compose.onNodeWithTag("history_filter_ALL").assertIsSelected()
+
+        // The request is only followed once
+        compose.onNodeWithTag("calendar_today").performClick()
+        open("timer")
+        open("history")
+        compose.onNodeWithTag("calendar_day_${Dates.today()}").assertIsSelected()
     }
 
     private fun rotate() {

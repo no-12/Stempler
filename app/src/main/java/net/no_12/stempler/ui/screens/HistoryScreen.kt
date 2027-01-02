@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,15 +105,22 @@ private fun historyDays(
     }
 }
 
+/** @param requestedDate day to show, null again as soon as it is shown */
 @Composable
-fun HistoryTab(viewModel: HistoryViewModel = viewModel(), editViewModel: EntryEditViewModel = viewModel()) {
+fun HistoryTab(
+    requestedDate: MutableState<String?>,
+    viewModel: HistoryViewModel = viewModel(),
+    editViewModel: EntryEditViewModel = viewModel()
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     HistoryScreen(
         state = state ?: return,
         onManualAdd = viewModel::addSession,
         onAddAbsence = viewModel::addAbsences,
         onDeleteEntries = editViewModel::deleteEntries,
-        entryActions = editViewModel.actions
+        entryActions = editViewModel.actions,
+        requestedDate = requestedDate.value,
+        onRequestedDateShown = { requestedDate.value = null }
     )
 }
 
@@ -122,7 +130,9 @@ fun HistoryScreen(
     onManualAdd: (WorkSession) -> Unit,
     onAddAbsence: (AbsenceInput) -> Unit,
     onDeleteEntries: (EntrySelection) -> Unit,
-    entryActions: EntryActions
+    entryActions: EntryActions,
+    requestedDate: String? = null,
+    onRequestedDateShown: () -> Unit = {}
 ) {
     val locations = state.locations
     val entryEdit = rememberEntryEditState()
@@ -140,7 +150,9 @@ fun HistoryScreen(
         onEditSession = { entryEdit.edit(it) },
         onAddAbsence = { newAbsenceDate = it },
         onEditAbsence = { entryEdit.edit(it) },
-        onDeleteEntries = onDeleteEntries
+        onDeleteEntries = onDeleteEntries,
+        requestedDate = requestedDate,
+        onRequestedDateShown = onRequestedDateShown
     )
 
     EntryEditDialogs(
@@ -178,6 +190,9 @@ fun HistoryScreen(
     }
 }
 
+/** Not a data class: jumping to the same day again is a new jump. */
+private class Jump(val date: String)
+
 private const val DAY_KEY_PREFIX = "day_"
 private val FILTER_HEIGHT = 48.dp
 
@@ -214,7 +229,9 @@ internal fun HistoryContent(
     onEditSession: (WorkSession) -> Unit,
     onAddAbsence: (date: String) -> Unit,
     onEditAbsence: (Absence) -> Unit,
-    onDeleteEntries: (EntrySelection) -> Unit
+    onDeleteEntries: (EntrySelection) -> Unit,
+    requestedDate: String? = null,
+    onRequestedDateShown: () -> Unit = {}
 ) {
     // Null unless entries are being selected
     var markedEntries by rememberSaveable { mutableStateOf<EntrySelection?>(null) }
@@ -224,7 +241,7 @@ internal fun HistoryContent(
     var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
     var selectedDate by rememberSaveable { mutableStateOf(today) }
     var pickedDate by rememberSaveable { mutableStateOf(today) }
-    var jumpTarget by remember { mutableStateOf<String?>(selectedDate) }
+    var jump by remember { mutableStateOf<Jump?>(Jump(selectedDate)) }
 
     val density = LocalDensity.current
     val listState = rememberLazyListState()
@@ -237,23 +254,32 @@ internal fun HistoryContent(
     fun jumpTo(date: String) {
         pickedDate = date
         selectedDate = date
-        jumpTarget = date
+        jump = Jump(date)
     }
 
-    LaunchedEffect(jumpTarget) {
-        jumpTarget?.let { target ->
-            try {
-                listState.scrollToItem(days.indexOfFirst { it.date == target }.coerceAtLeast(0))
-            } finally {
-                // Also if dragging cancels the jump. A newer target has its own jump.
-                if (jumpTarget == target) jumpTarget = null
-            }
+    LaunchedEffect(requestedDate) {
+        if (requestedDate == null) return@LaunchedEffect
+        // Otherwise the entry may be hidden or only be marked when it is tapped
+        filter = HistoryFilter.ALL
+        markedEntries = null
+        jumpTo(requestedDate)
+        onRequestedDateShown()
+    }
+    // Read here, so that a jump never uses the days from before it
+    val currentJump = jump
+    LaunchedEffect(currentJump) {
+        if (currentJump == null) return@LaunchedEffect
+        try {
+            listState.scrollToItem(days.indexOfFirst { it.date == currentJump.date }.coerceAtLeast(0))
+        } finally {
+            // Also if dragging cancels the jump. A newer one is still to come.
+            if (jump === currentJump) jump = null
         }
     }
     LaunchedEffect(listState, density) {
         val maxHiddenPx = with(density) { 12.dp.toPx() }
         snapshotFlow { listState.topDate(maxHiddenPx) }.collect { date ->
-            if (date != null && jumpTarget == null) selectedDate = date
+            if (date != null && jump == null) selectedDate = date
         }
     }
 

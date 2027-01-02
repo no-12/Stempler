@@ -43,6 +43,7 @@ import net.no_12.stempler.util.TimeUtils
 
 @Composable
 fun TimeTrackingTab(
+    onShowInCalendar: (date: String) -> Unit,
     viewModel: TimeTrackingViewModel = viewModel(),
     editViewModel: EntryEditViewModel = viewModel(),
     settingsViewModel: SettingsViewModel = viewModel()
@@ -63,7 +64,8 @@ fun TimeTrackingTab(
         onEndForgottenWork = viewModel::endForgottenWork,
         entryActions = editViewModel.actions,
         onRefreshLocation = refreshLocation,
-        onSavePeriod = settingsViewModel::savePeriod
+        onSavePeriod = settingsViewModel::savePeriod,
+        onShowInCalendar = onShowInCalendar
     )
 }
 
@@ -78,7 +80,8 @@ fun TimeTrackingScreen(
     onEndForgottenWork: () -> Unit,
     entryActions: EntryActions,
     onRefreshLocation: () -> Unit,
-    onSavePeriod: (WorkPeriod) -> Unit
+    onSavePeriod: (WorkPeriod) -> Unit,
+    onShowInCalendar: (date: String) -> Unit
 ) {
     val today = state.today
     val activeSession = state.activeSession
@@ -126,7 +129,7 @@ fun TimeTrackingScreen(
         }
 
         if (showPlaceWarnings && state.unknownPlaceSessions.isNotEmpty()) {
-            item { UnknownPlaceCard(state.unknownPlaceSessions, onChoose = { entryEdit.edit(it) }) }
+            item { UnknownPlaceCard(state.unknownPlaceSessions, onShowInCalendar) }
         }
 
         state.backupFailure?.let { item { BackupWarningCard(it) } }

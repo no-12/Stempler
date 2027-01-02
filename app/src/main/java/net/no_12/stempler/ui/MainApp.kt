@@ -46,6 +46,7 @@ fun MainApp(
 ) {
     var currentScreen by rememberSaveable { mutableStateOf(AppScreen.TIMER) }
     val settingsPage = rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    val calendarRequest = rememberSaveable { mutableStateOf<String?>(null) }
     // Every tab stays as it was left
     val tabStates = rememberSaveableStateHolder()
     val openSettings: (SettingsPage) -> Unit = remember {
@@ -127,8 +128,13 @@ fun MainApp(
             tabStates.SaveableStateProvider(currentScreen.name) {
                 CompositionLocalProvider(LocalOpenSettings provides openSettings) {
                     when (currentScreen) {
-                        AppScreen.TIMER -> TimeTrackingTab()
-                        AppScreen.HISTORY -> HistoryTab()
+                        AppScreen.TIMER -> TimeTrackingTab(
+                            onShowInCalendar = { date ->
+                                calendarRequest.value = date
+                                currentScreen = AppScreen.HISTORY
+                            }
+                        )
+                        AppScreen.HISTORY -> HistoryTab(calendarRequest)
                         AppScreen.STATS -> StatisticsTab()
                         AppScreen.SETTINGS -> SettingsTab(settingsPage)
                     }
