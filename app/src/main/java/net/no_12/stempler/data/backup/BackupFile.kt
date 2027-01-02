@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.no_12.stempler.data.local.DATABASE_VERSION
+import net.no_12.stempler.data.local.MIGRATIONS
 import net.no_12.stempler.data.local.WorkDatabase
 import net.no_12.stempler.data.model.BackupData
 
@@ -105,6 +106,10 @@ class BackupFile(private val context: Context) {
     private suspend fun load(dump: SqlDump): BackupData {
         if (dump.version > DATABASE_VERSION) {
             throw InvalidBackupException(BackupProblem.NewerVersion)
+        }
+        // Released versions always have a migration
+        if (dump.version in 1 until DATABASE_VERSION && MIGRATIONS.none { it.startVersion == dump.version }) {
+            throw InvalidBackupException(BackupProblem.TestVersion)
         }
         val file = File.createTempFile("import", ".db", context.cacheDir)
         try {

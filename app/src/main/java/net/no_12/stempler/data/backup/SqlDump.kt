@@ -13,6 +13,7 @@ sealed interface BackupProblem {
     data object Unreadable : BackupProblem
     data object TooLarge : BackupProblem
     data object NewerVersion : BackupProblem
+    data object TestVersion : BackupProblem
     data object WrongStructure : BackupProblem
     data object SeveralRunningSessions : BackupProblem
     data object SamePeriodStart : BackupProblem

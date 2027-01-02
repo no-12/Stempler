@@ -16,6 +16,7 @@ val BackupProblem.text: UiText
         BackupProblem.Unreadable -> textOf(R.string.import_unreadable)
         BackupProblem.TooLarge -> textOf(R.string.import_too_large)
         BackupProblem.NewerVersion -> textOf(R.string.import_newer_version)
+        BackupProblem.TestVersion -> textOf(R.string.import_test_version)
         BackupProblem.WrongStructure -> textOf(R.string.import_wrong_structure)
         BackupProblem.SeveralRunningSessions -> textOf(R.string.import_several_running)
         BackupProblem.SamePeriodStart -> textOf(R.string.import_same_period_start)
